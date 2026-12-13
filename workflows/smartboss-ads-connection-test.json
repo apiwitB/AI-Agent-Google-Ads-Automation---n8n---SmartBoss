@@ -1,0 +1,963 @@
+{
+  "name": "Smartboss Ads - Connection Test (read-only)",
+  "nodes": [
+    {
+      "id": "67c02369-67d2-41d5-a751-e54a22ae96fc",
+      "name": "Run Test",
+      "type": "n8n-nodes-base.manualTrigger",
+      "typeVersion": 1,
+      "position": [
+        0,
+        300
+      ],
+      "parameters": {}
+    },
+    {
+      "id": "362d2d56-3ed6-4782-a798-3069c4f1ed13",
+      "name": "Test Config",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        220,
+        300
+      ],
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "t0",
+              "name": "smartboss_base_url",
+              "value": "https://YOUR-SMARTBOSS-DOMAIN",
+              "type": "string"
+            },
+            {
+              "id": "t1",
+              "name": "customer_id",
+              "value": "",
+              "type": "string"
+            },
+            {
+              "id": "t2",
+              "name": "login_customer_id",
+              "value": "",
+              "type": "string"
+            },
+            {
+              "id": "t3",
+              "name": "ads_api_version",
+              "value": "v26",
+              "type": "string"
+            },
+            {
+              "id": "t4",
+              "name": "meta_ad_account_id",
+              "value": "",
+              "type": "string"
+            },
+            {
+              "id": "t5",
+              "name": "meta_api_version",
+              "value": "v24.0",
+              "type": "string"
+            },
+            {
+              "id": "t6",
+              "name": "tiktok_api_base",
+              "value": "https://sandbox-ads.tiktok.com/open_api",
+              "type": "string"
+            },
+            {
+              "id": "t7",
+              "name": "tiktok_api_version",
+              "value": "v1.3",
+              "type": "string"
+            },
+            {
+              "id": "t8",
+              "name": "tiktok_advertiser_id",
+              "value": "",
+              "type": "string"
+            },
+            {
+              "id": "t9",
+              "name": "openai_model",
+              "value": "gpt-6.1-sol",
+              "type": "string"
+            },
+            {
+              "id": "t10",
+              "name": "ga4_property_id",
+              "value": "",
+              "type": "string"
+            },
+            {
+              "id": "t11",
+              "name": "ads_date_range",
+              "value": "LAST_30_DAYS",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      }
+    },
+    {
+      "id": "774637ff-6a27-434a-b4da-5d7af1f04606",
+      "name": "Check Smartboss Settings",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.4,
+      "parameters": {
+        "method": "GET",
+        "url": "={{ $('Test Config').first().json.smartboss_base_url }}/api/agent/ads/settings",
+        "options": {},
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth"
+      },
+      "onError": "continueRegularOutput",
+      "alwaysOutputData": true,
+      "executeOnce": true,
+      "credentials": {
+        "httpHeaderAuth": {
+          "name": "Smartboss Ads API"
+        }
+      },
+      "position": [
+        440,
+        300
+      ]
+    },
+    {
+      "id": "183c38c4-39ac-4669-9805-55dddb125012",
+      "name": "Check Google Ads Access",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.4,
+      "parameters": {
+        "method": "GET",
+        "url": "=https://googleads.googleapis.com/{{ $('Test Config').first().json.ads_api_version }}/customers:listAccessibleCustomers",
+        "options": {},
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "googleApi"
+      },
+      "onError": "continueRegularOutput",
+      "alwaysOutputData": true,
+      "executeOnce": true,
+      "position": [
+        660,
+        300
+      ]
+    },
+    {
+      "id": "33756573-06ee-4030-b880-a27cd0fc88e6",
+      "name": "Check Google Ads Customer",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.4,
+      "parameters": {
+        "method": "POST",
+        "url": "=https://googleads.googleapis.com/{{ $('Test Config').first().json.ads_api_version }}/customers/{{ String($('Test Config').first().json.customer_id).replace(/-/g, '') }}/googleAds:search",
+        "options": {},
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "googleApi",
+        "sendHeaders": true,
+        "specifyHeaders": "json",
+        "jsonHeaders": "={{ JSON.stringify($('Test Config').first().json.login_customer_id ? { 'login-customer-id': String($('Test Config').first().json.login_customer_id).replace(/-/g, '') } : {}) }}",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ query: 'SELECT customer.id, customer.descriptive_name, customer.currency_code, customer.time_zone, customer.test_account, customer.manager FROM customer LIMIT 1' }) }}"
+      },
+      "onError": "continueRegularOutput",
+      "alwaysOutputData": true,
+      "executeOnce": true,
+      "position": [
+        880,
+        300
+      ]
+    },
+    {
+      "id": "8bdb014d-5351-4463-a401-659b9c131c36",
+      "name": "Check Meta Token",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.4,
+      "parameters": {
+        "method": "GET",
+        "url": "=https://graph.facebook.com/{{ $('Test Config').first().json.meta_api_version }}/me",
+        "options": {},
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "facebookGraphApi",
+        "sendQuery": true,
+        "queryParameters": {
+          "parameters": [
+            {
+              "name": "fields",
+              "value": "id,name"
+            }
+          ]
+        }
+      },
+      "onError": "continueRegularOutput",
+      "alwaysOutputData": true,
+      "executeOnce": true,
+      "position": [
+        1100,
+        300
+      ]
+    },
+    {
+      "id": "60d4b3a1-ad8d-4577-8923-54ddfccfdf11",
+      "name": "Check Meta Ad Account",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.4,
+      "parameters": {
+        "method": "GET",
+        "url": "=https://graph.facebook.com/{{ $('Test Config').first().json.meta_api_version }}/act_{{ String($('Test Config').first().json.meta_ad_account_id).replace(/^act_/, '').trim() }}",
+        "options": {},
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "facebookGraphApi",
+        "sendQuery": true,
+        "queryParameters": {
+          "parameters": [
+            {
+              "name": "fields",
+              "value": "id,name,account_status,currency,timezone_name"
+            }
+          ]
+        }
+      },
+      "onError": "continueRegularOutput",
+      "alwaysOutputData": true,
+      "executeOnce": true,
+      "position": [
+        1320,
+        300
+      ]
+    },
+    {
+      "id": "b47c2059-c7f8-4ec6-89e7-0f58d2f58612",
+      "name": "Check TikTok Advertiser",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.4,
+      "parameters": {
+        "method": "GET",
+        "url": "={{ $('Test Config').first().json.tiktok_api_base }}/{{ $('Test Config').first().json.tiktok_api_version }}/advertiser/info/",
+        "options": {},
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendQuery": true,
+        "queryParameters": {
+          "parameters": [
+            {
+              "name": "advertiser_ids",
+              "value": "={{ JSON.stringify([String($('Test Config').first().json.tiktok_advertiser_id).trim()]) }}"
+            }
+          ]
+        }
+      },
+      "onError": "continueRegularOutput",
+      "alwaysOutputData": true,
+      "executeOnce": true,
+      "credentials": {
+        "httpHeaderAuth": {
+          "name": "TikTok Business API"
+        }
+      },
+      "position": [
+        1540,
+        300
+      ]
+    },
+    {
+      "id": "c2c8eef6-be58-4de7-86dc-11c5cb2be184",
+      "name": "Check TikTok Campaigns",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.4,
+      "parameters": {
+        "method": "GET",
+        "url": "={{ $('Test Config').first().json.tiktok_api_base }}/{{ $('Test Config').first().json.tiktok_api_version }}/campaign/get/",
+        "options": {},
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendQuery": true,
+        "queryParameters": {
+          "parameters": [
+            {
+              "name": "advertiser_id",
+              "value": "={{ String($('Test Config').first().json.tiktok_advertiser_id).trim() }}"
+            },
+            {
+              "name": "fields",
+              "value": "[\"campaign_id\",\"campaign_name\",\"operation_status\"]"
+            },
+            {
+              "name": "page_size",
+              "value": "5"
+            }
+          ]
+        }
+      },
+      "onError": "continueRegularOutput",
+      "alwaysOutputData": true,
+      "executeOnce": true,
+      "credentials": {
+        "httpHeaderAuth": {
+          "name": "TikTok Business API"
+        }
+      },
+      "position": [
+        1760,
+        300
+      ]
+    },
+    {
+      "id": "f281800a-19f8-49aa-984d-317b11651a81",
+      "name": "Check OpenAI Model",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.4,
+      "parameters": {
+        "method": "GET",
+        "url": "=https://api.openai.com/v1/models/{{ $('Test Config').first().json.openai_model }}",
+        "options": {},
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "openAiApi"
+      },
+      "onError": "continueRegularOutput",
+      "alwaysOutputData": true,
+      "executeOnce": true,
+      "position": [
+        1980,
+        300
+      ]
+    },
+    {
+      "id": "fb63d664-1e46-4557-bf2c-bf84bfe40b49",
+      "name": "Check GA4 Property",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.4,
+      "parameters": {
+        "method": "POST",
+        "url": "=https://analyticsdata.googleapis.com/v1beta/properties/{{ $('Test Config').first().json.ga4_property_id }}:runReport",
+        "options": {},
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "googleApi",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ dateRanges: [{ startDate: \"7daysAgo\", endDate: \"yesterday\" }], metrics: [{ name: \"sessions\" }] }) }}"
+      },
+      "onError": "continueRegularOutput",
+      "alwaysOutputData": true,
+      "executeOnce": true,
+      "position": [
+        2200,
+        300
+      ]
+    },
+    {
+      "id": "25ae1ab0-5446-4a9b-ac87-bd30e06c2395",
+      "name": "Summarize Results",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        2420,
+        300
+      ],
+      "parameters": {
+        "jsCode": "// อ่านอย่างเดียว: สรุปผลทดสอบทุกการเชื่อมต่อ 1 แถวต่อ 1 ด่าน\nconst cfg = $('Test Config').first().json;\nconst clean = v => String(v ?? '').trim();\nconst digits = v => clean(v).replace(/[^0-9]/g, '');\n\nfunction out(name) {\n  try { return $(name).first().json; } catch (e) { return { error: { message: 'node ไม่ได้รัน: ' + e.message } }; }\n}\nfunction errText(j) {\n  const e = j.error;\n  if (!e) return '';\n  const parts = [e.message, e.description, typeof e === 'string' ? e : ''].filter(Boolean);\n  return parts.join(' | ').slice(0, 400);\n}\n\nconst rows = [];\nfunction add(check, status, detail, hint = '') { rows.push({ check, status, detail, hint }); }\n\n// 1. Smartboss\n{\n  const j = out('Check Smartboss Settings');\n  if (!clean(cfg.smartboss_base_url) || cfg.smartboss_base_url.includes('YOUR-SMARTBOSS')) add('Smartboss API', '⏭️ ข้าม', 'ยังไม่ได้ใส่ smartboss_base_url');\n  else if (j.error) add('Smartboss API', '❌', errText(j), 'credential \"Smartboss Ads API\" = Header Auth · Name: Authorization · Value: Bearer sbads_…');\n  else add('Smartboss API', '✅', 'อ่าน /settings ได้ · allowed_types: ' + JSON.stringify(j.allowed_types ?? j.policy?.allowed_types ?? j.data?.allowed_types ?? '-'));\n}\n\n// 2. Google Ads\n{\n  const a = out('Check Google Ads Access');\n  if (a.error) add('Google Ads: token', '❌', errText(a), 'credential Google Service Account (scope adwords, เปิด Set up for use in HTTP Request node) · CREDENTIALS_MISSING = node ไม่ได้แนบ token · ดู error ในตารางของ skill google-ads-api (invalid_grant, NOT_ADS_USER, CLOUD_PROJECT_NOT_APPROVED…)');\n  else {\n    const ids = (a.resourceNames ?? []).map(r => r.split('/')[1]);\n    add('Google Ads: token', '✅', `เห็น ${ids.length} บัญชี: ${ids.join(', ')}`);\n  }\n  const c = out('Check Google Ads Customer');\n  if (!digits(cfg.customer_id)) add('Google Ads: customer_id', '⏭️ ข้าม', 'ยังไม่ได้ใส่ customer_id');\n  else if (c.error) add('Google Ads: customer_id', '❌', errText(c), 'ถ้าเข้าผ่าน MCC ต้องใส่ login_customer_id · USER_PERMISSION_DENIED = บัญชี Google ที่ล็อกอินไม่มีสิทธิ์บัญชีนี้');\n  else {\n    const cu = c.results?.[0]?.customer ?? {};\n    const desc = `${cu.descriptiveName ?? '-'} (${cu.id}) · ${cu.currencyCode} · ${cu.timeZone}${cu.manager ? ' · เป็น MCC' : ''}`;\n    if (cu.manager) add('Google Ads: customer_id', '⚠️', desc, 'นี่คือบัญชี MCC ให้ใส่เลขนี้ที่ login_customer_id แล้วใส่บัญชีลูกที่ customer_id');\n    else if (cu.testAccount === true) add('Google Ads: customer_id', '✅', desc + ' · test account ✔');\n    else add('Google Ads: customer_id', '⚠️', desc + ' · ❗ บัญชีจริง', 'กฎเหล็กข้อ 9: ช่วงเดโมห้ามเปิด Execute กับบัญชีจริง ตั้ง kill_switch = true ไว้');\n  }\n}\n\n// 3. Meta\n{\n  const m = out('Check Meta Token');\n  if (m.error) add('Meta: token', '❌', errText(m), 'credential Facebook Graph API = System User token (ads_read, ads_management)');\n  else add('Meta: token', '✅', `token ของ ${m.name ?? '-'} (${m.id})`);\n  const a = out('Check Meta Ad Account');\n  if (!clean(cfg.meta_ad_account_id)) add('Meta: ad account', '⏭️ ข้าม', 'ยังไม่ได้ใส่ meta_ad_account_id');\n  else if (a.error) add('Meta: ad account', '❌', errText(a), 'ต้อง assign บัญชีโฆษณาให้ System User ใน Business Settings ก่อนออก token');\n  else {\n    const st = { 1: 'ACTIVE', 2: 'DISABLED', 3: 'UNSETTLED', 7: 'PENDING_RISK_REVIEW', 9: 'IN_GRACE_PERIOD', 101: 'CLOSED' }[a.account_status] ?? a.account_status;\n    add('Meta: ad account', st === 'ACTIVE' ? '✅' : '⚠️', `${a.name} (${a.id}) · ${a.currency} · ${a.timezone_name} · ${st}`,\n        a.currency && a.currency !== 'THB' ? 'สกุลเงินไม่ใช่ THB ตรวจ meta_currency_offset' : 'Meta ไม่มีบัญชีทดสอบแบบ Google: ทดสอบ Execute กับแคมเปญเล็กที่ปิดไว้เท่านั้น');\n  }\n}\n\n// 4. TikTok\n{\n  const base = clean(cfg.tiktok_api_base);\n  const mode = base.includes('sandbox') ? 'Sandbox' : 'Production';\n  const tt = j => j.error ? errText(j) : (Number(j.code) !== 0 ? `code ${j.code}: ${j.message}` : '');\n  if (!digits(cfg.tiktok_advertiser_id)) add('TikTok', '⏭️ ข้าม', 'ยังไม่ได้ใส่ tiktok_advertiser_id');\n  else {\n    const i = out('Check TikTok Advertiser');\n    const ie = tt(i);\n    if (ie) add(`TikTok (${mode}): advertiser`, '❌', ie, 'credential \"TikTok Business API\" = Header Auth · Name: Access-Token · ระวังอย่าเลือก Smartboss Ads API · token sandbox ใช้กับ sandbox-ads.tiktok.com เท่านั้น');\n    else {\n      const ad = i.data?.list?.[0] ?? {};\n      add(`TikTok (${mode}): advertiser`, '✅', `${ad.name ?? '-'} (${ad.advertiser_id ?? cfg.tiktok_advertiser_id}) · ${ad.currency ?? '-'} · ${ad.status ?? '-'}`);\n    }\n    const c = out('Check TikTok Campaigns');\n    const ce = tt(c);\n    if (ce) add(`TikTok (${mode}): campaigns`, '❌', ce, 'ถ้า advertiser ผ่านแต่ตรงนี้ไม่ผ่าน = แอปยังไม่ได้ scope Ads Management / Reporting');\n    else add(`TikTok (${mode}): campaigns`, '✅', `มีแคมเปญ ${c.data?.page_info?.total_number ?? 0} แคมเปญ: ` + (c.data?.list ?? []).map(x => x.campaign_name).join(', '));\n  }\n}\n\n// 5. OpenAI\n{\n  const o = out('Check OpenAI Model');\n  if (o.error) add('OpenAI', '❌', errText(o), 'credential OpenAI · 404 = key นี้ใช้โมเดล ' + cfg.openai_model + ' ไม่ได้');\n  else add('OpenAI', '✅', `ใช้โมเดล ${o.id} ได้`);\n}\n\n// 6. GA4\n{\n  if (!digits(cfg.ga4_property_id)) add('GA4', '⏭️ ข้าม', 'ยังไม่ได้ใส่ ga4_property_id');\n  else {\n    const g = out('Check GA4 Property');\n    if (g.error) add('GA4', '❌', errText(g), 'เพิ่มอีเมล Service Account เป็น Viewer ใน GA4 > Admin > Property access management');\n    else add('GA4', '✅', `อ่าน property ได้ · sessions 7 วัน: ${g.rows?.[0]?.metricValues?.[0]?.value ?? 0}`);\n  }\n}\n\nreturn rows.map(r => ({ json: r }));"
+      }
+    },
+    {
+      "id": "b771676e-067a-402c-ba19-8c0c6dd3d778",
+      "name": "Note Connection Test",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        -40,
+        -160
+      ],
+      "parameters": {
+        "content": "## ⚙️ ทดสอบการเชื่อมต่อ (อ่านอย่างเดียว)\nworkflow นี้**ไม่แก้ค่าในบัญชีโฆษณาใดๆ** ใช้แค่ GET / search / runReport\n\n1. ใส่ค่าใน **Test Config** (ช่องว่าง = ข้ามด่านนั้น)\n2. เปิดทุก node `Check …` แล้วเลือก credential:\n   - Smartboss → `Smartboss Ads API` (Header Auth `Authorization: Bearer sbads_…`)\n   - Google Ads ทุก node (แถวบน 2 + แถวล่าง 11) → **Google Service Account** (scope `https://www.googleapis.com/auth/adwords`)\n   - Meta ×2 → Facebook Graph API (System User token)\n   - TikTok ×2 → `TikTok Business API` (Header Auth `Access-Token`)\n   - OpenAI → OpenAI · GA4 → Google Service Account\n3. กด **Test workflow** แล้วดูผลที่ **Summarize Results** (1 แถว = 1 ด่าน ✅ ⚠️ ❌ ⏭️)\n\nTikTok ค่าเริ่มต้นชี้ **Sandbox** ถ้าใช้ token บัญชีจริงให้เปลี่ยน `tiktok_api_base` เป็น `https://business-api.tiktok.com/open_api`",
+        "height": 420,
+        "width": 640,
+        "color": 4
+      }
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "=https://googleads.googleapis.com/{{ $('Test Config').first().json.ads_api_version }}/customers/{{ String($('Test Config').first().json.customer_id).replace(/-/g, '') }}/googleAds:search",
+        "options": {},
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "googleApi",
+        "sendHeaders": true,
+        "specifyHeaders": "json",
+        "jsonHeaders": "={{ JSON.stringify($('Test Config').first().json.login_customer_id ? { 'login-customer-id': String($('Test Config').first().json.login_customer_id).replace(/-/g, '') } : {}) }}",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ query: \"SELECT campaign.id, campaign.name, campaign.status, campaign.advertising_channel_type, campaign.bidding_strategy_type, campaign_budget.amount_micros, metrics.impressions, metrics.clicks, metrics.cost_micros, metrics.conversions, metrics.conversions_value FROM campaign WHERE campaign.status != 'REMOVED' AND segments.date DURING \" + $('Test Config').first().json.ads_date_range + \"\" }) }}"
+      },
+      "id": "27ac5c40-61a1-447e-9012-638e09913887",
+      "name": "Fetch Campaigns",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.4,
+      "position": [
+        1100,
+        560
+      ],
+      "onError": "continueRegularOutput"
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "=https://googleads.googleapis.com/{{ $('Test Config').first().json.ads_api_version }}/customers/{{ String($('Test Config').first().json.customer_id).replace(/-/g, '') }}/googleAds:search",
+        "options": {},
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "googleApi",
+        "sendHeaders": true,
+        "specifyHeaders": "json",
+        "jsonHeaders": "={{ JSON.stringify($('Test Config').first().json.login_customer_id ? { 'login-customer-id': String($('Test Config').first().json.login_customer_id).replace(/-/g, '') } : {}) }}",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ query: \"SELECT campaign.id, campaign.name, ad_group.id, ad_group.name, ad_group.status, ad_group.type, ad_group.cpc_bid_micros, metrics.impressions, metrics.clicks, metrics.cost_micros, metrics.conversions FROM ad_group WHERE ad_group.status != 'REMOVED' AND segments.date DURING \" + $('Test Config').first().json.ads_date_range + \"\" }) }}"
+      },
+      "id": "8a2cae26-4c74-4fb9-bad4-a1f688a07bc8",
+      "name": "Fetch Ad Groups",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.4,
+      "position": [
+        1320,
+        560
+      ],
+      "onError": "continueRegularOutput"
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "=https://googleads.googleapis.com/{{ $('Test Config').first().json.ads_api_version }}/customers/{{ String($('Test Config').first().json.customer_id).replace(/-/g, '') }}/googleAds:search",
+        "options": {},
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "googleApi",
+        "sendHeaders": true,
+        "specifyHeaders": "json",
+        "jsonHeaders": "={{ JSON.stringify($('Test Config').first().json.login_customer_id ? { 'login-customer-id': String($('Test Config').first().json.login_customer_id).replace(/-/g, '') } : {}) }}",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ query: \"SELECT campaign.id, campaign.name, ad_group.id, ad_group.name, ad_group_ad.ad.id, ad_group_ad.ad.name, ad_group_ad.ad.type, ad_group_ad.status, ad_group_ad.ad_strength, ad_group_ad.policy_summary.approval_status, ad_group_ad.ad.final_urls, ad_group_ad.ad.responsive_search_ad.headlines, ad_group_ad.ad.responsive_search_ad.descriptions, metrics.impressions, metrics.clicks, metrics.cost_micros, metrics.conversions FROM ad_group_ad WHERE ad_group_ad.status != 'REMOVED' AND segments.date DURING \" + $('Test Config').first().json.ads_date_range + \"\" }) }}"
+      },
+      "id": "35d281d2-fd00-4c62-96d4-f2c9d4812fee",
+      "name": "Fetch Ads",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.4,
+      "position": [
+        1540,
+        560
+      ],
+      "onError": "continueRegularOutput"
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "=https://googleads.googleapis.com/{{ $('Test Config').first().json.ads_api_version }}/customers/{{ String($('Test Config').first().json.customer_id).replace(/-/g, '') }}/googleAds:search",
+        "options": {},
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "googleApi",
+        "sendHeaders": true,
+        "specifyHeaders": "json",
+        "jsonHeaders": "={{ JSON.stringify($('Test Config').first().json.login_customer_id ? { 'login-customer-id': String($('Test Config').first().json.login_customer_id).replace(/-/g, '') } : {}) }}",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ query: \"SELECT campaign.id, ad_group.id, asset.id, asset.type, asset.text_asset.text, ad_group_ad_asset_view.field_type, ad_group_ad_asset_view.pinned_field, ad_group_ad_asset_view.enabled, metrics.impressions, metrics.clicks FROM ad_group_ad_asset_view WHERE segments.date DURING \" + $('Test Config').first().json.ads_date_range + \"\" }) }}"
+      },
+      "id": "1104fc00-22e4-4072-9710-9892317c33f8",
+      "name": "Fetch Ad Assets",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.4,
+      "position": [
+        1760,
+        560
+      ],
+      "onError": "continueRegularOutput"
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "=https://googleads.googleapis.com/{{ $('Test Config').first().json.ads_api_version }}/customers/{{ String($('Test Config').first().json.customer_id).replace(/-/g, '') }}/googleAds:search",
+        "options": {},
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "googleApi",
+        "sendHeaders": true,
+        "specifyHeaders": "json",
+        "jsonHeaders": "={{ JSON.stringify($('Test Config').first().json.login_customer_id ? { 'login-customer-id': String($('Test Config').first().json.login_customer_id).replace(/-/g, '') } : {}) }}",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ query: \"SELECT campaign.id, campaign.name, campaign_asset.field_type, campaign_asset.status, asset.id, asset.type, asset.name, asset.sitelink_asset.link_text, asset.callout_asset.callout_text, asset.structured_snippet_asset.header FROM campaign_asset WHERE campaign_asset.status != 'REMOVED'\" }) }}"
+      },
+      "id": "baa06462-f94a-49c6-9e1a-0cc2b264ead7",
+      "name": "Fetch Campaign Assets",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.4,
+      "position": [
+        1980,
+        560
+      ],
+      "onError": "continueRegularOutput"
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "=https://googleads.googleapis.com/{{ $('Test Config').first().json.ads_api_version }}/customers/{{ String($('Test Config').first().json.customer_id).replace(/-/g, '') }}/googleAds:search",
+        "options": {},
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "googleApi",
+        "sendHeaders": true,
+        "specifyHeaders": "json",
+        "jsonHeaders": "={{ JSON.stringify($('Test Config').first().json.login_customer_id ? { 'login-customer-id': String($('Test Config').first().json.login_customer_id).replace(/-/g, '') } : {}) }}",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ query: \"SELECT campaign.id, campaign.name, ad_group.id, ad_group.name, ad_group_criterion.criterion_id, ad_group_criterion.keyword.text, ad_group_criterion.keyword.match_type, ad_group_criterion.status, ad_group_criterion.cpc_bid_micros, ad_group_criterion.effective_cpc_bid_micros, metrics.impressions, metrics.clicks, metrics.cost_micros, metrics.conversions FROM keyword_view WHERE ad_group_criterion.status != 'REMOVED' AND segments.date DURING \" + $('Test Config').first().json.ads_date_range + \"\" }) }}"
+      },
+      "id": "14f817df-0fa6-4a37-9d57-478c568a7dc1",
+      "name": "Fetch Keywords",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.4,
+      "position": [
+        2200,
+        560
+      ],
+      "onError": "continueRegularOutput"
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "=https://googleads.googleapis.com/{{ $('Test Config').first().json.ads_api_version }}/customers/{{ String($('Test Config').first().json.customer_id).replace(/-/g, '') }}/googleAds:search",
+        "options": {},
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "googleApi",
+        "sendHeaders": true,
+        "specifyHeaders": "json",
+        "jsonHeaders": "={{ JSON.stringify($('Test Config').first().json.login_customer_id ? { 'login-customer-id': String($('Test Config').first().json.login_customer_id).replace(/-/g, '') } : {}) }}",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ query: \"SELECT campaign.id, campaign.name, campaign_criterion.criterion_id, campaign_criterion.keyword.text, campaign_criterion.keyword.match_type FROM campaign_criterion WHERE campaign_criterion.type = 'KEYWORD' AND campaign_criterion.negative = TRUE AND campaign.status != 'REMOVED'\" }) }}"
+      },
+      "id": "7af205ac-2373-4652-b5aa-e7474ccb3e4a",
+      "name": "Fetch Negative Keywords Campaign",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.4,
+      "position": [
+        2420,
+        560
+      ],
+      "onError": "continueRegularOutput"
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "=https://googleads.googleapis.com/{{ $('Test Config').first().json.ads_api_version }}/customers/{{ String($('Test Config').first().json.customer_id).replace(/-/g, '') }}/googleAds:search",
+        "options": {},
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "googleApi",
+        "sendHeaders": true,
+        "specifyHeaders": "json",
+        "jsonHeaders": "={{ JSON.stringify($('Test Config').first().json.login_customer_id ? { 'login-customer-id': String($('Test Config').first().json.login_customer_id).replace(/-/g, '') } : {}) }}",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ query: \"SELECT campaign.id, campaign.name, ad_group.id, ad_group.name, ad_group_criterion.criterion_id, ad_group_criterion.keyword.text, ad_group_criterion.keyword.match_type FROM ad_group_criterion WHERE ad_group_criterion.type = 'KEYWORD' AND ad_group_criterion.negative = TRUE AND ad_group_criterion.status != 'REMOVED'\" }) }}"
+      },
+      "id": "5047fd99-48a8-477c-8aef-18c9632e4116",
+      "name": "Fetch Negative Keywords Ad Group",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.4,
+      "position": [
+        2640,
+        560
+      ],
+      "onError": "continueRegularOutput"
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "=https://googleads.googleapis.com/{{ $('Test Config').first().json.ads_api_version }}/customers/{{ String($('Test Config').first().json.customer_id).replace(/-/g, '') }}/googleAds:search",
+        "options": {},
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "googleApi",
+        "sendHeaders": true,
+        "specifyHeaders": "json",
+        "jsonHeaders": "={{ JSON.stringify($('Test Config').first().json.login_customer_id ? { 'login-customer-id': String($('Test Config').first().json.login_customer_id).replace(/-/g, '') } : {}) }}",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ query: \"SELECT campaign.name, ad_group.name, ad_group_criterion.criterion_id, ad_group_criterion.keyword.text, ad_group_criterion.keyword.match_type, ad_group_criterion.quality_info.quality_score, ad_group_criterion.quality_info.creative_quality_score, ad_group_criterion.quality_info.post_click_quality_score, ad_group_criterion.quality_info.search_predicted_ctr FROM ad_group_criterion WHERE ad_group_criterion.type = 'KEYWORD' AND ad_group_criterion.negative = FALSE AND ad_group_criterion.status != 'REMOVED'\" }) }}"
+      },
+      "id": "1ad7d94e-4b16-4c57-ad82-0b2432662b6b",
+      "name": "Fetch Quality Score",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.4,
+      "position": [
+        2860,
+        560
+      ],
+      "onError": "continueRegularOutput"
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "=https://googleads.googleapis.com/{{ $('Test Config').first().json.ads_api_version }}/customers/{{ String($('Test Config').first().json.customer_id).replace(/-/g, '') }}/googleAds:search",
+        "options": {},
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "googleApi",
+        "sendHeaders": true,
+        "specifyHeaders": "json",
+        "jsonHeaders": "={{ JSON.stringify($('Test Config').first().json.login_customer_id ? { 'login-customer-id': String($('Test Config').first().json.login_customer_id).replace(/-/g, '') } : {}) }}",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ query: \"SELECT customer.optimization_score, customer.optimization_score_weight, campaign.id, campaign.name, campaign.optimization_score FROM campaign WHERE campaign.status != 'REMOVED'\" }) }}"
+      },
+      "id": "c3f2f8e1-ce01-48c0-9952-9386da397555",
+      "name": "Fetch Optimization Score",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.4,
+      "position": [
+        3080,
+        560
+      ],
+      "onError": "continueRegularOutput"
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "=https://googleads.googleapis.com/{{ $('Test Config').first().json.ads_api_version }}/customers/{{ String($('Test Config').first().json.customer_id).replace(/-/g, '') }}/googleAds:search",
+        "options": {},
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "googleApi",
+        "sendHeaders": true,
+        "specifyHeaders": "json",
+        "jsonHeaders": "={{ JSON.stringify($('Test Config').first().json.login_customer_id ? { 'login-customer-id': String($('Test Config').first().json.login_customer_id).replace(/-/g, '') } : {}) }}",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ query: \"SELECT campaign.id, campaign.name, ad_group.id, ad_group.name, search_term_view.search_term, search_term_view.status, segments.keyword.info.text, segments.keyword.info.match_type, metrics.impressions, metrics.clicks, metrics.cost_micros, metrics.conversions FROM search_term_view WHERE segments.date DURING \" + $('Test Config').first().json.ads_date_range + \" ORDER BY metrics.cost_micros DESC LIMIT 1000\" }) }}"
+      },
+      "id": "d6a9eb3c-c0ca-455e-9034-d99f6380e1d3",
+      "name": "Fetch Search Terms",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.4,
+      "position": [
+        3300,
+        560
+      ],
+      "onError": "continueRegularOutput"
+    },
+    {
+      "parameters": {
+        "jsCode": "// อ่านอย่างเดียว: สรุปผลดึงข้อมูล Google Ads 1 แถวต่อ 1 node · ข้อมูลเต็มดูใน output ของแต่ละ node\nconst cfg = $('Test Config').first().json;\nconst hasCustomer = String(cfg.customer_id ?? '').replace(/[^0-9]/g, '') !== '';\nconst baht = (m) => Math.round(Number(m ?? 0) / 1e6).toLocaleString('en-US');\n\nfunction out(name) {\n  try { return $(name).first().json; } catch (e) { return { error: { message: 'node ไม่ได้รัน: ' + e.message } }; }\n}\n// Google error code เช่น { \"authorizationError\": \"USER_PERMISSION_DENIED\" } อยู่ใน cause.message\nfunction errText(j) {\n  const raw = JSON.stringify(j.error);\n  const code = raw.match(/(\\w+Error)\\\\*\"\\s*:\\s*\\\\*\"(\\w+)/);\n  const reason = raw.match(/reason\\\\*\"\\s*:\\s*\\\\*\"(\\w+)/);\n  const head = code ? `${code[1]}: ${code[2]}` : reason ? reason[1] : '';\n  return [head, j.error?.message, j.error?.description].filter(Boolean).join(' | ').slice(0, 400);\n}\n\nconst checks = [\n  ['Fetch Campaigns', 'แคมเปญ', (r) => `${r.campaign.name} (${r.campaign.status}) ฿${baht(r.metrics?.costMicros)}`],\n  ['Fetch Ad Groups', 'กลุ่มโฆษณา', (r) => `${r.adGroup.name} (${r.adGroup.status})`],\n  ['Fetch Ads', 'โฆษณา', (r) => `${r.adGroupAd.ad.type} · ${r.adGroupAd.adStrength ?? '-'} · ${r.adGroupAd.policySummary?.approvalStatus ?? '-'}`],\n  ['Fetch Ad Assets', 'asset ในโฆษณา', (r) => `${r.adGroupAdAssetView.fieldType}: ${r.asset.textAsset?.text ?? r.asset.type}`],\n  ['Fetch Campaign Assets', 'asset แคมเปญ', (r) => `${r.campaignAsset.fieldType}: ${r.asset.sitelinkAsset?.linkText ?? r.asset.calloutAsset?.calloutText ?? r.asset.name ?? r.asset.type}`],\n  ['Fetch Keywords', 'คีย์เวิร์ด', (r) => `${r.adGroupCriterion.keyword.text} [${r.adGroupCriterion.keyword.matchType}]`],\n  ['Fetch Negative Keywords Campaign', 'negative ระดับแคมเปญ', (r) => `${r.campaignCriterion.keyword.text} [${r.campaignCriterion.keyword.matchType}]`],\n  ['Fetch Negative Keywords Ad Group', 'negative ระดับกลุ่ม', (r) => `${r.adGroupCriterion.keyword.text} [${r.adGroupCriterion.keyword.matchType}]`],\n  ['Fetch Quality Score', 'Quality Score', (r) => {\n    const q = r.adGroupCriterion.qualityInfo ?? {};\n    return `${r.adGroupCriterion.keyword.text}: QS ${q.qualityScore ?? '-'} · CTR ${q.searchPredictedCtr ?? '-'} · โฆษณา ${q.creativeQualityScore ?? '-'} · หน้า ${q.postClickQualityScore ?? '-'}`;\n  }],\n  ['Fetch Optimization Score', 'Optimization Score', (r) => `${r.campaign.name}: ${r.campaign.optimizationScore != null ? Math.round(r.campaign.optimizationScore * 100) + '%' : '-'}`],\n  ['Fetch Search Terms', 'คำค้นหา', (r) => `\"${r.searchTermView.searchTerm}\" ${r.metrics?.clicks ?? 0} คลิก ฿${baht(r.metrics?.costMicros)}`],\n  ['Fetch Daily 90 Days', 'รายวัน 90 วัน', (r) => `${r.segments.date} ${r.campaign.name} ฿${baht(r.metrics?.costMicros)}`],\n];\n\nconst rows = [];\nfor (const [node, label, fmt] of checks) {\n  const j = out(node);\n  if (!hasCustomer) { rows.push({ check: label, status: '⏭️ ข้าม', count: 0, detail: 'ยังไม่ได้ใส่ customer_id' }); continue; }\n  if (j.error) { rows.push({ check: label, status: '❌', count: 0, detail: errText(j) }); continue; }\n  const res = j.results ?? [];\n  let sample;\n  try { sample = res.slice(0, 3).map(fmt).join(' · '); } catch (e) { sample = 'อ่านแถวแรกไม่ได้: ' + e.message; }\n  const extra = node === 'Fetch Optimization Score' && res[0]?.customer?.optimizationScore != null\n    ? `บัญชี ${Math.round(res[0].customer.optimizationScore * 100)}% · ` : '';\n  rows.push({ check: label, status: res.length ? '✅' : '⚠️ ว่าง', count: res.length, detail: extra + (sample || 'ไม่มีแถว (test account ไม่มีข้อมูล หรือยังไม่ได้สร้าง)') });\n}\n// รายงาน 7 / 30 / 90 วัน: ตัดจากข้อมูลรายวัน 90 วัน (ถึงเมื่อวาน)\n{\n  const j = out('Fetch Daily 90 Days');\n  const res = j.results ?? [];\n  if (hasCustomer && !j.error && res.length) {\n    const today = $now.setZone('Asia/Bangkok').startOf('day');\n    for (const d of [7, 30, 90]) {\n      const from = today.minus({ days: d }).toFormat('yyyy-MM-dd');\n      const x = res.filter((r) => r.segments.date >= from);\n      const t = x.reduce((a, r) => ({ i: a.i + +r.metrics.impressions, c: a.c + +r.metrics.clicks, m: a.m + +r.metrics.costMicros, v: a.v + r.metrics.conversions }), { i: 0, c: 0, m: 0, v: 0 });\n      rows.push({ check: `รายงาน ${d} วัน`, status: '📊', count: x.length,\n        detail: `ตั้งแต่ ${from} · ฿${baht(t.m)} · ${t.c} คลิก · CTR ${t.i ? (t.c / t.i * 100).toFixed(2) : 0}% · ${t.v.toFixed(1)} conv · CPA ฿${t.v ? Math.round(t.m / 1e6 / t.v) : '-'}` });\n    }\n  }\n}\nreturn rows.map((r) => ({ json: r }));\n"
+      },
+      "id": "3b85687c-785b-4dba-ab8e-4e12b5c1f393",
+      "name": "Summarize Google Ads Data",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        3740,
+        560
+      ]
+    },
+    {
+      "parameters": {
+        "content": "## 📥 ดึงข้อมูล Google Ads (อ่านอย่างเดียว)\nทุก node ใช้ `googleAds:search` เท่านั้น ไม่แก้อะไรในบัญชี · ช่วงวันที่ใช้ `ads_date_range` ใน **Test Config**\nแคมเปญ → กลุ่มโฆษณา → โฆษณา → asset ในโฆษณา → asset แคมเปญ (sitelink/callout) → คีย์เวิร์ด → negative (แคมเปญ / กลุ่ม) → Quality Score → Optimization Score → คำค้นหา → รายวัน 90 วัน (ตัดเป็นรายงาน 7 / 30 / 90 วัน ถึงเมื่อวาน)\nผลรวมดูที่ **Summarize Google Ads Data** · ข้อมูลเต็มดูใน output ของแต่ละ node · เงินเป็น micros (÷ 1,000,000 = บาท) · test account ไม่มีตัวเลข metrics",
+        "height": 300,
+        "width": 2920,
+        "color": 5
+      },
+      "id": "bc333671-9c22-4611-81bc-274c86f0dd99",
+      "name": "Note Google Ads Data",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        1060,
+        360
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "=https://googleads.googleapis.com/{{ $('Test Config').first().json.ads_api_version }}/customers/{{ String($('Test Config').first().json.customer_id).replace(/-/g, '') }}/googleAds:search",
+        "options": {},
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "googleApi",
+        "sendHeaders": true,
+        "specifyHeaders": "json",
+        "jsonHeaders": "={{ JSON.stringify($('Test Config').first().json.login_customer_id ? { 'login-customer-id': String($('Test Config').first().json.login_customer_id).replace(/-/g, '') } : {}) }}",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ query: \"SELECT campaign.id, campaign.name, campaign.status, segments.date, metrics.impressions, metrics.clicks, metrics.cost_micros, metrics.conversions, metrics.conversions_value FROM campaign WHERE segments.date BETWEEN '\" + $now.setZone('Asia/Bangkok').minus({ days: 90 }).toFormat('yyyy-MM-dd') + \"' AND '\" + $now.setZone('Asia/Bangkok').minus({ days: 1 }).toFormat('yyyy-MM-dd') + \"' ORDER BY segments.date\" }) }}"
+      },
+      "id": "7e4723bc-67d6-4182-b94a-461ee9928588",
+      "name": "Fetch Daily 90 Days",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.4,
+      "position": [
+        3520,
+        560
+      ],
+      "onError": "continueRegularOutput"
+    }
+  ],
+  "connections": {
+    "Run Test": {
+      "main": [
+        [
+          {
+            "node": "Test Config",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Test Config": {
+      "main": [
+        [
+          {
+            "node": "Check Smartboss Settings",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Check Smartboss Settings": {
+      "main": [
+        [
+          {
+            "node": "Check Google Ads Access",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Check Google Ads Access": {
+      "main": [
+        [
+          {
+            "node": "Check Google Ads Customer",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Check Google Ads Customer": {
+      "main": [
+        [
+          {
+            "node": "Check Meta Token",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "Fetch Campaigns",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Check Meta Token": {
+      "main": [
+        [
+          {
+            "node": "Check Meta Ad Account",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Check Meta Ad Account": {
+      "main": [
+        [
+          {
+            "node": "Check TikTok Advertiser",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Check TikTok Advertiser": {
+      "main": [
+        [
+          {
+            "node": "Check TikTok Campaigns",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Check TikTok Campaigns": {
+      "main": [
+        [
+          {
+            "node": "Check OpenAI Model",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Check OpenAI Model": {
+      "main": [
+        [
+          {
+            "node": "Check GA4 Property",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Check GA4 Property": {
+      "main": [
+        [
+          {
+            "node": "Summarize Results",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Fetch Campaigns": {
+      "main": [
+        [
+          {
+            "node": "Fetch Ad Groups",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Fetch Ad Groups": {
+      "main": [
+        [
+          {
+            "node": "Fetch Ads",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Fetch Ads": {
+      "main": [
+        [
+          {
+            "node": "Fetch Ad Assets",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Fetch Ad Assets": {
+      "main": [
+        [
+          {
+            "node": "Fetch Campaign Assets",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Fetch Campaign Assets": {
+      "main": [
+        [
+          {
+            "node": "Fetch Keywords",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Fetch Keywords": {
+      "main": [
+        [
+          {
+            "node": "Fetch Negative Keywords Campaign",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Fetch Negative Keywords Campaign": {
+      "main": [
+        [
+          {
+            "node": "Fetch Negative Keywords Ad Group",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Fetch Negative Keywords Ad Group": {
+      "main": [
+        [
+          {
+            "node": "Fetch Quality Score",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Fetch Quality Score": {
+      "main": [
+        [
+          {
+            "node": "Fetch Optimization Score",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Fetch Optimization Score": {
+      "main": [
+        [
+          {
+            "node": "Fetch Search Terms",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Fetch Search Terms": {
+      "main": [
+        [
+          {
+            "node": "Fetch Daily 90 Days",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Fetch Daily 90 Days": {
+      "main": [
+        [
+          {
+            "node": "Summarize Google Ads Data",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1"
+  }
+}

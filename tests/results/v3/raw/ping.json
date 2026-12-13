@@ -1,0 +1,201 @@
+{
+ "_note": "True dump of execution 1799 from n8n database (tests/dump_from_db.py)",
+ "execution": {
+  "id": "1799",
+  "workflowId": "TvoYkvc6ZEyBnTZU",
+  "mode": "manual",
+  "status": "success",
+  "startedAt": "2026-11-25T09:17:43.757Z",
+  "stoppedAt": "2026-11-25T09:17:43.804Z"
+ },
+ "data": {
+  "version": 1,
+  "startData": {},
+  "resultData": {
+   "runData": {
+    "Smartboss Webhook": [
+     {
+      "startTime": 1795598263781,
+      "executionIndex": 0,
+      "source": [],
+      "hints": [],
+      "executionTime": 1,
+      "executionStatus": "success",
+      "data": {
+       "main": [
+        [
+         {
+          "json": {
+           "headers": {
+            "content-type": "application/json",
+            "x-smartboss-event": "ping",
+            "x-smartboss-timestamp": "1795598259",
+            "x-smartboss-signature": "sha256=2f665683e3a21831127e0891ffc461ed56c48168f8228e8a96e7e0bfad5d2d10"
+           },
+           "query": {},
+           "body": {
+            "event": "ping",
+            "org_id": "MOCK-ORG",
+            "sent_at": "2026-11-25T09:17:39.000Z",
+            "_mock": true,
+            "data": {
+             "message": "MOCK ping"
+            }
+           }
+          },
+          "pairedItem": {
+           "item": 0
+          }
+         }
+        ]
+       ]
+      }
+     }
+    ],
+    "Verify Signature": [
+     {
+      "startTime": 1795598263783,
+      "executionIndex": 1,
+      "source": [
+       {
+        "previousNode": "Smartboss Webhook",
+        "previousNodeOutput": 0,
+        "previousNodeRun": 0
+       }
+      ],
+      "hints": [],
+      "executionTime": 14,
+      "executionStatus": "success",
+      "data": {
+       "main": [
+        [
+         {
+          "json": {
+           "event": "ping",
+           "org_id": "MOCK-ORG",
+           "data": {
+            "message": "MOCK ping"
+           }
+          },
+          "pairedItem": {
+           "item": 0
+          }
+         }
+        ]
+       ]
+      }
+     }
+    ],
+    "Workflow Config": [
+     {
+      "startTime": 1795598263797,
+      "executionIndex": 2,
+      "source": [
+       {
+        "previousNode": "Verify Signature",
+        "previousNodeOutput": 0,
+        "previousNodeRun": 0
+       }
+      ],
+      "hints": [],
+      "executionTime": 3,
+      "executionStatus": "success",
+      "data": {
+       "main": [
+        [
+         {
+          "json": {
+           "event": "ping",
+           "org_id": "MOCK-ORG",
+           "data": {
+            "message": "MOCK ping"
+           },
+           "smartboss_base_url": "https://YOUR-SMARTBOSS-DOMAIN",
+           "customer_id": "",
+           "login_customer_id": "",
+           "ads_api_version": "v26",
+           "confidence_threshold": 80,
+           "max_budget_change_pct": 100,
+           "min_days": 14,
+           "min_conversions": 15,
+           "supported_channel_types": "SEARCH,PERFORMANCE_MAX,SHOPPING,DISPLAY",
+           "kill_switch": false,
+           "trigger_source": "ping",
+           "debug_mode": true,
+           "mock_base_url": "http://localhost:5678/webhook/sb-mock",
+           "mock_scenario": "auto",
+           "kw_min_clicks": 30,
+           "kw_min_cost": 1500,
+           "st_min_clicks": 10,
+           "st_min_cost": 300,
+           "brand_terms": "ซีบรีซ,seabreeze",
+           "negative_match_type": "EXACT",
+           "max_negatives_per_proposal": 10,
+           "kw_max_pauses_per_campaign": 2,
+           "auto_apply_types": "set_campaign_budget,pause_keyword,add_negative_keywords"
+          },
+          "pairedItem": {
+           "item": 0
+          }
+         }
+        ]
+       ]
+      }
+     }
+    ],
+    "Route Trigger": [
+     {
+      "startTime": 1795598263800,
+      "executionIndex": 3,
+      "source": [
+       {
+        "previousNode": "Workflow Config",
+        "previousNodeOutput": 0,
+        "previousNodeRun": 0
+       }
+      ],
+      "hints": [],
+      "executionTime": 4,
+      "executionStatus": "success",
+      "data": {
+       "main": [
+        [],
+        [],
+        [],
+        []
+       ]
+      }
+     }
+    ]
+   },
+   "pinData": {
+    "Smartboss Webhook": [
+     {
+      "json": {
+       "headers": {
+        "content-type": "application/json",
+        "x-smartboss-event": "ping",
+        "x-smartboss-timestamp": "1795598259",
+        "x-smartboss-signature": "sha256=2f665683e3a21831127e0891ffc461ed56c48168f8228e8a96e7e0bfad5d2d10"
+       },
+       "query": {},
+       "body": {
+        "event": "ping",
+        "org_id": "MOCK-ORG",
+        "sent_at": "2026-11-25T09:17:39.000Z",
+        "_mock": true,
+        "data": {
+         "message": "MOCK ping"
+        }
+       }
+      },
+      "pairedItem": {
+       "item": 0
+      }
+     }
+    ]
+   },
+   "lastNodeExecuted": "Route Trigger"
+  }
+ }
+}

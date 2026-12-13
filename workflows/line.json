@@ -1,0 +1,390 @@
+{
+  "name": "LINE Chatbot RAG from MD File",
+  "nodes": [
+    {
+      "parameters": {},
+      "id": "manual-trigger-1",
+      "name": "1. กดรันเพื่ออัปโหลดไฟล์ .md",
+      "type": "n8n-nodes-base.manualTrigger",
+      "typeVersion": 1,
+      "position": [
+        200,
+        200
+      ]
+    },
+    {
+      "parameters": {
+        "fileSelector": "/data/knowledge.md"
+      },
+      "id": "read-file-1",
+      "name": "อ่านไฟล์ .md",
+      "type": "n8n-nodes-base.readWriteFile",
+      "typeVersion": 1,
+      "position": [
+        420,
+        200
+      ]
+    },
+    {
+      "parameters": {
+        "mode": "insert",
+        "memoryKey": "line_bot_md_knowledge"
+      },
+      "id": "vector-store-insert-1",
+      "name": "บันทึกเข้าความจำ (Vector Store)",
+      "type": "@n8n/n8n-nodes-langchain.vectorStoreInMemory",
+      "typeVersion": 1,
+      "position": [
+        680,
+        200
+      ]
+    },
+    {
+      "parameters": {
+        "dataType": "binary",
+        "options": {}
+      },
+      "id": "data-loader-1",
+      "name": "Default Data Loader",
+      "type": "@n8n/n8n-nodes-langchain.documentDefaultDataLoader",
+      "typeVersion": 1,
+      "position": [
+        680,
+        420
+      ]
+    },
+    {
+      "parameters": {
+        "chunkSize": 1000,
+        "chunkOverlap": 200,
+        "options": {}
+      },
+      "id": "text-splitter-1",
+      "name": "Recursive Character Text Splitter",
+      "type": "@n8n/n8n-nodes-langchain.textSplitterRecursiveCharacterTextSplitter",
+      "typeVersion": 1,
+      "position": [
+        680,
+        600
+      ]
+    },
+    {
+      "parameters": {
+        "modelName": "models/text-embedding-004"
+      },
+      "id": "gemini-embed-1",
+      "name": "Embeddings Google Gemini (Insert)",
+      "type": "@n8n/n8n-nodes-langchain.embeddingsGoogleGemini",
+      "typeVersion": 1,
+      "position": [
+        520,
+        420
+      ]
+    },
+    {
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "line-webhook-rag",
+        "options": {}
+      },
+      "id": "line-webhook-1",
+      "name": "2. รับข้อความจาก LINE",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2,
+      "position": [
+        200,
+        820
+      ],
+      "webhookId": "line-webhook-rag-id"
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict"
+          },
+          "conditions": [
+            {
+              "id": "check-text-msg",
+              "leftValue": "={{ $json.body.events[0].message.type }}",
+              "rightValue": "text",
+              "operator": {
+                "type": "string",
+                "operation": "equals"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "if-text-1",
+      "name": "เช็กว่าเป็นข้อความ Text",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2,
+      "position": [
+        420,
+        820
+      ]
+    },
+    {
+      "parameters": {
+        "promptType": "define",
+        "text": "={{ $json.body.events[0].message.text }}",
+        "options": {
+          "systemMessage": "คุณคือผู้ช่วยตอบคำถามลูกค้าของร้าน ตอบคำถามอย่างสุภาพ กระชับ และเป็นมิตร โดยอ้างอิงข้อมูลจากเครื่องมือค้นหาเอกสาร (Knowledge Base) เท่านั้น ห้ามคาดเดาหรือแต่งข้อมูลขึ้นมาเองเด็ดขาด หากไม่พบคำตอบในเอกสาร ให้ตอบว่า 'ขออภัยครับ ไม่พบข้อมูลในส่วนนี้ รบกวนรอแอดมินสักครู่นะครับ'"
+        }
+      },
+      "id": "ai-agent-1",
+      "name": "AI Agent ตอบคำถาม",
+      "type": "@n8n/n8n-nodes-langchain.agent",
+      "typeVersion": 1.7,
+      "position": [
+        680,
+        820
+      ]
+    },
+    {
+      "parameters": {
+        "modelName": "models/gemini-2.5-flash",
+        "options": {
+          "temperature": 0.2
+        }
+      },
+      "id": "gemini-chat-1",
+      "name": "Google Gemini Chat Model",
+      "type": "@n8n/n8n-nodes-langchain.lmChatGoogleGemini",
+      "typeVersion": 1,
+      "position": [
+        540,
+        1060
+      ]
+    },
+    {
+      "parameters": {
+        "sessionIdType": "customKey",
+        "sessionKey": "={{ $('2. รับข้อความจาก LINE').item.json.body.events[0].source.userId }}",
+        "contextWindowLength": 5
+      },
+      "id": "memory-1",
+      "name": "Simple Memory (จำประวัติแชท)",
+      "type": "@n8n/n8n-nodes-langchain.memoryBufferWindow",
+      "typeVersion": 1.2,
+      "position": [
+        700,
+        1060
+      ]
+    },
+    {
+      "parameters": {
+        "name": "knowledge_base",
+        "description": "ใช้เครื่องมือนี้เพื่อค้นหาข้อมูลสินค้า บริการ และคำถามที่พบบ่อยจากเอกสาร Markdown"
+      },
+      "id": "vector-tool-1",
+      "name": "Vector Store Tool",
+      "type": "@n8n/n8n-nodes-langchain.toolVectorStore",
+      "typeVersion": 1,
+      "position": [
+        880,
+        1060
+      ]
+    },
+    {
+      "parameters": {
+        "memoryKey": "line_bot_md_knowledge"
+      },
+      "id": "vector-store-retrieve-1",
+      "name": "ดึงข้อมูลจากความจำ",
+      "type": "@n8n/n8n-nodes-langchain.vectorStoreInMemory",
+      "typeVersion": 1,
+      "position": [
+        820,
+        1240
+      ]
+    },
+    {
+      "parameters": {
+        "modelName": "models/text-embedding-004"
+      },
+      "id": "gemini-embed-2",
+      "name": "Embeddings Google Gemini (Search)",
+      "type": "@n8n/n8n-nodes-langchain.embeddingsGoogleGemini",
+      "typeVersion": 1,
+      "position": [
+        1020,
+        1240
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://line.me",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={\n  \"replyToken\": \"{{ $('2. รับข้อความจาก LINE').item.json.body.events[0].replyToken }}\",\n  \"messages\": [\n    {\n      \"type\": \"text\",\n      \"text\": {{ JSON.stringify($json.output) }}\n    }\n  ]\n}",
+        "options": {}
+      },
+      "id": "line-reply-1",
+      "name": "ส่งคำตอบกลับ LINE",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        1040,
+        820
+      ]
+    }
+  ],
+  "connections": {
+    "1. กดรันเพื่ออัปโหลดไฟล์ .md": {
+      "main": [
+        [
+          {
+            "node": "อ่านไฟล์ .md",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "อ่านไฟล์ .md": {
+      "main": [
+        [
+          {
+            "node": "บันทึกเข้าความจำ (Vector Store)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Default Data Loader": {
+      "ai_document": [
+        [
+          {
+            "node": "บันทึกเข้าความจำ (Vector Store)",
+            "type": "ai_document",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Recursive Character Text Splitter": {
+      "ai_textSplitter": [
+        [
+          {
+            "node": "Default Data Loader",
+            "type": "ai_textSplitter",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Embeddings Google Gemini (Insert)": {
+      "ai_embedding": [
+        [
+          {
+            "node": "บันทึกเข้าความจำ (Vector Store)",
+            "type": "ai_embedding",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "2. รับข้อความจาก LINE": {
+      "main": [
+        [
+          {
+            "node": "เช็กว่าเป็นข้อความ Text",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "เช็กว่าเป็นข้อความ Text": {
+      "main": [
+        [
+          {
+            "node": "AI Agent ตอบคำถาม",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "AI Agent ตอบคำถาม": {
+      "main": [
+        [
+          {
+            "node": "ส่งคำตอบกลับ LINE",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Google Gemini Chat Model": {
+      "ai_languageModel": [
+        [
+          {
+            "node": "AI Agent ตอบคำถาม",
+            "type": "ai_languageModel",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Simple Memory (จำประวัติแชท)": {
+      "ai_memory": [
+        [
+          {
+            "node": "AI Agent ตอบคำถาม",
+            "type": "ai_memory",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Vector Store Tool": {
+      "ai_tool": [
+        [
+          {
+            "node": "AI Agent ตอบคำถาม",
+            "type": "ai_tool",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "ดึงข้อมูลจากความจำ": {
+      "ai_vectorStore": [
+        [
+          {
+            "node": "Vector Store Tool",
+            "type": "ai_vectorStore",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Embeddings Google Gemini (Search)": {
+      "ai_embedding": [
+        [
+          {
+            "node": "ดึงข้อมูลจากความจำ",
+            "type": "ai_embedding",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "pinData": {},
+  "settings": {
+    "executionOrder": "v1"
+  }
+}

@@ -1,0 +1,1107 @@
+{
+ "_note": "True dump of execution 1743 from n8n database (tests/dump_from_db.py)",
+ "execution": {
+  "id": "1743",
+  "workflowId": "TvoYkvc6ZEyBnTZU",
+  "mode": "manual",
+  "status": "success",
+  "startedAt": "2026-11-25T09:16:08.230Z",
+  "stoppedAt": "2026-11-25T09:16:08.916Z"
+ },
+ "data": {
+  "version": 1,
+  "startData": {},
+  "resultData": {
+   "runData": {
+    "Smartboss Webhook": [
+     {
+      "startTime": 1795598168260,
+      "executionIndex": 0,
+      "source": [],
+      "hints": [],
+      "executionTime": 2,
+      "executionStatus": "success",
+      "data": {
+       "main": [
+        [
+         {
+          "json": {
+           "headers": {
+            "content-type": "application/json",
+            "x-smartboss-event": "proposal.approved",
+            "x-smartboss-timestamp": "1795598162",
+            "x-smartboss-signature": "sha256=865a3d6d2c9ea03c194ea8101dc28fb1d7dc8a2a696c1b5493086421de8ae471"
+           },
+           "query": {},
+           "body": {
+            "event": "proposal.approved",
+            "org_id": "MOCK-ORG",
+            "sent_at": "2026-11-25T09:16:02.000Z",
+            "_mock": true,
+            "data": {
+             "id": "MOCK-P-KW-0010",
+             "code": "MOCK-2569-0001",
+             "type": "pause_keyword",
+             "customer_id": "0000000000"
+            }
+           }
+          },
+          "pairedItem": {
+           "item": 0
+          }
+         }
+        ]
+       ]
+      }
+     }
+    ],
+    "Verify Signature": [
+     {
+      "startTime": 1795598168262,
+      "executionIndex": 1,
+      "source": [
+       {
+        "previousNode": "Smartboss Webhook",
+        "previousNodeOutput": 0,
+        "previousNodeRun": 0
+       }
+      ],
+      "hints": [],
+      "executionTime": 43,
+      "executionStatus": "success",
+      "data": {
+       "main": [
+        [
+         {
+          "json": {
+           "event": "proposal.approved",
+           "org_id": "MOCK-ORG",
+           "data": {
+            "id": "MOCK-P-KW-0010",
+            "code": "MOCK-2569-0001",
+            "type": "pause_keyword",
+            "customer_id": "0000000000"
+           }
+          },
+          "pairedItem": {
+           "item": 0
+          }
+         }
+        ]
+       ]
+      }
+     }
+    ],
+    "Workflow Config": [
+     {
+      "startTime": 1795598168305,
+      "executionIndex": 2,
+      "source": [
+       {
+        "previousNode": "Verify Signature",
+        "previousNodeOutput": 0,
+        "previousNodeRun": 0
+       }
+      ],
+      "hints": [],
+      "executionTime": 2,
+      "executionStatus": "success",
+      "data": {
+       "main": [
+        [
+         {
+          "json": {
+           "event": "proposal.approved",
+           "org_id": "MOCK-ORG",
+           "data": {
+            "id": "MOCK-P-KW-0010",
+            "code": "MOCK-2569-0001",
+            "type": "pause_keyword",
+            "customer_id": "0000000000"
+           },
+           "smartboss_base_url": "https://YOUR-SMARTBOSS-DOMAIN",
+           "customer_id": "",
+           "login_customer_id": "",
+           "ads_api_version": "v26",
+           "confidence_threshold": 80,
+           "max_budget_change_pct": 100,
+           "min_days": 14,
+           "min_conversions": 15,
+           "supported_channel_types": "SEARCH,PERFORMANCE_MAX,SHOPPING,DISPLAY",
+           "kill_switch": false,
+           "trigger_source": "proposal.approved",
+           "debug_mode": true,
+           "mock_base_url": "http://localhost:5678/webhook/sb-mock",
+           "mock_scenario": "kw_human",
+           "kw_min_clicks": 30,
+           "kw_min_cost": 1500,
+           "st_min_clicks": 10,
+           "st_min_cost": 300,
+           "brand_terms": "ซีบรีซ,seabreeze",
+           "negative_match_type": "EXACT",
+           "max_negatives_per_proposal": 10,
+           "kw_max_pauses_per_campaign": 2,
+           "auto_apply_types": "set_campaign_budget,pause_keyword,add_negative_keywords"
+          },
+          "pairedItem": {
+           "item": 0
+          }
+         }
+        ]
+       ]
+      }
+     }
+    ],
+    "Route Trigger": [
+     {
+      "startTime": 1795598168307,
+      "executionIndex": 3,
+      "source": [
+       {
+        "previousNode": "Workflow Config",
+        "previousNodeOutput": 0,
+        "previousNodeRun": 0
+       }
+      ],
+      "hints": [],
+      "executionTime": 5,
+      "executionStatus": "success",
+      "data": {
+       "main": [
+        [],
+        [],
+        [
+         {
+          "json": {
+           "event": "proposal.approved",
+           "org_id": "MOCK-ORG",
+           "data": {
+            "id": "MOCK-P-KW-0010",
+            "code": "MOCK-2569-0001",
+            "type": "pause_keyword",
+            "customer_id": "0000000000"
+           },
+           "smartboss_base_url": "https://YOUR-SMARTBOSS-DOMAIN",
+           "customer_id": "",
+           "login_customer_id": "",
+           "ads_api_version": "v26",
+           "confidence_threshold": 80,
+           "max_budget_change_pct": 100,
+           "min_days": 14,
+           "min_conversions": 15,
+           "supported_channel_types": "SEARCH,PERFORMANCE_MAX,SHOPPING,DISPLAY",
+           "kill_switch": false,
+           "trigger_source": "proposal.approved",
+           "debug_mode": true,
+           "mock_base_url": "http://localhost:5678/webhook/sb-mock",
+           "mock_scenario": "kw_human",
+           "kw_min_clicks": 30,
+           "kw_min_cost": 1500,
+           "st_min_clicks": 10,
+           "st_min_cost": 300,
+           "brand_terms": "ซีบรีซ,seabreeze",
+           "negative_match_type": "EXACT",
+           "max_negatives_per_proposal": 10,
+           "kw_max_pauses_per_campaign": 2,
+           "auto_apply_types": "set_campaign_budget,pause_keyword,add_negative_keywords"
+          },
+          "pairedItem": {
+           "item": 0
+          }
+         }
+        ],
+        []
+       ]
+      }
+     }
+    ],
+    "Claim Proposal": [
+     {
+      "startTime": 1795598168312,
+      "executionIndex": 4,
+      "source": [
+       {
+        "previousNode": "Route Trigger",
+        "previousNodeOutput": 2,
+        "previousNodeRun": 0
+       }
+      ],
+      "hints": [],
+      "executionTime": 99,
+      "executionStatus": "success",
+      "data": {
+       "main": [
+        [
+         {
+          "json": {
+           "ok": true,
+           "proposal": {
+            "id": "MOCK-P-KW-0010",
+            "code": "MOCK-2569-0001",
+            "status": "executing",
+            "customer_id": "0000000000",
+            "evidence": [
+             {
+              "label": "ความมั่นใจ Manager",
+              "value": "67%"
+             }
+            ],
+            "decided_by_name": "[MOCK] คุณสมชาย (ผู้จัดการการตลาด)",
+            "type": "pause_keyword",
+            "campaign_id": "900001",
+            "campaign_name": "[MOCK] ค้นหา — แบรนด์",
+            "ad_group_id": "7002",
+            "target_id": "80022",
+            "target_name": "ห้องพัก ราคาถูก ที่สุด",
+            "before": {
+             "status": "ENABLED"
+            },
+            "proposed": {
+             "status": "PAUSED"
+            },
+            "approved": {
+             "status": "PAUSED"
+            },
+            "reason": "[MOCK] คลิก 340 ครั้ง ค่าใช้จ่าย ฿5,200 ไม่มีคอนเวอร์ชัน",
+            "edited_by_approver": false
+           },
+           "_mock": true,
+           "_mock_note": "ข้อมูลจำลอง (MOCK) จาก Smartboss Ads - Mock API ไม่ใช่ข้อมูลจริง",
+           "_mock_scenario": "kw_human"
+          },
+          "pairedItem": {
+           "item": 0
+          }
+         }
+        ],
+        []
+       ]
+      }
+     }
+    ],
+    "Prepare Approved Change": [
+     {
+      "startTime": 1795598168411,
+      "executionIndex": 5,
+      "source": [
+       {
+        "previousNode": "Claim Proposal",
+        "previousNodeOutput": 0,
+        "previousNodeRun": 0
+       }
+      ],
+      "hints": [],
+      "executionTime": 9,
+      "executionStatus": "success",
+      "data": {
+       "main": [
+        [
+         {
+          "json": {
+           "source": "human",
+           "proposal_id": "MOCK-P-KW-0010",
+           "customer_id": "0000000000",
+           "campaign_id": "900001",
+           "campaign_name": "[MOCK] ค้นหา — แบรนด์",
+           "before_amount": 0,
+           "new_amount": 0,
+           "confidence": 67,
+           "reason": "[MOCK] คลิก 340 ครั้ง ค่าใช้จ่าย ฿5,200 ไม่มีคอนเวอร์ชัน",
+           "decided_by": "[MOCK] คุณสมชาย (ผู้จัดการการตลาด)",
+           "change_type": "pause_keyword",
+           "ad_group_id": "7002",
+           "criterion_id": "80022",
+           "keyword_text": "ห้องพัก ราคาถูก ที่สุด",
+           "negatives": [],
+           "before_value": "ENABLED",
+           "after_value": "PAUSED",
+           "target_label": "คีย์เวิร์ด \"ห้องพัก ราคาถูก ที่สุด\""
+          },
+          "pairedItem": {
+           "item": 0
+          }
+         }
+        ]
+       ]
+      }
+     }
+    ],
+    "Kill Switch Off?": [
+     {
+      "startTime": 1795598168420,
+      "executionIndex": 6,
+      "source": [
+       {
+        "previousNode": "Prepare Approved Change",
+        "previousNodeOutput": 0,
+        "previousNodeRun": 0
+       }
+      ],
+      "hints": [],
+      "executionTime": 1,
+      "executionStatus": "success",
+      "data": {
+       "main": [
+        [
+         {
+          "json": {
+           "source": "human",
+           "proposal_id": "MOCK-P-KW-0010",
+           "customer_id": "0000000000",
+           "campaign_id": "900001",
+           "campaign_name": "[MOCK] ค้นหา — แบรนด์",
+           "before_amount": 0,
+           "new_amount": 0,
+           "confidence": 67,
+           "reason": "[MOCK] คลิก 340 ครั้ง ค่าใช้จ่าย ฿5,200 ไม่มีคอนเวอร์ชัน",
+           "decided_by": "[MOCK] คุณสมชาย (ผู้จัดการการตลาด)",
+           "change_type": "pause_keyword",
+           "ad_group_id": "7002",
+           "criterion_id": "80022",
+           "keyword_text": "ห้องพัก ราคาถูก ที่สุด",
+           "negatives": [],
+           "before_value": "ENABLED",
+           "after_value": "PAUSED",
+           "target_label": "คีย์เวิร์ด \"ห้องพัก ราคาถูก ที่สุด\""
+          },
+          "pairedItem": {
+           "item": 0
+          }
+         }
+        ],
+        []
+       ]
+      }
+     }
+    ],
+    "Build Read Request": [
+     {
+      "startTime": 1795598168422,
+      "executionIndex": 7,
+      "source": [
+       {
+        "previousNode": "Kill Switch Off?",
+        "previousNodeOutput": 0,
+        "previousNodeRun": 0
+       }
+      ],
+      "hints": [],
+      "executionTime": 17,
+      "executionStatus": "success",
+      "data": {
+       "main": [
+        [
+         {
+          "json": {
+           "source": "human",
+           "proposal_id": "MOCK-P-KW-0010",
+           "customer_id": "0000000000",
+           "campaign_id": "900001",
+           "campaign_name": "[MOCK] ค้นหา — แบรนด์",
+           "before_amount": 0,
+           "new_amount": 0,
+           "confidence": 67,
+           "reason": "[MOCK] คลิก 340 ครั้ง ค่าใช้จ่าย ฿5,200 ไม่มีคอนเวอร์ชัน",
+           "decided_by": "[MOCK] คุณสมชาย (ผู้จัดการการตลาด)",
+           "change_type": "pause_keyword",
+           "ad_group_id": "7002",
+           "criterion_id": "80022",
+           "keyword_text": "ห้องพัก ราคาถูก ที่สุด",
+           "negatives": [],
+           "before_value": "ENABLED",
+           "after_value": "PAUSED",
+           "target_label": "คีย์เวิร์ด \"ห้องพัก ราคาถูก ที่สุด\"",
+           "read_query": "SELECT ad_group.id, ad_group_criterion.criterion_id, ad_group_criterion.status, ad_group_criterion.keyword.text FROM ad_group_criterion WHERE ad_group.id = 7002 AND ad_group_criterion.type = 'KEYWORD' AND ad_group_criterion.negative = FALSE AND ad_group_criterion.status != 'REMOVED'"
+          },
+          "pairedItem": {
+           "item": 0
+          }
+         }
+        ]
+       ]
+      }
+     }
+    ],
+    "Debug Mode? (Read Current)": [
+     {
+      "startTime": 1795598168439,
+      "executionIndex": 8,
+      "source": [
+       {
+        "previousNode": "Build Read Request",
+        "previousNodeOutput": 0,
+        "previousNodeRun": 0
+       }
+      ],
+      "hints": [],
+      "executionTime": 1,
+      "executionStatus": "success",
+      "data": {
+       "main": [
+        [
+         {
+          "json": {
+           "source": "human",
+           "proposal_id": "MOCK-P-KW-0010",
+           "customer_id": "0000000000",
+           "campaign_id": "900001",
+           "campaign_name": "[MOCK] ค้นหา — แบรนด์",
+           "before_amount": 0,
+           "new_amount": 0,
+           "confidence": 67,
+           "reason": "[MOCK] คลิก 340 ครั้ง ค่าใช้จ่าย ฿5,200 ไม่มีคอนเวอร์ชัน",
+           "decided_by": "[MOCK] คุณสมชาย (ผู้จัดการการตลาด)",
+           "change_type": "pause_keyword",
+           "ad_group_id": "7002",
+           "criterion_id": "80022",
+           "keyword_text": "ห้องพัก ราคาถูก ที่สุด",
+           "negatives": [],
+           "before_value": "ENABLED",
+           "after_value": "PAUSED",
+           "target_label": "คีย์เวิร์ด \"ห้องพัก ราคาถูก ที่สุด\"",
+           "read_query": "SELECT ad_group.id, ad_group_criterion.criterion_id, ad_group_criterion.status, ad_group_criterion.keyword.text FROM ad_group_criterion WHERE ad_group.id = 7002 AND ad_group_criterion.type = 'KEYWORD' AND ad_group_criterion.negative = FALSE AND ad_group_criterion.status != 'REMOVED'"
+          },
+          "pairedItem": {
+           "item": 0
+          }
+         }
+        ],
+        []
+       ]
+      }
+     }
+    ],
+    "MOCK · Read Current Value": [
+     {
+      "startTime": 1795598168441,
+      "executionIndex": 9,
+      "source": [
+       {
+        "previousNode": "Debug Mode? (Read Current)",
+        "previousNodeOutput": 0,
+        "previousNodeRun": 0
+       }
+      ],
+      "hints": [],
+      "executionTime": 89,
+      "executionStatus": "success",
+      "data": {
+       "main": [
+        [
+         {
+          "json": {
+           "results": [
+            {
+             "adGroup": {
+              "id": "7002"
+             },
+             "adGroupCriterion": {
+              "resourceName": "customers/0000000000/adGroupCriteria/7002~80021",
+              "criterionId": "80021",
+              "status": "ENABLED",
+              "keyword": {
+               "text": "โปรโมชั่น โรงแรม พัทยา",
+               "matchType": "PHRASE"
+              }
+             }
+            },
+            {
+             "adGroup": {
+              "id": "7002"
+             },
+             "adGroupCriterion": {
+              "resourceName": "customers/0000000000/adGroupCriteria/7002~80022",
+              "criterionId": "80022",
+              "status": "ENABLED",
+              "keyword": {
+               "text": "ห้องพัก ราคาถูก ที่สุด",
+               "matchType": "BROAD"
+              }
+             }
+            }
+           ],
+           "_mock": true,
+           "_mock_note": "ข้อมูลจำลอง (MOCK) แทน Google Ads API ไม่ใช่ข้อมูลจริง",
+           "_mock_scenario": "kw_human"
+          },
+          "pairedItem": {
+           "item": 0
+          }
+         }
+        ]
+       ]
+      }
+     }
+    ],
+    "Check Current Value": [
+     {
+      "startTime": 1795598168530,
+      "executionIndex": 10,
+      "source": [
+       {
+        "previousNode": "MOCK · Read Current Value",
+        "previousNodeOutput": 0,
+        "previousNodeRun": 0
+       }
+      ],
+      "hints": [],
+      "executionTime": 29,
+      "executionStatus": "success",
+      "data": {
+       "main": [
+        [
+         {
+          "json": {
+           "source": "human",
+           "proposal_id": "MOCK-P-KW-0010",
+           "customer_id": "0000000000",
+           "campaign_id": "900001",
+           "campaign_name": "[MOCK] ค้นหา — แบรนด์",
+           "before_amount": 0,
+           "new_amount": 0,
+           "confidence": 67,
+           "reason": "[MOCK] คลิก 340 ครั้ง ค่าใช้จ่าย ฿5,200 ไม่มีคอนเวอร์ชัน",
+           "decided_by": "[MOCK] คุณสมชาย (ผู้จัดการการตลาด)",
+           "change_type": "pause_keyword",
+           "ad_group_id": "7002",
+           "criterion_id": "80022",
+           "keyword_text": "ห้องพัก ราคาถูก ที่สุด",
+           "negatives": [],
+           "before_value": "ENABLED",
+           "after_value": "PAUSED",
+           "target_label": "คีย์เวิร์ด \"ห้องพัก ราคาถูก ที่สุด\"",
+           "expected_status": "PAUSED",
+           "matches": true,
+           "stale_error": "",
+           "current_amount": 0,
+           "current_value": "ENABLED",
+           "resource_name": "customers/0000000000/adGroupCriteria/7002~80022",
+           "ops_count": 1,
+           "mutate": {
+            "collection": "adGroupCriteria",
+            "body": {
+             "operations": [
+              {
+               "update": {
+                "resourceName": "customers/0000000000/adGroupCriteria/7002~80022",
+                "status": "PAUSED"
+               },
+               "updateMask": "status"
+              }
+             ],
+             "validateOnly": false
+            }
+           },
+           "read_back_query": "SELECT ad_group.id, ad_group_criterion.criterion_id, ad_group_criterion.status, ad_group_criterion.keyword.text FROM ad_group_criterion WHERE ad_group.id = 7002 AND ad_group_criterion.criterion_id = 80022"
+          },
+          "pairedItem": {
+           "item": 0
+          }
+         }
+        ]
+       ]
+      }
+     }
+    ],
+    "Value Still Matches?": [
+     {
+      "startTime": 1795598168560,
+      "executionIndex": 11,
+      "source": [
+       {
+        "previousNode": "Check Current Value",
+        "previousNodeOutput": 0,
+        "previousNodeRun": 0
+       }
+      ],
+      "hints": [],
+      "executionTime": 1,
+      "executionStatus": "success",
+      "data": {
+       "main": [
+        [
+         {
+          "json": {
+           "source": "human",
+           "proposal_id": "MOCK-P-KW-0010",
+           "customer_id": "0000000000",
+           "campaign_id": "900001",
+           "campaign_name": "[MOCK] ค้นหา — แบรนด์",
+           "before_amount": 0,
+           "new_amount": 0,
+           "confidence": 67,
+           "reason": "[MOCK] คลิก 340 ครั้ง ค่าใช้จ่าย ฿5,200 ไม่มีคอนเวอร์ชัน",
+           "decided_by": "[MOCK] คุณสมชาย (ผู้จัดการการตลาด)",
+           "change_type": "pause_keyword",
+           "ad_group_id": "7002",
+           "criterion_id": "80022",
+           "keyword_text": "ห้องพัก ราคาถูก ที่สุด",
+           "negatives": [],
+           "before_value": "ENABLED",
+           "after_value": "PAUSED",
+           "target_label": "คีย์เวิร์ด \"ห้องพัก ราคาถูก ที่สุด\"",
+           "expected_status": "PAUSED",
+           "matches": true,
+           "stale_error": "",
+           "current_amount": 0,
+           "current_value": "ENABLED",
+           "resource_name": "customers/0000000000/adGroupCriteria/7002~80022",
+           "ops_count": 1,
+           "mutate": {
+            "collection": "adGroupCriteria",
+            "body": {
+             "operations": [
+              {
+               "update": {
+                "resourceName": "customers/0000000000/adGroupCriteria/7002~80022",
+                "status": "PAUSED"
+               },
+               "updateMask": "status"
+              }
+             ],
+             "validateOnly": false
+            }
+           },
+           "read_back_query": "SELECT ad_group.id, ad_group_criterion.criterion_id, ad_group_criterion.status, ad_group_criterion.keyword.text FROM ad_group_criterion WHERE ad_group.id = 7002 AND ad_group_criterion.criterion_id = 80022"
+          },
+          "pairedItem": {
+           "item": 0
+          }
+         }
+        ],
+        []
+       ]
+      }
+     }
+    ],
+    "Debug Mode? (Apply)": [
+     {
+      "startTime": 1795598168562,
+      "executionIndex": 12,
+      "source": [
+       {
+        "previousNode": "Value Still Matches?",
+        "previousNodeOutput": 0,
+        "previousNodeRun": 0
+       }
+      ],
+      "hints": [],
+      "executionTime": 1,
+      "executionStatus": "success",
+      "data": {
+       "main": [
+        [
+         {
+          "json": {
+           "source": "human",
+           "proposal_id": "MOCK-P-KW-0010",
+           "customer_id": "0000000000",
+           "campaign_id": "900001",
+           "campaign_name": "[MOCK] ค้นหา — แบรนด์",
+           "before_amount": 0,
+           "new_amount": 0,
+           "confidence": 67,
+           "reason": "[MOCK] คลิก 340 ครั้ง ค่าใช้จ่าย ฿5,200 ไม่มีคอนเวอร์ชัน",
+           "decided_by": "[MOCK] คุณสมชาย (ผู้จัดการการตลาด)",
+           "change_type": "pause_keyword",
+           "ad_group_id": "7002",
+           "criterion_id": "80022",
+           "keyword_text": "ห้องพัก ราคาถูก ที่สุด",
+           "negatives": [],
+           "before_value": "ENABLED",
+           "after_value": "PAUSED",
+           "target_label": "คีย์เวิร์ด \"ห้องพัก ราคาถูก ที่สุด\"",
+           "expected_status": "PAUSED",
+           "matches": true,
+           "stale_error": "",
+           "current_amount": 0,
+           "current_value": "ENABLED",
+           "resource_name": "customers/0000000000/adGroupCriteria/7002~80022",
+           "ops_count": 1,
+           "mutate": {
+            "collection": "adGroupCriteria",
+            "body": {
+             "operations": [
+              {
+               "update": {
+                "resourceName": "customers/0000000000/adGroupCriteria/7002~80022",
+                "status": "PAUSED"
+               },
+               "updateMask": "status"
+              }
+             ],
+             "validateOnly": false
+            }
+           },
+           "read_back_query": "SELECT ad_group.id, ad_group_criterion.criterion_id, ad_group_criterion.status, ad_group_criterion.keyword.text FROM ad_group_criterion WHERE ad_group.id = 7002 AND ad_group_criterion.criterion_id = 80022"
+          },
+          "pairedItem": {
+           "item": 0
+          }
+         }
+        ],
+        []
+       ]
+      }
+     }
+    ],
+    "MOCK · Apply Change": [
+     {
+      "startTime": 1795598168564,
+      "executionIndex": 13,
+      "source": [
+       {
+        "previousNode": "Debug Mode? (Apply)",
+        "previousNodeOutput": 0,
+        "previousNodeRun": 0
+       }
+      ],
+      "hints": [],
+      "executionTime": 119,
+      "executionStatus": "success",
+      "data": {
+       "main": [
+        [
+         {
+          "json": {
+           "results": [
+            {
+             "resourceName": "customers/0000000000/adGroupCriteria/7002~80022"
+            }
+           ],
+           "_mock": true,
+           "_mock_note": "ข้อมูลจำลอง (MOCK) แทน Google Ads API ไม่ใช่ข้อมูลจริง",
+           "_mock_scenario": "kw_human"
+          },
+          "pairedItem": {
+           "item": 0
+          }
+         }
+        ],
+        []
+       ]
+      }
+     }
+    ],
+    "Debug Mode? (Read Back)": [
+     {
+      "startTime": 1795598168683,
+      "executionIndex": 14,
+      "source": [
+       {
+        "previousNode": "MOCK · Apply Change",
+        "previousNodeOutput": 0,
+        "previousNodeRun": 0
+       }
+      ],
+      "hints": [],
+      "executionTime": 1,
+      "executionStatus": "success",
+      "data": {
+       "main": [
+        [
+         {
+          "json": {
+           "results": [
+            {
+             "resourceName": "customers/0000000000/adGroupCriteria/7002~80022"
+            }
+           ],
+           "_mock": true,
+           "_mock_note": "ข้อมูลจำลอง (MOCK) แทน Google Ads API ไม่ใช่ข้อมูลจริง",
+           "_mock_scenario": "kw_human"
+          },
+          "pairedItem": {
+           "item": 0
+          }
+         }
+        ],
+        []
+       ]
+      }
+     }
+    ],
+    "MOCK · Read Back Value": [
+     {
+      "startTime": 1795598168684,
+      "executionIndex": 15,
+      "source": [
+       {
+        "previousNode": "Debug Mode? (Read Back)",
+        "previousNodeOutput": 0,
+        "previousNodeRun": 0
+       }
+      ],
+      "hints": [],
+      "executionTime": 96,
+      "executionStatus": "success",
+      "data": {
+       "main": [
+        [
+         {
+          "json": {
+           "results": [
+            {
+             "adGroup": {
+              "id": "7002"
+             },
+             "adGroupCriterion": {
+              "resourceName": "customers/0000000000/adGroupCriteria/7002~80022",
+              "criterionId": "80022",
+              "status": "PAUSED",
+              "keyword": {
+               "text": "ห้องพัก ราคาถูก ที่สุด",
+               "matchType": "BROAD"
+              }
+             }
+            }
+           ],
+           "_mock": true,
+           "_mock_note": "ข้อมูลจำลอง (MOCK) แทน Google Ads API ไม่ใช่ข้อมูลจริง",
+           "_mock_scenario": "kw_human"
+          },
+          "pairedItem": {
+           "item": 0
+          }
+         }
+        ]
+       ]
+      }
+     }
+    ],
+    "Result: Applied": [
+     {
+      "startTime": 1795598168780,
+      "executionIndex": 16,
+      "source": [
+       {
+        "previousNode": "MOCK · Read Back Value",
+        "previousNodeOutput": 0,
+        "previousNodeRun": 0
+       }
+      ],
+      "hints": [],
+      "executionTime": 22,
+      "executionStatus": "success",
+      "data": {
+       "main": [
+        [
+         {
+          "json": {
+           "source": "human",
+           "proposal_id": "MOCK-P-KW-0010",
+           "customer_id": "0000000000",
+           "campaign_id": "900001",
+           "campaign_name": "[MOCK] ค้นหา — แบรนด์",
+           "before_amount": 0,
+           "new_amount": 0,
+           "confidence": 67,
+           "decided_by": "[MOCK] คุณสมชาย (ผู้จัดการการตลาด)",
+           "change_type": "pause_keyword",
+           "ad_group_id": "7002",
+           "criterion_id": "80022",
+           "keyword_text": "ห้องพัก ราคาถูก ที่สุด",
+           "negatives": [],
+           "before_value": "ENABLED",
+           "after_value": "PAUSED",
+           "target_label": "คีย์เวิร์ด \"ห้องพัก ราคาถูก ที่สุด\"",
+           "current_amount": 0,
+           "after_amount": 0,
+           "status": "applied",
+           "error": "",
+           "resource_name": "customers/0000000000/adGroupCriteria/7002~80022",
+           "resource_names": [
+            "customers/0000000000/adGroupCriteria/7002~80022"
+           ]
+          },
+          "pairedItem": {
+           "item": 0
+          }
+         }
+        ]
+       ]
+      }
+     }
+    ],
+    "Write Audit Log": [
+     {
+      "startTime": 1795598168802,
+      "executionIndex": 17,
+      "source": [
+       {
+        "previousNode": "Result: Applied",
+        "previousNodeOutput": 0,
+        "previousNodeRun": 0
+       }
+      ],
+      "hints": [],
+      "executionTime": 21,
+      "executionStatus": "success",
+      "data": {
+       "main": [
+        [
+         {
+          "json": {
+           "event": "keyword_change",
+           "source": "human",
+           "proposal_id": "MOCK-P-KW-0010",
+           "campaign_id": "900001",
+           "campaign_name": "[MOCK] ค้นหา — แบรนด์",
+           "before_amount": 0,
+           "after_amount": 0,
+           "confidence": 67,
+           "decided_by": "[MOCK] คุณสมชาย (ผู้จัดการการตลาด)",
+           "status": "applied",
+           "note": "pause_keyword · คีย์เวิร์ด \"ห้องพัก ราคาถูก ที่สุด\" · ENABLED → PAUSED · customers/0000000000/adGroupCriteria/7002~80022",
+           "is_mock": true,
+           "id": 91,
+           "createdAt": "2026-11-25T09:16:08.815Z",
+           "updatedAt": "2026-11-25T09:16:08.815Z"
+          },
+          "pairedItem": {
+           "item": 0
+          }
+         }
+        ]
+       ]
+      }
+     }
+    ],
+    "Route Outcome": [
+     {
+      "startTime": 1795598168824,
+      "executionIndex": 18,
+      "source": [
+       {
+        "previousNode": "Result: Applied",
+        "previousNodeOutput": 0,
+        "previousNodeRun": 0
+       }
+      ],
+      "hints": [],
+      "executionTime": 3,
+      "executionStatus": "success",
+      "data": {
+       "main": [
+        [
+         {
+          "json": {
+           "source": "human",
+           "proposal_id": "MOCK-P-KW-0010",
+           "customer_id": "0000000000",
+           "campaign_id": "900001",
+           "campaign_name": "[MOCK] ค้นหา — แบรนด์",
+           "before_amount": 0,
+           "new_amount": 0,
+           "confidence": 67,
+           "decided_by": "[MOCK] คุณสมชาย (ผู้จัดการการตลาด)",
+           "change_type": "pause_keyword",
+           "ad_group_id": "7002",
+           "criterion_id": "80022",
+           "keyword_text": "ห้องพัก ราคาถูก ที่สุด",
+           "negatives": [],
+           "before_value": "ENABLED",
+           "after_value": "PAUSED",
+           "target_label": "คีย์เวิร์ด \"ห้องพัก ราคาถูก ที่สุด\"",
+           "current_amount": 0,
+           "after_amount": 0,
+           "status": "applied",
+           "error": "",
+           "resource_name": "customers/0000000000/adGroupCriteria/7002~80022",
+           "resource_names": [
+            "customers/0000000000/adGroupCriteria/7002~80022"
+           ]
+          },
+          "pairedItem": {
+           "item": 0
+          }
+         }
+        ],
+        [],
+        [],
+        [],
+        []
+       ]
+      }
+     }
+    ],
+    "Report Result To Smartboss": [
+     {
+      "startTime": 1795598168827,
+      "executionIndex": 19,
+      "source": [
+       {
+        "previousNode": "Route Outcome",
+        "previousNodeOutput": 0,
+        "previousNodeRun": 0
+       }
+      ],
+      "hints": [],
+      "executionTime": 89,
+      "executionStatus": "success",
+      "data": {
+       "main": [
+        [
+         {
+          "json": {
+           "ok": true,
+           "id": "MOCK-P-KW-0010",
+           "status": "applied",
+           "received": {
+            "status": "applied",
+            "result": {
+             "resource_names": [
+              "customers/0000000000/adGroupCriteria/7002~80022"
+             ],
+             "before": "ENABLED",
+             "after": "PAUSED"
+            }
+           },
+           "_mock": true,
+           "_mock_note": "ข้อมูลจำลอง (MOCK) จาก Smartboss Ads - Mock API ไม่ใช่ข้อมูลจริง",
+           "_mock_scenario": "kw_human"
+          },
+          "pairedItem": {
+           "item": 0
+          }
+         }
+        ]
+       ]
+      }
+     }
+    ]
+   },
+   "pinData": {
+    "Smartboss Webhook": [
+     {
+      "json": {
+       "headers": {
+        "content-type": "application/json",
+        "x-smartboss-event": "proposal.approved",
+        "x-smartboss-timestamp": "1795598162",
+        "x-smartboss-signature": "sha256=865a3d6d2c9ea03c194ea8101dc28fb1d7dc8a2a696c1b5493086421de8ae471"
+       },
+       "query": {},
+       "body": {
+        "event": "proposal.approved",
+        "org_id": "MOCK-ORG",
+        "sent_at": "2026-11-25T09:16:02.000Z",
+        "_mock": true,
+        "data": {
+         "id": "MOCK-P-KW-0010",
+         "code": "MOCK-2569-0001",
+         "type": "pause_keyword",
+         "customer_id": "0000000000"
+        }
+       }
+      },
+      "pairedItem": {
+       "item": 0
+      }
+     }
+    ]
+   },
+   "lastNodeExecuted": "Report Result To Smartboss"
+  }
+ }
+}

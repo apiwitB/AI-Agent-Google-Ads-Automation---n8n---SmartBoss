@@ -1,0 +1,2626 @@
+{
+  "openapi": "3.1.0",
+  "info": {
+    "title": "Google Ads — ข้อมูลที่ดึงได้ (Connection Test)",
+    "version": "v26",
+    "description": "ผลจาก workflow **Smartboss Ads - Connection Test (read-only)** ดึงเมื่อ 2026-12-11 ช่วงวันที่ `LAST_30_DAYS` บัญชี `8969288097`\n\n> ⚠️ บัญชี 896-928-8097 เป็น**บัญชีจริง** (CLAUDE.md) การดึงครั้งนี้อ่านอย่างเดียว ไม่มีการแก้ค่า\n\n- ทุก operation คือ `POST https://googleads.googleapis.com/v26/customers/{customerId}/googleAds:search` ต่างกันแค่ GAQL\n- credential ใน n8n: **Google Service Account API** (scope `https://www.googleapis.com/auth/adwords`)\n- เงินเป็น micros (÷ 1,000,000 = บาท) · int64 มาเป็น string · GAQL snake_case → JSON camelCase\n- ตารางในแต่ละ operation คำนวณจากผลจริง ไม่มีตัวเลขแต่งเพิ่ม"
+  },
+  "servers": [
+    {
+      "url": "https://googleads.googleapis.com/v26",
+      "description": "path จริงคือ /customers/{customerId}/googleAds:search"
+    }
+  ],
+  "security": [
+    {
+      "googleServiceAccount": []
+    }
+  ],
+  "tags": [
+    {
+      "name": "1. แคมเปญและกลุ่มโฆษณา"
+    },
+    {
+      "name": "2. โฆษณาและ assets"
+    },
+    {
+      "name": "3. คีย์เวิร์ดและ negative"
+    },
+    {
+      "name": "4. คะแนน"
+    },
+    {
+      "name": "5. คำค้นหา"
+    },
+    {
+      "name": "6. รายงาน 7 / 30 / 90 วัน"
+    }
+  ],
+  "paths": {
+    "/read/campaigns": {
+      "post": {
+        "tags": [
+          "1. แคมเปญและกลุ่มโฆษณา"
+        ],
+        "summary": "Fetch Campaigns — แคมเปญ + งบ + metrics",
+        "operationId": "campaigns",
+        "description": "**เรียกจริง:** `POST /customers/{customerId}/googleAds:search` (path ในหน้านี้แยกตาม node เท่านั้น)\n\nไฟล์ผลลัพธ์: `campaigns.txt`\n\n**8 แคมเปญ** มียอด 3 แคมเปญ ใช้ไป ฿45,245.50 ได้ 754.5 conversion (CPA ฿59.96, CTR 11.5%)\n\n| แคมเปญ | สถานะ | ชนิด | งบ/วัน ฿ | คลิก | CTR | ค่าใช้จ่าย ฿ | Conv. | CPA ฿ |\n| --- | --- | --- | --- | --- | --- | --- | --- | --- |\n| BP_Search-Location | ENABLED | SEARCH | 740 | 7,311 | 12.1% | 23,784.56 | 478.3 | 49.73 |\n| BP_Search-Category | ENABLED | SEARCH | 420 | 2,403 | 11.3% | 12,449.88 | 151.5 | 82.20 |\n| BP_Search-Focus BPV | ENABLED | SEARCH | 300 | 1,407 | 9.6% | 9,011.06 | 124.8 | 72.22 |\n| Local store visits and promotions-Performance Max-4 | PAUSED | PERFORMANCE_MAX | 5,000 | 0 |  | 0.00 | 0.0 |  |\n| Leads-Performance Max-5 | PAUSED | PERFORMANCE_MAX | - | 0 |  | 0.00 | 0.0 |  |\n| Leads-Search-poolvillas.co.th | PAUSED | SEARCH | 6,500 | 0 |  | 0.00 | 0.0 |  |\n| P_Leads-Search-Partner | PAUSED | SEARCH | 150 | 0 |  | 0.00 | 0.0 |  |\n| RM_RLSA_Search_2026Q3 | PAUSED | SEARCH | 700 | 0 |  | 0.00 | 0.0 |  |",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/CustomerId"
+          },
+          {
+            "$ref": "#/components/parameters/LoginCustomerId"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "query"
+                ],
+                "properties": {
+                  "query": {
+                    "type": "string",
+                    "description": "GAQL (snake_case)"
+                  }
+                }
+              },
+              "example": {
+                "query": "SELECT campaign.id, campaign.name, campaign.status, campaign.advertising_channel_type, campaign.bidding_strategy_type, campaign_budget.amount_micros, metrics.impressions, metrics.clicks, metrics.cost_micros, metrics.conversions, metrics.conversions_value FROM campaign WHERE campaign.status != 'REMOVED' AND segments.date DURING LAST_30_DAYS"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "สำเร็จ · 8 แถว · ตัวอย่าง 2 แถวแรกจากผลจริง (array ยาวตัดเหลือ 3)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "results": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "campaign": {
+                            "type": "object",
+                            "properties": {
+                              "id": {
+                                "type": "string",
+                                "description": "ID แคมเปญ"
+                              },
+                              "name": {
+                                "type": "string",
+                                "description": "ชื่อแคมเปญ"
+                              },
+                              "status": {
+                                "type": "string",
+                                "description": "ENABLED / PAUSED"
+                              },
+                              "advertisingChannelType": {
+                                "type": "string",
+                                "description": "ชนิดแคมเปญ เช่น SEARCH, PERFORMANCE_MAX"
+                              },
+                              "biddingStrategyType": {
+                                "type": "string",
+                                "description": "กลยุทธ์บิด"
+                              },
+                              "resourceName": {
+                                "type": "string",
+                                "description": "resource name ใช้อ้างอิงตอน mutate"
+                              }
+                            }
+                          },
+                          "campaignBudget": {
+                            "type": "object",
+                            "properties": {
+                              "amountMicros": {
+                                "type": "string",
+                                "description": "งบต่อวัน (micros ÷ 1,000,000 = บาท)"
+                              },
+                              "resourceName": {
+                                "type": "string",
+                                "description": "resource name ใช้อ้างอิงตอน mutate"
+                              }
+                            }
+                          },
+                          "metrics": {
+                            "type": "object",
+                            "properties": {
+                              "impressions": {
+                                "type": "string",
+                                "description": "จำนวนการแสดงผล (int64 มาเป็น string)"
+                              },
+                              "clicks": {
+                                "type": "string",
+                                "description": "จำนวนคลิก (string)"
+                              },
+                              "costMicros": {
+                                "type": "string",
+                                "description": "ค่าใช้จ่าย (micros string ÷ 1,000,000 = บาท)"
+                              },
+                              "conversions": {
+                                "type": "number",
+                                "description": "conversion (ทศนิยมได้ เพราะแบ่งเครดิต)"
+                              },
+                              "conversionsValue": {
+                                "type": "number",
+                                "description": "มูลค่า conversion (บาท)"
+                              },
+                              "resourceName": {
+                                "type": "string",
+                                "description": "resource name ใช้อ้างอิงตอน mutate"
+                              }
+                            }
+                          }
+                        }
+                      }
+                    },
+                    "fieldMask": {
+                      "type": "string"
+                    },
+                    "queryResourceConsumption": {
+                      "type": "string"
+                    },
+                    "nextPageToken": {
+                      "type": "string",
+                      "description": "มีเมื่อเกิน 10,000 แถว"
+                    }
+                  }
+                },
+                "example": {
+                  "results": [
+                    {
+                      "campaign": {
+                        "resourceName": "customers/8969288097/campaigns/23688056148",
+                        "status": "ENABLED",
+                        "advertisingChannelType": "SEARCH",
+                        "biddingStrategyType": "MAXIMIZE_CONVERSIONS",
+                        "name": "BP_Search-Location",
+                        "id": "23688056148"
+                      },
+                      "metrics": {
+                        "clicks": "7311",
+                        "conversionsValue": 20,
+                        "conversions": 478.293394,
+                        "costMicros": "23784562759",
+                        "impressions": "60516"
+                      },
+                      "campaignBudget": {
+                        "resourceName": "customers/8969288097/campaignBudgets/15464838889",
+                        "amountMicros": "740000000"
+                      }
+                    },
+                    {
+                      "campaign": {
+                        "resourceName": "customers/8969288097/campaigns/23701438072",
+                        "status": "ENABLED",
+                        "advertisingChannelType": "SEARCH",
+                        "biddingStrategyType": "MAXIMIZE_CONVERSIONS",
+                        "name": "BP_Search-Category",
+                        "id": "23701438072"
+                      },
+                      "metrics": {
+                        "clicks": "2403",
+                        "conversionsValue": 0,
+                        "conversions": 151.466781,
+                        "costMicros": "12449875348",
+                        "impressions": "21228"
+                      },
+                      "campaignBudget": {
+                        "resourceName": "customers/8969288097/campaignBudgets/15467196625",
+                        "amountMicros": "420000000"
+                      }
+                    }
+                  ],
+                  "fieldMask": "campaign.id,campaign.name,campaign.status,campaign.advertisingChannelType,campaign.biddingStrategyType,campaignBudget.amountMicros,metrics.impressions,metrics.clicks,metrics.costMicros,metrics.conversions,metrics.conversionsValue",
+                  "queryResourceConsumption": "2255"
+                }
+              }
+            }
+          },
+          "default": {
+            "$ref": "#/components/responses/GoogleError"
+          }
+        }
+      }
+    },
+    "/read/ad_groups": {
+      "post": {
+        "tags": [
+          "1. แคมเปญและกลุ่มโฆษณา"
+        ],
+        "summary": "Fetch Ad Groups — กลุ่มโฆษณา + metrics",
+        "operationId": "ad_groups",
+        "description": "**เรียกจริง:** `POST /customers/{customerId}/googleAds:search` (path ในหน้านี้แยกตาม node เท่านั้น)\n\nไฟล์ผลลัพธ์: `Ad-Groups.txt`\n\n**30 กลุ่ม** มียอด 17 กลุ่ม (เรียงตามค่าใช้จ่าย)\n\n| แคมเปญ | กลุ่ม | คลิก | CTR | ค่าใช้จ่าย ฿ | Conv. | CPA ฿ |\n| --- | --- | --- | --- | --- | --- | --- |\n| BP_Search-Location | พัทยา | 2,387 | 9.9% | 10,914.23 | 165.1 | 66 |\n| BP_Search-Location | สัตหีบ | 2,530 | 12.4% | 8,872.00 | 128.4 | 69 |\n| BP_Search-Focus BPV | Focus BPV Bangsaen | 1,309 | 11.1% | 8,479.95 | 116.0 | 73 |\n| BP_Search-Category | ราคาถูก | 741 | 10.1% | 4,071.14 | 53.3 | 76 |\n| BP_Search-Location | บางแสน | 2,394 | 15.0% | 3,998.34 | 184.8 | 22 |\n| BP_Search-Category | ติดทะเล | 530 | 11.8% | 2,666.91 | 27.6 | 97 |\n| BP_Search-Category | พูลวิลล่าแนะนำ | 418 | 9.2% | 2,347.58 | 33.5 | 70 |\n| BP_Search-Category | กลุ่มใหญ่ | 433 | 20.8% | 1,972.84 | 27.6 | 72 |\n| BP_Search-Category | รับสัตว์เลี้ยง | 120 | 16.8% | 556.79 | 5.0 | 111 |\n| BP_Search-Category | สายปาร์ตี้ | 103 | 10.4% | 533.14 | 3.5 | 152 |\n| BP_Search-Focus BPV | Focus BPV Pattaya | 98 | 3.4% | 531.11 | 8.7 | 61 |\n| BP_Search-Category | กลุ่มใหญ่_ENG | 22 | 7.1% | 133.23 | 0.0 |  |\n| BP_Search-Category | พูลวิลล่าแนะนำ_ENG | 21 | 5.1% | 85.57 | 0.0 |  |\n| BP_Search-Category | ติดทะเล_ENG | 6 | 3.1% | 41.05 | 0.0 |  |\n| BP_Search-Category | สายปาร์ตี้_ENG | 4 | 8.2% | 17.45 | 0.0 |  |\n| BP_Search-Category | ราคาถูก_ENG | 3 | 11.1% | 15.32 | 0.0 |  |\n| BP_Search-Category | รับสัตว์เลี้ยง_ENG | 2 | 4.1% | 8.85 | 1.0 | 9 |",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/CustomerId"
+          },
+          {
+            "$ref": "#/components/parameters/LoginCustomerId"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "query"
+                ],
+                "properties": {
+                  "query": {
+                    "type": "string",
+                    "description": "GAQL (snake_case)"
+                  }
+                }
+              },
+              "example": {
+                "query": "SELECT campaign.id, campaign.name, ad_group.id, ad_group.name, ad_group.status, ad_group.type, ad_group.cpc_bid_micros, metrics.impressions, metrics.clicks, metrics.cost_micros, metrics.conversions FROM ad_group WHERE ad_group.status != 'REMOVED' AND segments.date DURING LAST_30_DAYS"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "สำเร็จ · 30 แถว · ตัวอย่าง 2 แถวแรกจากผลจริง (array ยาวตัดเหลือ 3)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "results": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "campaign": {
+                            "type": "object",
+                            "properties": {
+                              "id": {
+                                "type": "string",
+                                "description": "ID แคมเปญ"
+                              },
+                              "name": {
+                                "type": "string",
+                                "description": "ชื่อแคมเปญ"
+                              },
+                              "resourceName": {
+                                "type": "string",
+                                "description": "resource name ใช้อ้างอิงตอน mutate"
+                              }
+                            }
+                          },
+                          "adGroup": {
+                            "type": "object",
+                            "properties": {
+                              "id": {
+                                "type": "string",
+                                "description": "ID กลุ่มโฆษณา"
+                              },
+                              "name": {
+                                "type": "string",
+                                "description": "ชื่อกลุ่มโฆษณา"
+                              },
+                              "status": {
+                                "type": "string",
+                                "description": "ENABLED / PAUSED"
+                              },
+                              "type": {
+                                "type": "string",
+                                "description": "ชนิดกลุ่ม"
+                              },
+                              "cpcBidMicros": {
+                                "type": "string",
+                                "description": "บิด CPC ของกลุ่ม (micros) ไม่ถูกใช้เมื่อเป็น Maximize Conversions"
+                              },
+                              "resourceName": {
+                                "type": "string",
+                                "description": "resource name ใช้อ้างอิงตอน mutate"
+                              }
+                            }
+                          },
+                          "metrics": {
+                            "type": "object",
+                            "properties": {
+                              "impressions": {
+                                "type": "string",
+                                "description": "จำนวนการแสดงผล (int64 มาเป็น string)"
+                              },
+                              "clicks": {
+                                "type": "string",
+                                "description": "จำนวนคลิก (string)"
+                              },
+                              "costMicros": {
+                                "type": "string",
+                                "description": "ค่าใช้จ่าย (micros string ÷ 1,000,000 = บาท)"
+                              },
+                              "conversions": {
+                                "type": "number",
+                                "description": "conversion (ทศนิยมได้ เพราะแบ่งเครดิต)"
+                              },
+                              "resourceName": {
+                                "type": "string",
+                                "description": "resource name ใช้อ้างอิงตอน mutate"
+                              }
+                            }
+                          }
+                        }
+                      }
+                    },
+                    "fieldMask": {
+                      "type": "string"
+                    },
+                    "queryResourceConsumption": {
+                      "type": "string"
+                    },
+                    "nextPageToken": {
+                      "type": "string",
+                      "description": "มีเมื่อเกิน 10,000 แถว"
+                    }
+                  }
+                },
+                "example": {
+                  "results": [
+                    {
+                      "campaign": {
+                        "resourceName": "customers/8969288097/campaigns/23079730971",
+                        "name": "FS-Agency-Search_Traffic",
+                        "id": "23079730971"
+                      },
+                      "adGroup": {
+                        "resourceName": "customers/8969288097/adGroups/186136064829",
+                        "status": "ENABLED",
+                        "type": "SEARCH_STANDARD",
+                        "id": "186136064829",
+                        "name": "Ad group 1",
+                        "cpcBidMicros": "10000"
+                      },
+                      "metrics": {
+                        "clicks": "0",
+                        "conversions": 0,
+                        "costMicros": "0",
+                        "impressions": "0"
+                      }
+                    },
+                    {
+                      "campaign": {
+                        "resourceName": "customers/8969288097/campaigns/23507865092",
+                        "name": "Leads-Search-poolvillas.co.th",
+                        "id": "23507865092"
+                      },
+                      "adGroup": {
+                        "resourceName": "customers/8969288097/adGroups/189279353421",
+                        "status": "ENABLED",
+                        "type": "SEARCH_STANDARD",
+                        "id": "189279353421",
+                        "name": "Ad group 1",
+                        "cpcBidMicros": "10000"
+                      },
+                      "metrics": {
+                        "clicks": "0",
+                        "conversions": 0,
+                        "costMicros": "0",
+                        "impressions": "0"
+                      }
+                    }
+                  ],
+                  "fieldMask": "campaign.id,campaign.name,adGroup.id,adGroup.name,adGroup.status,adGroup.type,adGroup.cpcBidMicros,metrics.impressions,metrics.clicks,metrics.costMicros,metrics.conversions",
+                  "queryResourceConsumption": "1336"
+                }
+              }
+            }
+          },
+          "default": {
+            "$ref": "#/components/responses/GoogleError"
+          }
+        }
+      }
+    },
+    "/read/ads": {
+      "post": {
+        "tags": [
+          "2. โฆษณาและ assets"
+        ],
+        "summary": "Fetch Ads — โฆษณา (RSA) + Ad Strength + สถานะอนุมัติ",
+        "operationId": "ads",
+        "description": "**เรียกจริง:** `POST /customers/{customerId}/googleAds:search` (path ในหน้านี้แยกตาม node เท่านั้น)\n\nไฟล์ผลลัพธ์: `Ads.txt`\n\n**33 โฆษณา** ทั้งหมดเป็น RSA\n\n| สถานะ / Ad Strength | จำนวน |\n| --- | --- |\n| ENABLED / GOOD | 18 |\n| ENABLED / AVERAGE | 8 |\n| ENABLED / POOR | 6 |\n| PAUSED / AVERAGE | 1 |\n\n| สถานะนโยบาย | จำนวน |\n| --- | --- |\n| APPROVED | 33 |\n\nโฆษณา ENABLED ที่ Ad Strength = POOR:\n\n| แคมเปญ | กลุ่ม | headline | description |\n| --- | --- | --- | --- |\n| BP_Search-Location | Bangsean | 3 | 2 |\n| BP_Search-Location | บางแสน | 3 | 2 |\n| BP_Search-Location | Pattaya | 5 | 2 |\n| BP_Search-Focus BPV | Focus BPV Bangsaen | 14 | 4 |\n| RM_RLSA_Search_2026Q3 | RM-07 ชื่อวิลล่า & แนะนำ | 15 | 4 |\n| RM_RLSA_Search_2026Q3 | RM-05 รับสัตว์เลี้ยง | 15 | 4 |",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/CustomerId"
+          },
+          {
+            "$ref": "#/components/parameters/LoginCustomerId"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "query"
+                ],
+                "properties": {
+                  "query": {
+                    "type": "string",
+                    "description": "GAQL (snake_case)"
+                  }
+                }
+              },
+              "example": {
+                "query": "SELECT campaign.id, campaign.name, ad_group.id, ad_group.name, ad_group_ad.ad.id, ad_group_ad.ad.name, ad_group_ad.ad.type, ad_group_ad.status, ad_group_ad.ad_strength, ad_group_ad.policy_summary.approval_status, ad_group_ad.ad.final_urls, ad_group_ad.ad.responsive_search_ad.headlines, ad_group_ad.ad.responsive_search_ad.descriptions, metrics.impressions, metrics.clicks, metrics.cost_micros, metrics.conversions FROM ad_group_ad WHERE ad_group_ad.status != 'REMOVED' AND segments.date DURING LAST_30_DAYS"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "สำเร็จ · 33 แถว · ตัวอย่าง 2 แถวแรกจากผลจริง (array ยาวตัดเหลือ 3)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "results": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "campaign": {
+                            "type": "object",
+                            "properties": {
+                              "id": {
+                                "type": "string",
+                                "description": "ID แคมเปญ"
+                              },
+                              "name": {
+                                "type": "string",
+                                "description": "ชื่อแคมเปญ"
+                              },
+                              "resourceName": {
+                                "type": "string",
+                                "description": "resource name ใช้อ้างอิงตอน mutate"
+                              }
+                            }
+                          },
+                          "adGroup": {
+                            "type": "object",
+                            "properties": {
+                              "id": {
+                                "type": "string",
+                                "description": "ID กลุ่มโฆษณา"
+                              },
+                              "name": {
+                                "type": "string",
+                                "description": "ชื่อกลุ่มโฆษณา"
+                              },
+                              "resourceName": {
+                                "type": "string",
+                                "description": "resource name ใช้อ้างอิงตอน mutate"
+                              }
+                            }
+                          },
+                          "adGroupAd": {
+                            "type": "object",
+                            "properties": {
+                              "ad": {
+                                "type": "object",
+                                "properties": {
+                                  "id": {
+                                    "type": "string",
+                                    "description": "ID โฆษณา"
+                                  },
+                                  "name": {
+                                    "type": "string",
+                                    "description": "ชื่อโฆษณา (RSA มักไม่มี)"
+                                  },
+                                  "type": {
+                                    "type": "string",
+                                    "description": "ชนิดโฆษณา"
+                                  },
+                                  "finalUrls": {
+                                    "type": "array",
+                                    "items": {
+                                      "type": "object",
+                                      "additionalProperties": true
+                                    },
+                                    "description": "URL ปลายทาง"
+                                  },
+                                  "responsiveSearchAd": {
+                                    "type": "object",
+                                    "properties": {
+                                      "headlines": {
+                                        "type": "array",
+                                        "items": {
+                                          "type": "object",
+                                          "additionalProperties": true
+                                        },
+                                        "description": "headline ของ RSA พร้อม assetPerformanceLabel และสถานะนโยบายรายตัว"
+                                      },
+                                      "descriptions": {
+                                        "type": "array",
+                                        "items": {
+                                          "type": "object",
+                                          "additionalProperties": true
+                                        },
+                                        "description": "description ของ RSA"
+                                      }
+                                    }
+                                  }
+                                }
+                              },
+                              "status": {
+                                "type": "string",
+                                "description": "ENABLED / PAUSED"
+                              },
+                              "adStrength": {
+                                "type": "string",
+                                "description": "Ad Strength: EXCELLENT / GOOD / AVERAGE / POOR / PENDING"
+                              },
+                              "policySummary": {
+                                "type": "object",
+                                "properties": {
+                                  "approvalStatus": {
+                                    "type": "string",
+                                    "description": "สถานะอนุมัตินโยบาย"
+                                  }
+                                }
+                              },
+                              "resourceName": {
+                                "type": "string",
+                                "description": "resource name ใช้อ้างอิงตอน mutate"
+                              }
+                            }
+                          },
+                          "metrics": {
+                            "type": "object",
+                            "properties": {
+                              "impressions": {
+                                "type": "string",
+                                "description": "จำนวนการแสดงผล (int64 มาเป็น string)"
+                              },
+                              "clicks": {
+                                "type": "string",
+                                "description": "จำนวนคลิก (string)"
+                              },
+                              "costMicros": {
+                                "type": "string",
+                                "description": "ค่าใช้จ่าย (micros string ÷ 1,000,000 = บาท)"
+                              },
+                              "conversions": {
+                                "type": "number",
+                                "description": "conversion (ทศนิยมได้ เพราะแบ่งเครดิต)"
+                              },
+                              "resourceName": {
+                                "type": "string",
+                                "description": "resource name ใช้อ้างอิงตอน mutate"
+                              }
+                            }
+                          }
+                        }
+                      }
+                    },
+                    "fieldMask": {
+                      "type": "string"
+                    },
+                    "queryResourceConsumption": {
+                      "type": "string"
+                    },
+                    "nextPageToken": {
+                      "type": "string",
+                      "description": "มีเมื่อเกิน 10,000 แถว"
+                    }
+                  }
+                },
+                "example": {
+                  "results": [
+                    {
+                      "campaign": {
+                        "resourceName": "customers/8969288097/campaigns/23079730971",
+                        "name": "FS-Agency-Search_Traffic",
+                        "id": "23079730971"
+                      },
+                      "adGroup": {
+                        "resourceName": "customers/8969288097/adGroups/186136064829",
+                        "id": "186136064829",
+                        "name": "Ad group 1"
+                      },
+                      "metrics": {
+                        "clicks": "0",
+                        "conversions": 0,
+                        "costMicros": "0",
+                        "impressions": "0"
+                      },
+                      "adGroupAd": {
+                        "resourceName": "customers/8969288097/adGroupAds/186136064829~777444443707",
+                        "status": "PAUSED",
+                        "ad": {
+                          "type": "RESPONSIVE_SEARCH_AD",
+                          "responsiveSearchAd": {
+                            "headlines": [
+                              {
+                                "text": "พูลวิลล่าบางแสน-พัทยา",
+                                "assetPerformanceLabel": "PENDING",
+                                "policySummaryInfo": {
+                                  "reviewStatus": "REVIEWED",
+                                  "approvalStatus": "APPROVED"
+                                }
+                              },
+                              {
+                                "text": "พูลวิลล่าใกล้ทะเล",
+                                "assetPerformanceLabel": "PENDING",
+                                "policySummaryInfo": {
+                                  "reviewStatus": "REVIEWED",
+                                  "approvalStatus": "APPROVED"
+                                }
+                              },
+                              {
+                                "text": "พูลวิลล่าราคาถูก",
+                                "assetPerformanceLabel": "PENDING",
+                                "policySummaryInfo": {
+                                  "reviewStatus": "REVIEWED",
+                                  "approvalStatus": "APPROVED"
+                                }
+                              }
+                            ],
+                            "descriptions": [
+                              {
+                                "text": "ที่พักพูลวิลล่าพัทยา สระส่วนตัว! มีให้เลือกทุกขนาดกลุ่ม จองด่วน รับส่วนลดพิเศษ",
+                                "assetPerformanceLabel": "PENDING",
+                                "policySummaryInfo": {
+                                  "reviewStatus": "REVIEWED",
+                                  "approvalStatus": "APPROVED"
+                                }
+                              },
+                              {
+                                "text": "บ้านพักใกล้ทะเล/ติดหาด ครบทุกสิ่งอำนวยความสะดวก ปิ้งย่าง+คาราโอเกะ คุ้มที่สุด",
+                                "assetPerformanceLabel": "PENDING",
+                                "policySummaryInfo": {
+                                  "reviewStatus": "REVIEWED",
+                                  "approvalStatus": "APPROVED"
+                                }
+                              },
+                              {
+                                "text": "ไม่ใช่ร้านขายอุปกรณ์! แต่เราคือศูนย์รวมบ้านพักพัทยา สระว่ายน้ำสะอาด ดีไซน์สวย จองเลย",
+                                "assetPerformanceLabel": "PENDING",
+                                "policySummaryInfo": {
+                                  "reviewStatus": "REVIEWED",
+                                  "approvalStatus": "APPROVED"
+                                }
+                              }
+                            ]
+                          },
+                          "resourceName": "customers/8969288097/ads/777444443707",
+                          "id": "777444443707",
+                          "finalUrls": [
+                            "https://baanpoolvilla.com/shop/main/home/"
+                          ]
+                        },
+                        "policySummary": {
+                          "approvalStatus": "APPROVED"
+                        },
+                        "adStrength": "AVERAGE"
+                      }
+                    },
+                    {
+                      "campaign": {
+                        "resourceName": "customers/8969288097/campaigns/23507865092",
+                        "name": "Leads-Search-poolvillas.co.th",
+                        "id": "23507865092"
+                      },
+                      "adGroup": {
+                        "resourceName": "customers/8969288097/adGroups/189279353421",
+                        "id": "189279353421",
+                        "name": "Ad group 1"
+                      },
+                      "metrics": {
+                        "clicks": "0",
+                        "conversions": 0,
+                        "costMicros": "0",
+                        "impressions": "0"
+                      },
+                      "adGroupAd": {
+                        "resourceName": "customers/8969288097/adGroupAds/189279353421~794788133413",
+                        "status": "ENABLED",
+                        "ad": {
+                          "type": "RESPONSIVE_SEARCH_AD",
+                          "responsiveSearchAd": {
+                            "headlines": [
+                              {
+                                "text": "จองพูลวิลล่าส่วนตัววันนี้",
+                                "assetPerformanceLabel": "PENDING",
+                                "policySummaryInfo": {
+                                  "reviewStatus": "REVIEWED",
+                                  "approvalStatus": "APPROVED"
+                                }
+                              },
+                              {
+                                "text": "พูลวิลล่าราคาดีที่สุด",
+                                "assetPerformanceLabel": "PENDING",
+                                "policySummaryInfo": {
+                                  "reviewStatus": "REVIEWED",
+                                  "approvalStatus": "APPROVED"
+                                }
+                              },
+                              {
+                                "text": "สระว่ายน้ำส่วนตัวทุกหลัง",
+                                "assetPerformanceLabel": "PENDING",
+                                "policySummaryInfo": {
+                                  "reviewStatus": "REVIEWED",
+                                  "approvalStatus": "APPROVED"
+                                }
+                              }
+                            ],
+                            "descriptions": [
+                              {
+                                "text": "แหล่งรวมพูลวิลล่า บางแสน พัทยา สัตหีบ คัดเกรดคุณภาพ จองมั่นใจ ได้บ้านชัวร์ 100%",
+                                "assetPerformanceLabel": "PENDING",
+                                "policySummaryInfo": {
+                                  "reviewStatus": "REVIEWED",
+                                  "approvalStatus": "APPROVED"
+                                }
+                              },
+                              {
+                                "text": "หากคุณมองหาพูลวิลล่าพัทยา สัตหีบ บางแสน ติดทะเล ปิ้งย่างได้ มีสระว่ายน้ำทุกหลัง แอดLineเลย",
+                                "assetPerformanceLabel": "PENDING",
+                                "policySummaryInfo": {
+                                  "reviewStatus": "REVIEWED",
+                                  "approvalStatus": "APPROVED"
+                                }
+                              },
+                              {
+                                "text": "บ้านพักพูลวิลล่าพัทยา สัตหีบ บางแสน ราคาที่ดีที่สุด เริ่มต้น 3,900 บาท มีให้เลือกหลายหลัง",
+                                "assetPerformanceLabel": "PENDING",
+                                "policySummaryInfo": {
+                                  "reviewStatus": "REVIEWED",
+                                  "approvalStatus": "APPROVED"
+                                }
+                              }
+                            ]
+                          },
+                          "resourceName": "customers/8969288097/ads/794788133413",
+                          "id": "794788133413",
+                          "finalUrls": [
+                            "https://www.poolvillas.co.th/"
+                          ]
+                        },
+                        "policySummary": {
+                          "approvalStatus": "APPROVED"
+                        },
+                        "adStrength": "GOOD"
+                      }
+                    }
+                  ],
+                  "fieldMask": "campaign.id,campaign.name,adGroup.id,adGroup.name,adGroupAd.ad.id,adGroupAd.ad.name,adGroupAd.ad.type,adGroupAd.status,adGroupAd.adStrength,adGroupAd.policySummary.approvalStatus,adGroupAd.ad.finalUrls,adGroupAd.ad.responsiveSearchAd.headlines,adGroupAd.ad.responsiveSearchAd.descriptions,metrics.impressions,metrics.clicks,metrics.costMicros,metrics.conversions",
+                  "queryResourceConsumption": "1972"
+                }
+              }
+            }
+          },
+          "default": {
+            "$ref": "#/components/responses/GoogleError"
+          }
+        }
+      }
+    },
+    "/read/ad_assets": {
+      "post": {
+        "tags": [
+          "2. โฆษณาและ assets"
+        ],
+        "summary": "Fetch Ad Assets — headline / description รายตัวในโฆษณา",
+        "operationId": "ad_assets",
+        "description": "**เรียกจริง:** `POST /customers/{customerId}/googleAds:search` (path ในหน้านี้แยกตาม node เท่านั้น)\n\nไฟล์ผลลัพธ์: `Ad-Assets.txt`\n\n**549 แถว** (asset × โฆษณา) เปิดอยู่ 519 · asset ไม่ซ้ำ 355 ข้อความ\n\n| ชนิด | เปิด | ปิด | ปักหมุด |\n| --- | --- | --- | --- |\n| HEADLINE | 395 | 20 | 31 |\n| DESCRIPTION | 124 | 10 | 0 |\n\nข้อความที่ได้คลิกมากสุด 15 อันดับ (รวมทุกโฆษณาที่ใช้):\n\n| ชนิด | ข้อความ | ใช้ในโฆษณา | Impr. | คลิก | CTR |\n| --- | --- | --- | --- | --- | --- |\n| HEADLINE | พูลวิลล่าสัตหีบ ติดทะเล | 1 | 16,006 | 2,277 | 14.2% |\n| HEADLINE | พูลวิลล่า บางแสน ใกล้ทะเล | 3 | 13,581 | 2,179 | 16.0% |\n| HEADLINE | เริ่มต้น ฿4,900 ต่อคืน | 1 | 14,445 | 2,145 | 14.8% |\n| HEADLINE | เริ่มต้น ฿4,900/คืน | 1 | 16,113 | 2,138 | 13.3% |\n| DESCRIPTION | พูลวิลล่าสัตหีบ ติดทะเล มีสระส่วนตัว ปิ้งย่างได้ รับ 8–40 คน เริ่ม ฿4,900/คืน จองง่ายเลย! | 1 | 12,959 | 1,972 | 15.2% |\n| DESCRIPTION | พูลวิลล่าบางแสน ใกล้ทะเล มีสระส่วนตัว ปิ้งย่างได้ เหมาะทั้งพักผ่อนและปาร์ตี้ | 2 | 13,177 | 1,965 | 14.9% |\n| DESCRIPTION | พูลวิลล่าพัทยา-จอมเทียน สระส่วนตัว รับทุกกลุ่ม ปิ้งย่างได้ จองเลยวันนี้! | 1 | 18,171 | 1,862 | 10.2% |\n| HEADLINE | พูลวิลล่าพัทยา เริ่ม 3,900.- | 2 | 16,566 | 1,851 | 11.2% |\n| DESCRIPTION | วิลล่าติดทะเลสัตหีบ สระส่วนตัว วิวสวย หลายหลังให้เลือก รับทุกกลุ่ม จองง่าย ราคาคุ้มค่า | 1 | 12,112 | 1,626 | 13.4% |\n| HEADLINE | ปิ้งย่างได้ เสียงดังได้ | 2 | 9,208 | 1,452 | 15.8% |\n| DESCRIPTION | วิลล่าบางแสนวิวทะเล สระส่วนตัว รับทุกกลุ่ม ราคาคุ้มค่า จองเลย! | 1 | 7,938 | 1,253 | 15.8% |\n| DESCRIPTION | มีให้เลือกหลายหลัง พัทยาเหนือ กลาง ใต้ จอมเทียน การันตีราคาดีตรงปกติ | 3 | 10,627 | 1,196 | 11.3% |\n| DESCRIPTION | พูลวิลล่าบางแสน ปิ้งย่างได้ รับสัตว์เลี้ยง เช็คว่างทันที | 1 | 8,201 | 1,137 | 13.9% |\n| HEADLINE | รวมพูลวิลล่าพัทยา ยอดฮิต | 2 | 9,067 | 1,132 | 12.5% |\n| HEADLINE | Pool Villa สัตหีบ ราคาถูก | 1 | 7,154 | 1,115 | 15.6% |\n\nกลุ่มโฆษณาที่มี asset: Ad group 1, ติดทะเล, สายปาร์ตี้, บางแสน, ราคาถูก, พัทยา, 194944183899, 195290430152, พูลวิลล่าแนะนำ, สัตหีบ, กลุ่มใหญ่_ENG, ติดทะเล_ENG, Partner_A, RM-03 กลุ่มใหญ่ & จัดเลี้ยง-ปาร์ตี้, บางแสน_ENG, รับสัตว์เลี้ยง_ENG, พัทยา_ENG, พูลวิลล่าแนะนำ_ENG, RM-07 ชื่อวิลล่า & แนะนำ, 198454269967, รับสัตว์เลี้ยง, Focus BPV Bangsaen, สัตหีบ_ENG, RM-02 โลเคชัน–สัตหีบ & พัทยา, RM-05 รับสัตว์เลี้ยง, กลุ่มใหญ่, ราคาถูก_ENG, สายปาร์ตี้_ENG, RM-04 ติดทะเล–วิวทะเล, RM-01 โลเคชัน–บางแสน, Focus BPV Pattaya, RM-06 ราคาคุ้มค่า",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/CustomerId"
+          },
+          {
+            "$ref": "#/components/parameters/LoginCustomerId"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "query"
+                ],
+                "properties": {
+                  "query": {
+                    "type": "string",
+                    "description": "GAQL (snake_case)"
+                  }
+                }
+              },
+              "example": {
+                "query": "SELECT campaign.id, ad_group.id, asset.id, asset.type, asset.text_asset.text, ad_group_ad_asset_view.field_type, ad_group_ad_asset_view.pinned_field, ad_group_ad_asset_view.enabled, metrics.impressions, metrics.clicks FROM ad_group_ad_asset_view WHERE segments.date DURING LAST_30_DAYS"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "สำเร็จ · 549 แถว · ตัวอย่าง 2 แถวแรกจากผลจริง (array ยาวตัดเหลือ 3)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "results": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "campaign": {
+                            "type": "object",
+                            "properties": {
+                              "id": {
+                                "type": "string",
+                                "description": "ID แคมเปญ"
+                              },
+                              "resourceName": {
+                                "type": "string",
+                                "description": "resource name ใช้อ้างอิงตอน mutate"
+                              }
+                            }
+                          },
+                          "adGroup": {
+                            "type": "object",
+                            "properties": {
+                              "id": {
+                                "type": "string",
+                                "description": "ID กลุ่มโฆษณา"
+                              },
+                              "resourceName": {
+                                "type": "string",
+                                "description": "resource name ใช้อ้างอิงตอน mutate"
+                              }
+                            }
+                          },
+                          "asset": {
+                            "type": "object",
+                            "properties": {
+                              "id": {
+                                "type": "string",
+                                "description": "ID asset"
+                              },
+                              "type": {
+                                "type": "string",
+                                "description": "ชนิด asset"
+                              },
+                              "textAsset": {
+                                "type": "object",
+                                "properties": {
+                                  "text": {
+                                    "type": "string",
+                                    "description": "ข้อความ asset"
+                                  }
+                                }
+                              },
+                              "resourceName": {
+                                "type": "string",
+                                "description": "resource name ใช้อ้างอิงตอน mutate"
+                              }
+                            }
+                          },
+                          "adGroupAdAssetView": {
+                            "type": "object",
+                            "properties": {
+                              "fieldType": {
+                                "type": "string",
+                                "description": "HEADLINE / DESCRIPTION"
+                              },
+                              "pinnedField": {
+                                "type": "string",
+                                "description": "ตำแหน่งที่ปักหมุด"
+                              },
+                              "enabled": {
+                                "type": "boolean",
+                                "description": "เปิดใช้อยู่หรือไม่"
+                              },
+                              "resourceName": {
+                                "type": "string",
+                                "description": "resource name ใช้อ้างอิงตอน mutate"
+                              }
+                            }
+                          },
+                          "metrics": {
+                            "type": "object",
+                            "properties": {
+                              "impressions": {
+                                "type": "string",
+                                "description": "จำนวนการแสดงผล (int64 มาเป็น string)"
+                              },
+                              "clicks": {
+                                "type": "string",
+                                "description": "จำนวนคลิก (string)"
+                              },
+                              "resourceName": {
+                                "type": "string",
+                                "description": "resource name ใช้อ้างอิงตอน mutate"
+                              }
+                            }
+                          }
+                        }
+                      }
+                    },
+                    "fieldMask": {
+                      "type": "string"
+                    },
+                    "queryResourceConsumption": {
+                      "type": "string"
+                    },
+                    "nextPageToken": {
+                      "type": "string",
+                      "description": "มีเมื่อเกิน 10,000 แถว"
+                    }
+                  }
+                },
+                "example": {
+                  "results": [
+                    {
+                      "campaign": {
+                        "resourceName": "customers/8969288097/campaigns/23079730971",
+                        "id": "23079730971"
+                      },
+                      "adGroup": {
+                        "resourceName": "customers/8969288097/adGroups/186136064829",
+                        "id": "186136064829"
+                      },
+                      "metrics": {
+                        "clicks": "0",
+                        "impressions": "0"
+                      },
+                      "asset": {
+                        "resourceName": "customers/8969288097/assets/296234825018",
+                        "type": "TEXT",
+                        "textAsset": {
+                          "text": "พูลวิลล่าบางแสน-พัทยา"
+                        },
+                        "id": "296234825018"
+                      },
+                      "adGroupAdAssetView": {
+                        "resourceName": "customers/8969288097/adGroupAdAssetViews/186136064829~777444443707~296234825018~HEADLINE",
+                        "fieldType": "HEADLINE",
+                        "enabled": true
+                      }
+                    },
+                    {
+                      "campaign": {
+                        "resourceName": "customers/8969288097/campaigns/23079730971",
+                        "id": "23079730971"
+                      },
+                      "adGroup": {
+                        "resourceName": "customers/8969288097/adGroups/186136064829",
+                        "id": "186136064829"
+                      },
+                      "metrics": {
+                        "clicks": "0",
+                        "impressions": "0"
+                      },
+                      "asset": {
+                        "resourceName": "customers/8969288097/assets/296234825021",
+                        "type": "TEXT",
+                        "textAsset": {
+                          "text": "พูลวิลล่าใกล้ทะเล"
+                        },
+                        "id": "296234825021"
+                      },
+                      "adGroupAdAssetView": {
+                        "resourceName": "customers/8969288097/adGroupAdAssetViews/186136064829~777444443707~296234825021~HEADLINE",
+                        "fieldType": "HEADLINE",
+                        "enabled": true
+                      }
+                    }
+                  ],
+                  "fieldMask": "campaign.id,adGroup.id,asset.id,asset.type,asset.textAsset.text,adGroupAdAssetView.fieldType,adGroupAdAssetView.pinnedField,adGroupAdAssetView.enabled,metrics.impressions,metrics.clicks",
+                  "queryResourceConsumption": "6595"
+                }
+              }
+            }
+          },
+          "default": {
+            "$ref": "#/components/responses/GoogleError"
+          }
+        }
+      }
+    },
+    "/read/campaign_assets": {
+      "post": {
+        "tags": [
+          "2. โฆษณาและ assets"
+        ],
+        "summary": "Fetch Campaign Assets — sitelink / callout / snippet / รูป ที่ผูกกับแคมเปญ",
+        "operationId": "campaign_assets",
+        "description": "**เรียกจริง:** `POST /customers/{customerId}/googleAds:search` (path ในหน้านี้แยกตาม node เท่านั้น)\n\nไฟล์ผลลัพธ์: `Campaign-Assets.txt`\n\n**96 asset** ที่ผูกกับแคมเปญ\n\n| แคมเปญ | ชนิด (fieldType) | จำนวน |\n| --- | --- | --- |\n| BP_Search-Category | BUSINESS_LOGO | 1 |\n| BP_Search-Category | CALLOUT | 2 |\n| BP_Search-Category | SITELINK | 6 |\n| BP_Search-Category | STRUCTURED_SNIPPET | 1 |\n| BP_Search-Focus BPV | BUSINESS_LOGO | 1 |\n| BP_Search-Focus BPV | SITELINK | 6 |\n| BP_Search-Location | AD_IMAGE | 11 |\n| BP_Search-Location | BUSINESS_LOGO | 1 |\n| BP_Search-Location | BUSINESS_MESSAGE | 1 |\n| BP_Search-Location | CALLOUT | 4 |\n| BP_Search-Location | SITELINK | 6 |\n| BP_Search-Location | STRUCTURED_SNIPPET | 1 |\n| Campaign #1 | BUSINESS_NAME | 1 |\n| Campaign #1 | LOGO | 1 |\n| Campaign #1 | SITELINK | 6 |\n| FS-Agency-Search_Traffic | AD_IMAGE | 15 |\n| Leads-Performance Max-5 | BUSINESS_NAME | 1 |\n| Leads-Performance Max-5 | CALLOUT | 4 |\n| Leads-Performance Max-5 | LOGO | 1 |\n| Leads-Performance Max-5 | SITELINK | 6 |\n| Local store visits and promotions-Performance Max-3 | BUSINESS_NAME | 1 |\n| Local store visits and promotions-Performance Max-3 | LOGO | 1 |\n| Local store visits and promotions-Performance Max-3 | SITELINK | 4 |\n| Local store visits and promotions-Performance Max-4 | BUSINESS_NAME | 1 |\n| Local store visits and promotions-Performance Max-4 | CALL | 1 |\n| Local store visits and promotions-Performance Max-4 | CALLOUT | 4 |\n| Local store visits and promotions-Performance Max-4 | LOGO | 1 |\n| Local store visits and promotions-Performance Max-4 | SITELINK | 5 |\n| P_Leads-Search-Partner | BUSINESS_LOGO | 1 |\n| RM_RLSA_Search_2026Q3 | BUSINESS_LOGO | 1 |",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/CustomerId"
+          },
+          {
+            "$ref": "#/components/parameters/LoginCustomerId"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "query"
+                ],
+                "properties": {
+                  "query": {
+                    "type": "string",
+                    "description": "GAQL (snake_case)"
+                  }
+                }
+              },
+              "example": {
+                "query": "SELECT campaign.id, campaign.name, campaign_asset.field_type, campaign_asset.status, asset.id, asset.type, asset.name, asset.sitelink_asset.link_text, asset.callout_asset.callout_text, asset.structured_snippet_asset.header FROM campaign_asset WHERE campaign_asset.status != 'REMOVED'"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "สำเร็จ · 96 แถว · ตัวอย่าง 2 แถวแรกจากผลจริง (array ยาวตัดเหลือ 3)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "results": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "campaign": {
+                            "type": "object",
+                            "properties": {
+                              "id": {
+                                "type": "string",
+                                "description": "ID แคมเปญ"
+                              },
+                              "name": {
+                                "type": "string",
+                                "description": "ชื่อแคมเปญ"
+                              },
+                              "resourceName": {
+                                "type": "string",
+                                "description": "resource name ใช้อ้างอิงตอน mutate"
+                              }
+                            }
+                          },
+                          "campaignAsset": {
+                            "type": "object",
+                            "properties": {
+                              "fieldType": {
+                                "type": "string",
+                                "description": "ตำแหน่งที่ใช้ asset เช่น SITELINK, CALLOUT, LOGO"
+                              },
+                              "status": {
+                                "type": "string",
+                                "description": "สถานะการผูก asset"
+                              },
+                              "resourceName": {
+                                "type": "string",
+                                "description": "resource name ใช้อ้างอิงตอน mutate"
+                              }
+                            }
+                          },
+                          "asset": {
+                            "type": "object",
+                            "properties": {
+                              "id": {
+                                "type": "string",
+                                "description": "ID asset"
+                              },
+                              "type": {
+                                "type": "string",
+                                "description": "ชนิด asset"
+                              },
+                              "name": {
+                                "type": "string",
+                                "description": "ชื่อ asset (รูป/โลโก้)"
+                              },
+                              "sitelinkAsset": {
+                                "type": "object",
+                                "properties": {
+                                  "linkText": {
+                                    "type": "string",
+                                    "description": "ข้อความ sitelink"
+                                  }
+                                }
+                              },
+                              "calloutAsset": {
+                                "type": "object",
+                                "properties": {
+                                  "calloutText": {
+                                    "type": "string",
+                                    "description": "ข้อความ callout"
+                                  }
+                                }
+                              },
+                              "structuredSnippetAsset": {
+                                "type": "object",
+                                "properties": {
+                                  "header": {
+                                    "type": "string",
+                                    "description": "หัวข้อ structured snippet"
+                                  }
+                                }
+                              },
+                              "resourceName": {
+                                "type": "string",
+                                "description": "resource name ใช้อ้างอิงตอน mutate"
+                              }
+                            }
+                          }
+                        }
+                      }
+                    },
+                    "fieldMask": {
+                      "type": "string"
+                    },
+                    "queryResourceConsumption": {
+                      "type": "string"
+                    },
+                    "nextPageToken": {
+                      "type": "string",
+                      "description": "มีเมื่อเกิน 10,000 แถว"
+                    }
+                  }
+                },
+                "example": {
+                  "results": [
+                    {
+                      "campaign": {
+                        "resourceName": "customers/8969288097/campaigns/23072720824",
+                        "name": "Campaign #1",
+                        "id": "23072720824"
+                      },
+                      "asset": {
+                        "resourceName": "customers/8969288097/assets/294238644426",
+                        "type": "IMAGE",
+                        "id": "294238644426",
+                        "name": "Artboard 25 copy_1:1.png"
+                      },
+                      "campaignAsset": {
+                        "resourceName": "customers/8969288097/campaignAssets/23072720824~294238644426~LOGO",
+                        "fieldType": "LOGO",
+                        "status": "ENABLED"
+                      }
+                    },
+                    {
+                      "campaign": {
+                        "resourceName": "customers/8969288097/campaigns/23474992442",
+                        "name": "Local store visits and promotions-Performance Max-3",
+                        "id": "23474992442"
+                      },
+                      "asset": {
+                        "resourceName": "customers/8969288097/assets/294238644426",
+                        "type": "IMAGE",
+                        "id": "294238644426",
+                        "name": "Artboard 25 copy_1:1.png"
+                      },
+                      "campaignAsset": {
+                        "resourceName": "customers/8969288097/campaignAssets/23474992442~294238644426~LOGO",
+                        "fieldType": "LOGO",
+                        "status": "ENABLED"
+                      }
+                    }
+                  ],
+                  "fieldMask": "campaign.id,campaign.name,campaignAsset.fieldType,campaignAsset.status,asset.id,asset.type,asset.name,asset.sitelinkAsset.linkText,asset.calloutAsset.calloutText,asset.structuredSnippetAsset.header",
+                  "queryResourceConsumption": "696"
+                }
+              }
+            }
+          },
+          "default": {
+            "$ref": "#/components/responses/GoogleError"
+          }
+        }
+      }
+    },
+    "/read/keywords": {
+      "post": {
+        "tags": [
+          "3. คีย์เวิร์ดและ negative"
+        ],
+        "summary": "Fetch Keywords — คีย์เวิร์ด + บิด + metrics",
+        "operationId": "keywords",
+        "description": "**เรียกจริง:** `POST /customers/{customerId}/googleAds:search` (path ในหน้านี้แยกตาม node เท่านั้น)\n\nไฟล์ผลลัพธ์: `keywords.txt`\n\n**1458 คีย์เวิร์ด** มีค่าใช้จ่าย 181 ตัว · ใช้เงินแต่ไม่มี conversion 75 ตัว รวม ฿1,777.82\n\n| สถานะ / match type | จำนวน |\n| --- | --- |\n| ENABLED / BROAD | 724 |\n| ENABLED / PHRASE | 440 |\n| ENABLED / EXACT | 284 |\n| PAUSED / BROAD | 6 |\n| PAUSED / EXACT | 2 |\n| PAUSED / PHRASE | 2 |\n\nค่าใช้จ่ายสูงสุด 15 อันดับ:\n\n| คีย์เวิร์ด | match | กลุ่ม | คลิก | ค่าใช้จ่าย ฿ | Conv. | CPA ฿ |\n| --- | --- | --- | --- | --- | --- | --- |\n| hidden space pool villa | BROAD | Focus BPV Bangsaen | 466 | 2,922.62 | 34.8 | 84 |\n| DV-2485 | BROAD | Focus BPV Bangsaen | 333 | 2,447.22 | 36.2 | 68 |\n| ที่พัก สัตหีบ | BROAD | สัตหีบ | 672 | 2,364.94 | 38.1 | 62 |\n| DV-2384 | BROAD | Focus BPV Bangsaen | 373 | 2,164.25 | 31.2 | 69 |\n| พูลวิลล่า พัทยา | EXACT | พัทยา | 481 | 2,005.61 | 28.0 | 72 |\n| พูลวิลล่าสัตหีบ | BROAD | สัตหีบ | 578 | 1,941.13 | 26.1 | 74 |\n| พูลวิลล่า ราคาถูก | BROAD | ราคาถูก | 369 | 1,935.99 | 26.3 | 73 |\n| พูลวิลล่า บางแสน | EXACT | บางแสน | 1,072 | 1,801.25 | 85.6 | 21 |\n| พูลวิลล่า ใกล้ทะเล | BROAD | ติดทะเล | 258 | 1,304.24 | 15.6 | 84 |\n| pool villa pattaya | BROAD | พัทยา | 274 | 1,197.52 | 12.5 | 96 |\n| พูลวิลล่า สัตหีบ | EXACT | สัตหีบ | 332 | 1,145.74 | 17.9 | 64 |\n| sattahip pool villa | BROAD | สัตหีบ | 337 | 1,119.66 | 10.3 | 109 |\n| pattaya pool villa | BROAD | พัทยา | 218 | 1,047.04 | 14.0 | 75 |\n| พูลวิลล่า ที่ไหนดี | BROAD | พูลวิลล่าแนะนำ | 179 | 942.28 | 18.3 | 52 |\n| พูลวิลล่า 20 คน | BROAD | กลุ่มใหญ่ | 198 | 886.17 | 14.7 | 60 |",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/CustomerId"
+          },
+          {
+            "$ref": "#/components/parameters/LoginCustomerId"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "query"
+                ],
+                "properties": {
+                  "query": {
+                    "type": "string",
+                    "description": "GAQL (snake_case)"
+                  }
+                }
+              },
+              "example": {
+                "query": "SELECT campaign.id, campaign.name, ad_group.id, ad_group.name, ad_group_criterion.criterion_id, ad_group_criterion.keyword.text, ad_group_criterion.keyword.match_type, ad_group_criterion.status, ad_group_criterion.cpc_bid_micros, ad_group_criterion.effective_cpc_bid_micros, metrics.impressions, metrics.clicks, metrics.cost_micros, metrics.conversions FROM keyword_view WHERE ad_group_criterion.status != 'REMOVED' AND segments.date DURING LAST_30_DAYS"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "สำเร็จ · 1458 แถว · ตัวอย่าง 2 แถวแรกจากผลจริง (array ยาวตัดเหลือ 3)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "results": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "campaign": {
+                            "type": "object",
+                            "properties": {
+                              "id": {
+                                "type": "string",
+                                "description": "ID แคมเปญ"
+                              },
+                              "name": {
+                                "type": "string",
+                                "description": "ชื่อแคมเปญ"
+                              },
+                              "resourceName": {
+                                "type": "string",
+                                "description": "resource name ใช้อ้างอิงตอน mutate"
+                              }
+                            }
+                          },
+                          "adGroup": {
+                            "type": "object",
+                            "properties": {
+                              "id": {
+                                "type": "string",
+                                "description": "ID กลุ่มโฆษณา"
+                              },
+                              "name": {
+                                "type": "string",
+                                "description": "ชื่อกลุ่มโฆษณา"
+                              },
+                              "resourceName": {
+                                "type": "string",
+                                "description": "resource name ใช้อ้างอิงตอน mutate"
+                              }
+                            }
+                          },
+                          "adGroupCriterion": {
+                            "type": "object",
+                            "properties": {
+                              "criterionId": {
+                                "type": "string",
+                                "description": "ID คีย์เวิร์ด"
+                              },
+                              "keyword": {
+                                "type": "object",
+                                "properties": {
+                                  "text": {
+                                    "type": "string",
+                                    "description": "คีย์เวิร์ด"
+                                  },
+                                  "matchType": {
+                                    "type": "string",
+                                    "description": "EXACT / PHRASE / BROAD"
+                                  }
+                                }
+                              },
+                              "status": {
+                                "type": "string",
+                                "description": "ENABLED / PAUSED"
+                              },
+                              "cpcBidMicros": {
+                                "type": "string",
+                                "description": "บิดระดับคีย์เวิร์ด (micros) ไม่มี = ใช้ของกลุ่ม"
+                              },
+                              "effectiveCpcBidMicros": {
+                                "type": "string",
+                                "description": "บิดที่มีผลจริง (micros)"
+                              },
+                              "resourceName": {
+                                "type": "string",
+                                "description": "resource name ใช้อ้างอิงตอน mutate"
+                              }
+                            }
+                          },
+                          "metrics": {
+                            "type": "object",
+                            "properties": {
+                              "impressions": {
+                                "type": "string",
+                                "description": "จำนวนการแสดงผล (int64 มาเป็น string)"
+                              },
+                              "clicks": {
+                                "type": "string",
+                                "description": "จำนวนคลิก (string)"
+                              },
+                              "costMicros": {
+                                "type": "string",
+                                "description": "ค่าใช้จ่าย (micros string ÷ 1,000,000 = บาท)"
+                              },
+                              "conversions": {
+                                "type": "number",
+                                "description": "conversion (ทศนิยมได้ เพราะแบ่งเครดิต)"
+                              },
+                              "resourceName": {
+                                "type": "string",
+                                "description": "resource name ใช้อ้างอิงตอน mutate"
+                              }
+                            }
+                          }
+                        }
+                      }
+                    },
+                    "fieldMask": {
+                      "type": "string"
+                    },
+                    "queryResourceConsumption": {
+                      "type": "string"
+                    },
+                    "nextPageToken": {
+                      "type": "string",
+                      "description": "มีเมื่อเกิน 10,000 แถว"
+                    }
+                  }
+                },
+                "example": {
+                  "results": [
+                    {
+                      "campaign": {
+                        "resourceName": "customers/8969288097/campaigns/23079730971",
+                        "name": "FS-Agency-Search_Traffic",
+                        "id": "23079730971"
+                      },
+                      "adGroup": {
+                        "resourceName": "customers/8969288097/adGroups/186136064829",
+                        "id": "186136064829",
+                        "name": "Ad group 1"
+                      },
+                      "metrics": {
+                        "clicks": "0",
+                        "conversions": 0,
+                        "costMicros": "0",
+                        "impressions": "0"
+                      },
+                      "adGroupCriterion": {
+                        "resourceName": "customers/8969288097/adGroupCriteria/186136064829~296104633879",
+                        "status": "ENABLED",
+                        "keyword": {
+                          "matchType": "PHRASE",
+                          "text": "พูล วิลล่า"
+                        },
+                        "criterionId": "296104633879",
+                        "effectiveCpcBidMicros": "10000"
+                      },
+                      "keywordView": {
+                        "resourceName": "customers/8969288097/keywordViews/186136064829~296104633879"
+                      }
+                    },
+                    {
+                      "campaign": {
+                        "resourceName": "customers/8969288097/campaigns/23079730971",
+                        "name": "FS-Agency-Search_Traffic",
+                        "id": "23079730971"
+                      },
+                      "adGroup": {
+                        "resourceName": "customers/8969288097/adGroups/186136064829",
+                        "id": "186136064829",
+                        "name": "Ad group 1"
+                      },
+                      "metrics": {
+                        "clicks": "0",
+                        "conversions": 0,
+                        "costMicros": "0",
+                        "impressions": "0"
+                      },
+                      "adGroupCriterion": {
+                        "resourceName": "customers/8969288097/adGroupCriteria/186136064829~301750969669",
+                        "status": "ENABLED",
+                        "keyword": {
+                          "matchType": "EXACT",
+                          "text": "baan i un pool villa"
+                        },
+                        "criterionId": "301750969669",
+                        "effectiveCpcBidMicros": "10000"
+                      },
+                      "keywordView": {
+                        "resourceName": "customers/8969288097/keywordViews/186136064829~301750969669"
+                      }
+                    }
+                  ],
+                  "fieldMask": "campaign.id,campaign.name,adGroup.id,adGroup.name,adGroupCriterion.criterionId,adGroupCriterion.keyword.text,adGroupCriterion.keyword.matchType,adGroupCriterion.status,adGroupCriterion.cpcBidMicros,adGroupCriterion.effectiveCpcBidMicros,metrics.impressions,metrics.clicks,metrics.costMicros,metrics.conversions",
+                  "queryResourceConsumption": "1599"
+                }
+              }
+            }
+          },
+          "default": {
+            "$ref": "#/components/responses/GoogleError"
+          }
+        }
+      }
+    },
+    "/read/negative_campaign": {
+      "post": {
+        "tags": [
+          "3. คีย์เวิร์ดและ negative"
+        ],
+        "summary": "Fetch Negative Keywords Campaign — negative keyword ระดับแคมเปญ",
+        "operationId": "negative_campaign",
+        "description": "**เรียกจริง:** `POST /customers/{customerId}/googleAds:search` (path ในหน้านี้แยกตาม node เท่านั้น)\n\nไฟล์ผลลัพธ์: `Negative-keywords-Campaign.txt`\n\n**291 negative** ระดับแคมเปญ (ไม่รวม negative list ที่แชร์)\n\n| แคมเปญ | BROAD | PHRASE | EXACT | รวม |\n| --- | --- | --- | --- | --- |\n| BP_Search-Category | 84 | 48 | 0 | 132 |\n| BP_Search-Focus BPV | 48 | 22 | 0 | 70 |\n| P_Leads-Search-Partner | 48 | 7 | 0 | 55 |\n| RM_RLSA_Search_2026Q3 | 0 | 15 | 4 | 19 |\n| BP_Search-Location | 0 | 15 | 0 | 15 |",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/CustomerId"
+          },
+          {
+            "$ref": "#/components/parameters/LoginCustomerId"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "query"
+                ],
+                "properties": {
+                  "query": {
+                    "type": "string",
+                    "description": "GAQL (snake_case)"
+                  }
+                }
+              },
+              "example": {
+                "query": "SELECT campaign.id, campaign.name, campaign_criterion.criterion_id, campaign_criterion.keyword.text, campaign_criterion.keyword.match_type FROM campaign_criterion WHERE campaign_criterion.type = 'KEYWORD' AND campaign_criterion.negative = TRUE AND campaign.status != 'REMOVED'"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "สำเร็จ · 291 แถว · ตัวอย่าง 2 แถวแรกจากผลจริง (array ยาวตัดเหลือ 3)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "results": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "campaign": {
+                            "type": "object",
+                            "properties": {
+                              "id": {
+                                "type": "string",
+                                "description": "ID แคมเปญ"
+                              },
+                              "name": {
+                                "type": "string",
+                                "description": "ชื่อแคมเปญ"
+                              },
+                              "resourceName": {
+                                "type": "string",
+                                "description": "resource name ใช้อ้างอิงตอน mutate"
+                              }
+                            }
+                          },
+                          "campaignCriterion": {
+                            "type": "object",
+                            "properties": {
+                              "criterionId": {
+                                "type": "string",
+                                "description": "ID negative"
+                              },
+                              "keyword": {
+                                "type": "object",
+                                "properties": {
+                                  "text": {
+                                    "type": "string",
+                                    "description": "negative keyword"
+                                  },
+                                  "matchType": {
+                                    "type": "string",
+                                    "description": "EXACT / PHRASE / BROAD"
+                                  }
+                                }
+                              },
+                              "resourceName": {
+                                "type": "string",
+                                "description": "resource name ใช้อ้างอิงตอน mutate"
+                              }
+                            }
+                          }
+                        }
+                      }
+                    },
+                    "fieldMask": {
+                      "type": "string"
+                    },
+                    "queryResourceConsumption": {
+                      "type": "string"
+                    },
+                    "nextPageToken": {
+                      "type": "string",
+                      "description": "มีเมื่อเกิน 10,000 แถว"
+                    }
+                  }
+                },
+                "example": {
+                  "results": [
+                    {
+                      "campaign": {
+                        "resourceName": "customers/8969288097/campaigns/23688056148",
+                        "name": "BP_Search-Location",
+                        "id": "23688056148"
+                      },
+                      "campaignCriterion": {
+                        "resourceName": "customers/8969288097/campaignCriteria/23688056148~284085108",
+                        "keyword": {
+                          "matchType": "PHRASE",
+                          "text": "khao yai"
+                        },
+                        "criterionId": "284085108"
+                      }
+                    },
+                    {
+                      "campaign": {
+                        "resourceName": "customers/8969288097/campaigns/23688056148",
+                        "name": "BP_Search-Location",
+                        "id": "23688056148"
+                      },
+                      "campaignCriterion": {
+                        "resourceName": "customers/8969288097/campaignCriteria/23688056148~3813450385",
+                        "keyword": {
+                          "matchType": "PHRASE",
+                          "text": "นครนายก"
+                        },
+                        "criterionId": "3813450385"
+                      }
+                    }
+                  ],
+                  "fieldMask": "campaign.id,campaign.name,campaignCriterion.criterionId,campaignCriterion.keyword.text,campaignCriterion.keyword.matchType",
+                  "queryResourceConsumption": "344"
+                }
+              }
+            }
+          },
+          "default": {
+            "$ref": "#/components/responses/GoogleError"
+          }
+        }
+      }
+    },
+    "/read/negative_ad_group": {
+      "post": {
+        "tags": [
+          "3. คีย์เวิร์ดและ negative"
+        ],
+        "summary": "Fetch Negative Keywords Ad Group — negative keyword ระดับกลุ่มโฆษณา",
+        "operationId": "negative_ad_group",
+        "description": "**เรียกจริง:** `POST /customers/{customerId}/googleAds:search` (path ในหน้านี้แยกตาม node เท่านั้น)\n\nไฟล์ผลลัพธ์: `Negative-keywords-Keywords-Ad-Group.txt`\n\n**510 negative** ระดับกลุ่มโฆษณา\n\n| แคมเปญ | กลุ่ม | BROAD | PHRASE | EXACT | รวม |\n| --- | --- | --- | --- | --- | --- |\n| BP_Search-Location | บางแสน | 88 | 34 | 0 | 122 |\n| BP_Search-Location | บางแสน_ENG | 38 | 31 | 0 | 69 |\n| BP_Search-Location | พัทยา_ENG | 39 | 30 | 0 | 69 |\n| BP_Search-Location | สัตหีบ_ENG | 39 | 30 | 0 | 69 |\n| BP_Search-Location | สัตหีบ | 44 | 17 | 0 | 61 |\n| BP_Search-Location | Pattaya | 44 | 17 | 0 | 61 |\n| BP_Search-Location | พัทยา | 44 | 15 | 0 | 59 |",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/CustomerId"
+          },
+          {
+            "$ref": "#/components/parameters/LoginCustomerId"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "query"
+                ],
+                "properties": {
+                  "query": {
+                    "type": "string",
+                    "description": "GAQL (snake_case)"
+                  }
+                }
+              },
+              "example": {
+                "query": "SELECT campaign.id, campaign.name, ad_group.id, ad_group.name, ad_group_criterion.criterion_id, ad_group_criterion.keyword.text, ad_group_criterion.keyword.match_type FROM ad_group_criterion WHERE ad_group_criterion.type = 'KEYWORD' AND ad_group_criterion.negative = TRUE AND ad_group_criterion.status != 'REMOVED'"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "สำเร็จ · 510 แถว · ตัวอย่าง 2 แถวแรกจากผลจริง (array ยาวตัดเหลือ 3)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "results": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "campaign": {
+                            "type": "object",
+                            "properties": {
+                              "id": {
+                                "type": "string",
+                                "description": "ID แคมเปญ"
+                              },
+                              "name": {
+                                "type": "string",
+                                "description": "ชื่อแคมเปญ"
+                              },
+                              "resourceName": {
+                                "type": "string",
+                                "description": "resource name ใช้อ้างอิงตอน mutate"
+                              }
+                            }
+                          },
+                          "adGroup": {
+                            "type": "object",
+                            "properties": {
+                              "id": {
+                                "type": "string",
+                                "description": "ID กลุ่มโฆษณา"
+                              },
+                              "name": {
+                                "type": "string",
+                                "description": "ชื่อกลุ่มโฆษณา"
+                              },
+                              "resourceName": {
+                                "type": "string",
+                                "description": "resource name ใช้อ้างอิงตอน mutate"
+                              }
+                            }
+                          },
+                          "adGroupCriterion": {
+                            "type": "object",
+                            "properties": {
+                              "criterionId": {
+                                "type": "string",
+                                "description": "ID คีย์เวิร์ด"
+                              },
+                              "keyword": {
+                                "type": "object",
+                                "properties": {
+                                  "text": {
+                                    "type": "string",
+                                    "description": "คีย์เวิร์ด"
+                                  },
+                                  "matchType": {
+                                    "type": "string",
+                                    "description": "EXACT / PHRASE / BROAD"
+                                  }
+                                }
+                              },
+                              "resourceName": {
+                                "type": "string",
+                                "description": "resource name ใช้อ้างอิงตอน mutate"
+                              }
+                            }
+                          }
+                        }
+                      }
+                    },
+                    "fieldMask": {
+                      "type": "string"
+                    },
+                    "queryResourceConsumption": {
+                      "type": "string"
+                    },
+                    "nextPageToken": {
+                      "type": "string",
+                      "description": "มีเมื่อเกิน 10,000 แถว"
+                    }
+                  }
+                },
+                "example": {
+                  "results": [
+                    {
+                      "campaign": {
+                        "resourceName": "customers/8969288097/campaigns/23688056148",
+                        "name": "BP_Search-Location",
+                        "id": "23688056148"
+                      },
+                      "adGroup": {
+                        "resourceName": "customers/8969288097/adGroups/194247139906",
+                        "id": "194247139906",
+                        "name": "บางแสน"
+                      },
+                      "adGroupCriterion": {
+                        "resourceName": "customers/8969288097/adGroupCriteria/194247139906~89384644",
+                        "keyword": {
+                          "matchType": "BROAD",
+                          "text": "ออกแบบ"
+                        },
+                        "criterionId": "89384644"
+                      }
+                    },
+                    {
+                      "campaign": {
+                        "resourceName": "customers/8969288097/campaigns/23688056148",
+                        "name": "BP_Search-Location",
+                        "id": "23688056148"
+                      },
+                      "adGroup": {
+                        "resourceName": "customers/8969288097/adGroups/194247139906",
+                        "id": "194247139906",
+                        "name": "บางแสน"
+                      },
+                      "adGroupCriterion": {
+                        "resourceName": "customers/8969288097/adGroupCriteria/194247139906~92508274",
+                        "keyword": {
+                          "matchType": "BROAD",
+                          "text": "โรงแรม"
+                        },
+                        "criterionId": "92508274"
+                      }
+                    }
+                  ],
+                  "fieldMask": "campaign.id,campaign.name,adGroup.id,adGroup.name,adGroupCriterion.criterionId,adGroupCriterion.keyword.text,adGroupCriterion.keyword.matchType",
+                  "queryResourceConsumption": "3435"
+                }
+              }
+            }
+          },
+          "default": {
+            "$ref": "#/components/responses/GoogleError"
+          }
+        }
+      }
+    },
+    "/read/quality_score": {
+      "post": {
+        "tags": [
+          "4. คะแนน"
+        ],
+        "summary": "Fetch Quality Score — Quality Score + องค์ประกอบ 3 ตัว",
+        "operationId": "quality_score",
+        "description": "**เรียกจริง:** `POST /customers/{customerId}/googleAds:search` (path ในหน้านี้แยกตาม node เท่านั้น)\n\nไฟล์ผลลัพธ์: `Quality-Score.txt`\n\n**948 คีย์เวิร์ด** มี Quality Score 210 ตัว (อีก 738 ตัวไม่มีค่า เพราะ impressions ไม่พอ) · QS เฉลี่ย 7.7\n\n| Quality Score | จำนวน |\n| --- | --- |\n| 10 | 56 |\n| 9 | 11 |\n| 8 | 57 |\n| 7 | 38 |\n| 6 | 18 |\n| 5 | 21 |\n| 4 | 1 |\n| 3 | 2 |\n| 2 | 2 |\n| 1 | 4 |\n\nองค์ประกอบคะแนน (เฉพาะตัวที่มี QS):\n\n| องค์ประกอบ | ABOVE_AVERAGE | AVERAGE | BELOW_AVERAGE |\n| --- | --- | --- | --- |\n| Expected CTR | 151 | 50 | 9 |\n| Ad relevance | 150 | 37 | 23 |\n| Landing page experience | 79 | 96 | 35 |\n\nQS ต่ำ (≤ 4):\n\n| คีย์เวิร์ด | match | กลุ่ม | QS | CTR | Ad rel. | Landing |\n| --- | --- | --- | --- | --- | --- | --- |\n| sea view pool villa | BROAD | ติดทะเล | 1 | BELOW_AVERAGE | BELOW_AVERAGE | BELOW_AVERAGE |\n| ที่พัก pet friendly | BROAD | รับสัตว์เลี้ยง | 3 | BELOW_AVERAGE | ABOVE_AVERAGE | BELOW_AVERAGE |\n| sea view pool villa | PHRASE | ติดทะเล | 1 | BELOW_AVERAGE | BELOW_AVERAGE | BELOW_AVERAGE |\n| พูลวิลล่า ที่ไหนดี | BROAD | พูลวิลล่าแนะนำ | 2 | BELOW_AVERAGE | AVERAGE | BELOW_AVERAGE |\n| villa sattahip | BROAD | สัตหีบ | 1 | BELOW_AVERAGE | BELOW_AVERAGE | BELOW_AVERAGE |\n| villa sattahip | PHRASE | สัตหีบ | 1 | BELOW_AVERAGE | BELOW_AVERAGE | BELOW_AVERAGE |\n| hidden space pool villa | BROAD | Focus BPV Bangsaen | 4 | AVERAGE | AVERAGE | BELOW_AVERAGE |\n| ที่พัก มีคาราโอเกะ | BROAD | สายปาร์ตี้ | 2 | BELOW_AVERAGE | AVERAGE | BELOW_AVERAGE |\n| เมดิน่า พูลวิลล่า บางแสน | BROAD | Focus BPV Bangsaen | 3 | AVERAGE | BELOW_AVERAGE | BELOW_AVERAGE |",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/CustomerId"
+          },
+          {
+            "$ref": "#/components/parameters/LoginCustomerId"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "query"
+                ],
+                "properties": {
+                  "query": {
+                    "type": "string",
+                    "description": "GAQL (snake_case)"
+                  }
+                }
+              },
+              "example": {
+                "query": "SELECT campaign.name, ad_group.name, ad_group_criterion.criterion_id, ad_group_criterion.keyword.text, ad_group_criterion.keyword.match_type, ad_group_criterion.quality_info.quality_score, ad_group_criterion.quality_info.creative_quality_score, ad_group_criterion.quality_info.post_click_quality_score, ad_group_criterion.quality_info.search_predicted_ctr FROM ad_group_criterion WHERE ad_group_criterion.type = 'KEYWORD' AND ad_group_criterion.negative = FALSE AND ad_group_criterion.status != 'REMOVED'"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "สำเร็จ · 948 แถว · ตัวอย่าง 2 แถวแรกจากผลจริง (array ยาวตัดเหลือ 3)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "results": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "campaign": {
+                            "type": "object",
+                            "properties": {
+                              "name": {
+                                "type": "string",
+                                "description": "ชื่อแคมเปญ"
+                              },
+                              "resourceName": {
+                                "type": "string",
+                                "description": "resource name ใช้อ้างอิงตอน mutate"
+                              }
+                            }
+                          },
+                          "adGroup": {
+                            "type": "object",
+                            "properties": {
+                              "name": {
+                                "type": "string",
+                                "description": "ชื่อกลุ่มโฆษณา"
+                              },
+                              "resourceName": {
+                                "type": "string",
+                                "description": "resource name ใช้อ้างอิงตอน mutate"
+                              }
+                            }
+                          },
+                          "adGroupCriterion": {
+                            "type": "object",
+                            "properties": {
+                              "criterionId": {
+                                "type": "string",
+                                "description": "ID คีย์เวิร์ด"
+                              },
+                              "keyword": {
+                                "type": "object",
+                                "properties": {
+                                  "text": {
+                                    "type": "string",
+                                    "description": "คีย์เวิร์ด"
+                                  },
+                                  "matchType": {
+                                    "type": "string",
+                                    "description": "EXACT / PHRASE / BROAD"
+                                  }
+                                }
+                              },
+                              "qualityInfo": {
+                                "type": "object",
+                                "properties": {
+                                  "qualityScore": {
+                                    "type": "number",
+                                    "description": "Quality Score 1–10 (ไม่มีค่า = impressions ไม่พอให้ Google คำนวณ)"
+                                  },
+                                  "creativeQualityScore": {
+                                    "type": "string",
+                                    "description": "Ad relevance: BELOW_AVERAGE / AVERAGE / ABOVE_AVERAGE"
+                                  },
+                                  "postClickQualityScore": {
+                                    "type": "string",
+                                    "description": "Landing page experience"
+                                  },
+                                  "searchPredictedCtr": {
+                                    "type": "string",
+                                    "description": "Expected CTR"
+                                  }
+                                }
+                              },
+                              "resourceName": {
+                                "type": "string",
+                                "description": "resource name ใช้อ้างอิงตอน mutate"
+                              }
+                            }
+                          }
+                        }
+                      }
+                    },
+                    "fieldMask": {
+                      "type": "string"
+                    },
+                    "queryResourceConsumption": {
+                      "type": "string"
+                    },
+                    "nextPageToken": {
+                      "type": "string",
+                      "description": "มีเมื่อเกิน 10,000 แถว"
+                    }
+                  }
+                },
+                "example": {
+                  "results": [
+                    {
+                      "campaign": {
+                        "resourceName": "customers/8969288097/campaigns/23701485994",
+                        "name": "BP_Search-Focus BPV"
+                      },
+                      "adGroup": {
+                        "resourceName": "customers/8969288097/adGroups/198618498670",
+                        "name": "Focus BPV Bangsaen"
+                      },
+                      "adGroupCriterion": {
+                        "resourceName": "customers/8969288097/adGroupCriteria/198618498670~10523301",
+                        "qualityInfo": {
+                          "creativeQualityScore": "ABOVE_AVERAGE",
+                          "postClickQualityScore": "AVERAGE",
+                          "searchPredictedCtr": "BELOW_AVERAGE",
+                          "qualityScore": 5
+                        },
+                        "keyword": {
+                          "matchType": "BROAD",
+                          "text": "tuscany villa"
+                        },
+                        "criterionId": "10523301"
+                      }
+                    },
+                    {
+                      "campaign": {
+                        "resourceName": "customers/8969288097/campaigns/23842679459",
+                        "name": "P_Leads-Search-Partner"
+                      },
+                      "adGroup": {
+                        "resourceName": "customers/8969288097/adGroups/197032257552",
+                        "name": "Partner_A"
+                      },
+                      "adGroupCriterion": {
+                        "resourceName": "customers/8969288097/adGroupCriteria/197032257552~74346631",
+                        "keyword": {
+                          "matchType": "BROAD",
+                          "text": "pool villa"
+                        },
+                        "criterionId": "74346631"
+                      }
+                    }
+                  ],
+                  "fieldMask": "campaign.name,adGroup.name,adGroupCriterion.criterionId,adGroupCriterion.keyword.text,adGroupCriterion.keyword.matchType,adGroupCriterion.qualityInfo.qualityScore,adGroupCriterion.qualityInfo.creativeQualityScore,adGroupCriterion.qualityInfo.postClickQualityScore,adGroupCriterion.qualityInfo.searchPredictedCtr",
+                  "queryResourceConsumption": "3964"
+                }
+              }
+            }
+          },
+          "default": {
+            "$ref": "#/components/responses/GoogleError"
+          }
+        }
+      }
+    },
+    "/read/optimization_score": {
+      "post": {
+        "tags": [
+          "4. คะแนน"
+        ],
+        "summary": "Fetch Optimization Score — Optimization Score บัญชีและแคมเปญ",
+        "operationId": "optimization_score",
+        "description": "**เรียกจริง:** `POST /customers/{customerId}/googleAds:search` (path ในหน้านี้แยกตาม node เท่านั้น)\n\nไฟล์ผลลัพธ์: `Optimization-Score.txt`\n\n**ทั้งบัญชี 57.6%**\n\n| แคมเปญ | Optimization Score |\n| --- | --- |\n| Local store visits and promotions-Performance Max-4 | ไม่มีค่า |\n| Leads-Performance Max-5 | ไม่มีค่า |\n| Leads-Search-poolvillas.co.th | ไม่มีค่า |\n| BP_Search-Location | 60.5% |\n| BP_Search-Category | 55.9% |\n| BP_Search-Focus BPV | 52.6% |\n| P_Leads-Search-Partner | ไม่มีค่า |\n| RM_RLSA_Search_2026Q3 | ไม่มีค่า |",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/CustomerId"
+          },
+          {
+            "$ref": "#/components/parameters/LoginCustomerId"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "query"
+                ],
+                "properties": {
+                  "query": {
+                    "type": "string",
+                    "description": "GAQL (snake_case)"
+                  }
+                }
+              },
+              "example": {
+                "query": "SELECT customer.optimization_score, customer.optimization_score_weight, campaign.id, campaign.name, campaign.optimization_score FROM campaign WHERE campaign.status != 'REMOVED'"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "สำเร็จ · 8 แถว · ตัวอย่าง 2 แถวแรกจากผลจริง (array ยาวตัดเหลือ 3)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "results": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "customer": {
+                            "type": "object",
+                            "properties": {
+                              "optimizationScore": {
+                                "type": "number",
+                                "description": "Optimization Score ทั้งบัญชี 0–1"
+                              },
+                              "optimizationScoreWeight": {
+                                "type": "number",
+                                "description": "น้ำหนักที่ใช้รวมคะแนนหลายบัญชี (ใน MCC)"
+                              },
+                              "resourceName": {
+                                "type": "string",
+                                "description": "resource name ใช้อ้างอิงตอน mutate"
+                              }
+                            }
+                          },
+                          "campaign": {
+                            "type": "object",
+                            "properties": {
+                              "id": {
+                                "type": "string",
+                                "description": "ID แคมเปญ"
+                              },
+                              "name": {
+                                "type": "string",
+                                "description": "ชื่อแคมเปญ"
+                              },
+                              "optimizationScore": {
+                                "type": "number",
+                                "description": "Optimization Score ของแคมเปญ 0–1 (ไม่มีค่า = Google ไม่คำนวณ เช่น แคมเปญหยุด)"
+                              },
+                              "resourceName": {
+                                "type": "string",
+                                "description": "resource name ใช้อ้างอิงตอน mutate"
+                              }
+                            }
+                          }
+                        }
+                      }
+                    },
+                    "fieldMask": {
+                      "type": "string"
+                    },
+                    "queryResourceConsumption": {
+                      "type": "string"
+                    },
+                    "nextPageToken": {
+                      "type": "string",
+                      "description": "มีเมื่อเกิน 10,000 แถว"
+                    }
+                  }
+                },
+                "example": {
+                  "results": [
+                    {
+                      "customer": {
+                        "resourceName": "customers/8969288097",
+                        "optimizationScore": 0.5763577,
+                        "optimizationScoreWeight": 322.073271
+                      },
+                      "campaign": {
+                        "resourceName": "customers/8969288097/campaigns/23479675396",
+                        "name": "Local store visits and promotions-Performance Max-4",
+                        "id": "23479675396"
+                      }
+                    },
+                    {
+                      "customer": {
+                        "resourceName": "customers/8969288097",
+                        "optimizationScore": 0.5763577,
+                        "optimizationScoreWeight": 322.073271
+                      },
+                      "campaign": {
+                        "resourceName": "customers/8969288097/campaigns/23495366593",
+                        "name": "Leads-Performance Max-5",
+                        "id": "23495366593"
+                      }
+                    }
+                  ],
+                  "fieldMask": "customer.optimizationScore,customer.optimizationScoreWeight,campaign.id,campaign.name,campaign.optimizationScore",
+                  "queryResourceConsumption": "566"
+                }
+              }
+            }
+          },
+          "default": {
+            "$ref": "#/components/responses/GoogleError"
+          }
+        }
+      }
+    },
+    "/read/search_terms": {
+      "post": {
+        "tags": [
+          "5. คำค้นหา"
+        ],
+        "summary": "Fetch Search Terms — คำค้นหาจริง + คีย์เวิร์ดที่ match",
+        "operationId": "search_terms",
+        "description": "**เรียกจริง:** `POST /customers/{customerId}/googleAds:search` (path ในหน้านี้แยกตาม node เท่านั้น)\n\nไฟล์ผลลัพธ์: `Search-Terms.txt`\n\n**1000 คำค้นหา** (ชนเพดาน LIMIT 1000 ใน query อาจมีมากกว่านี้) · ใช้เงินแต่ไม่มี conversion 768 คำ รวม ฿10,980.22\n\n| สถานะ | จำนวน |\n| --- | --- |\n| NONE | 943 |\n| ADDED | 57 |\n\nค่าใช้จ่ายสูงสุด 15 อันดับ:\n\n| คำค้นหา | คีย์เวิร์ดที่ match | คลิก | ค่าใช้จ่าย ฿ | Conv. | สถานะ |\n| --- | --- | --- | --- | --- | --- |\n| พูล วิลล่า พัทยา | พูลวิลล่า พัทยา [EXACT] | 427 | 1,740.69 | 23.5 | ADDED |\n| พูล วิลล่า บาง แสน | พูลวิลล่า บางแสน [EXACT] | 1,011 | 1,709.28 | 81.6 | ADDED |\n| พูล วิลล่า สัตหีบ | พูลวิลล่า สัตหีบ [EXACT] | 318 | 1,085.29 | 16.9 | ADDED |\n| พูล วิลล่า บาง แสน | DV-2485 [BROAD] | 61 | 454.96 | 6.5 | NONE |\n| พูล วิลล่า บาง แสน 20 คน | พูลวิลล่า 20 คน [BROAD] | 92 | 418.72 | 9.0 | NONE |\n| pool villa บาง แสน | pool villa บางแสน [BROAD] | 121 | 255.54 | 10.3 | ADDED |\n| พูล วิลล่า บาง แสน 10 คน | DV-2384 [BROAD] | 50 | 247.54 | 2.0 | NONE |\n| พูล วิลล่า บาง เส ร่ | พูลวิลล่า บางเสร่ [BROAD] | 62 | 229.58 | 4.0 | ADDED |\n| pool villa พัทยา | pool villa พัทยา [BROAD] | 45 | 222.08 | 3.0 | ADDED |\n| pool villa สัตหีบ | pool villa สัตหีบ [BROAD] | 51 | 185.24 | 3.0 | ADDED |\n| pool villa pattaya | pool villa pattaya [BROAD] | 36 | 160.37 | 2.0 | ADDED |\n| บ้านพัก สัตหีบ | บ้านพัก สัตหีบ [PHRASE] | 39 | 153.79 | 2.0 | ADDED |\n| พูล วิลล่า บาง แสน ติด ทะเล | พูลวิลล่า บางแสน ติดทะเล [BROAD] | 101 | 134.39 | 4.0 | ADDED |\n| พูล วิลล่า | sattahip pool villa [BROAD] | 34 | 133.06 | 2.2 | NONE |\n| พูล วิลล่า แสมสาร | ที่พัก สัตหีบ [BROAD] | 46 | 133.03 | 3.5 | NONE |\n\nใช้เงินแต่ไม่มี conversion 15 อันดับ (ตัวเลือกทำ negative):\n\n| คำค้นหา | คลิก | ค่าใช้จ่าย ฿ | สถานะ |\n| --- | --- | --- | --- |\n| เบอร์ โทร พัทยา ปาร์ค บี ช รีสอร์ท | 2 | 110.19 | NONE |\n| ที่พัก สัตหีบ | 23 | 94.87 | ADDED |\n| วิลล่า นาวิน | 2 | 88.52 | NONE |\n| mood hotel pattaya | 1 | 79.00 | NONE |\n| พูล วิลล่า ติด ทะเล | 18 | 76.80 | NONE |\n| ซีด รีม จอม เทียน | 2 | 76.46 | NONE |\n| พูล วิลล่า บาง แสน 6 คน | 9 | 71.54 | NONE |\n| pool villa บาง แสน | 6 | 66.48 | NONE |\n| พูล วิลล่า บาง แสน 15 คน ติด ทะเล | 17 | 63.37 | NONE |\n| บ้านพัก พัทยา | 10 | 62.21 | ADDED |\n| พูล วิลล่า พัทยา 6 คน | 13 | 59.85 | NONE |\n| พูล วิลล่า บาง แสน 6 คน | 11 | 59.55 | NONE |\n| พูล วิลล่า ใกล้ ฉัน | 17 | 58.09 | NONE |\n| พูล วิลล่า ระยอง | 10 | 57.97 | NONE |\n| พูล วิลล่า ติด ทะเล บาง แสน | 8 | 54.72 | NONE |",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/CustomerId"
+          },
+          {
+            "$ref": "#/components/parameters/LoginCustomerId"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "query"
+                ],
+                "properties": {
+                  "query": {
+                    "type": "string",
+                    "description": "GAQL (snake_case)"
+                  }
+                }
+              },
+              "example": {
+                "query": "SELECT campaign.id, campaign.name, ad_group.id, ad_group.name, search_term_view.search_term, search_term_view.status, segments.keyword.info.text, segments.keyword.info.match_type, metrics.impressions, metrics.clicks, metrics.cost_micros, metrics.conversions FROM search_term_view WHERE segments.date DURING LAST_30_DAYS ORDER BY metrics.cost_micros DESC LIMIT 1000"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "สำเร็จ · 1000 แถว · ตัวอย่าง 2 แถวแรกจากผลจริง (array ยาวตัดเหลือ 3)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "results": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "campaign": {
+                            "type": "object",
+                            "properties": {
+                              "id": {
+                                "type": "string",
+                                "description": "ID แคมเปญ"
+                              },
+                              "name": {
+                                "type": "string",
+                                "description": "ชื่อแคมเปญ"
+                              },
+                              "resourceName": {
+                                "type": "string",
+                                "description": "resource name ใช้อ้างอิงตอน mutate"
+                              }
+                            }
+                          },
+                          "adGroup": {
+                            "type": "object",
+                            "properties": {
+                              "id": {
+                                "type": "string",
+                                "description": "ID กลุ่มโฆษณา"
+                              },
+                              "name": {
+                                "type": "string",
+                                "description": "ชื่อกลุ่มโฆษณา"
+                              },
+                              "resourceName": {
+                                "type": "string",
+                                "description": "resource name ใช้อ้างอิงตอน mutate"
+                              }
+                            }
+                          },
+                          "searchTermView": {
+                            "type": "object",
+                            "properties": {
+                              "searchTerm": {
+                                "type": "string",
+                                "description": "คำที่ผู้ใช้พิมพ์ค้นจริง"
+                              },
+                              "status": {
+                                "type": "string",
+                                "description": "ADDED = เพิ่มเป็นคีย์เวิร์ดแล้ว · EXCLUDED = เป็น negative · NONE = ยังไม่ทำอะไร"
+                              },
+                              "resourceName": {
+                                "type": "string",
+                                "description": "resource name ใช้อ้างอิงตอน mutate"
+                              }
+                            }
+                          },
+                          "segments": {
+                            "type": "object",
+                            "properties": {
+                              "keyword": {
+                                "type": "object",
+                                "properties": {
+                                  "info": {
+                                    "type": "object",
+                                    "properties": {
+                                      "text": {
+                                        "type": "string",
+                                        "description": "คีย์เวิร์ดที่ match คำค้นนี้"
+                                      },
+                                      "matchType": {
+                                        "type": "string",
+                                        "description": "match type ของคีย์เวิร์ดนั้น"
+                                      }
+                                    }
+                                  }
+                                }
+                              },
+                              "resourceName": {
+                                "type": "string",
+                                "description": "resource name ใช้อ้างอิงตอน mutate"
+                              }
+                            }
+                          },
+                          "metrics": {
+                            "type": "object",
+                            "properties": {
+                              "impressions": {
+                                "type": "string",
+                                "description": "จำนวนการแสดงผล (int64 มาเป็น string)"
+                              },
+                              "clicks": {
+                                "type": "string",
+                                "description": "จำนวนคลิก (string)"
+                              },
+                              "costMicros": {
+                                "type": "string",
+                                "description": "ค่าใช้จ่าย (micros string ÷ 1,000,000 = บาท)"
+                              },
+                              "conversions": {
+                                "type": "number",
+                                "description": "conversion (ทศนิยมได้ เพราะแบ่งเครดิต)"
+                              },
+                              "resourceName": {
+                                "type": "string",
+                                "description": "resource name ใช้อ้างอิงตอน mutate"
+                              }
+                            }
+                          }
+                        }
+                      }
+                    },
+                    "fieldMask": {
+                      "type": "string"
+                    },
+                    "queryResourceConsumption": {
+                      "type": "string"
+                    },
+                    "nextPageToken": {
+                      "type": "string",
+                      "description": "มีเมื่อเกิน 10,000 แถว"
+                    }
+                  }
+                },
+                "example": {
+                  "results": [
+                    {
+                      "campaign": {
+                        "resourceName": "customers/8969288097/campaigns/23688056148",
+                        "name": "BP_Search-Location",
+                        "id": "23688056148"
+                      },
+                      "adGroup": {
+                        "resourceName": "customers/8969288097/adGroups/194771790397",
+                        "id": "194771790397",
+                        "name": "พัทยา"
+                      },
+                      "metrics": {
+                        "clicks": "427",
+                        "conversions": 23.490841,
+                        "costMicros": "1740687914",
+                        "impressions": "3463"
+                      },
+                      "searchTermView": {
+                        "resourceName": "customers/8969288097/searchTermViews/23688056148~194771790397~4Lie4Li54LilIOC4p-C4tOC4peC4peC5iOC4siDguJ7guLHguJfguKLguLI",
+                        "status": "ADDED",
+                        "searchTerm": "พูล วิลล่า พัทยา"
+                      },
+                      "segments": {
+                        "keyword": {
+                          "info": {
+                            "matchType": "EXACT",
+                            "text": "พูลวิลล่า พัทยา"
+                          },
+                          "adGroupCriterion": "customers/8969288097/adGroupCriteria/194771790397~370349213665"
+                        }
+                      }
+                    },
+                    {
+                      "campaign": {
+                        "resourceName": "customers/8969288097/campaigns/23688056148",
+                        "name": "BP_Search-Location",
+                        "id": "23688056148"
+                      },
+                      "adGroup": {
+                        "resourceName": "customers/8969288097/adGroups/194247139906",
+                        "id": "194247139906",
+                        "name": "บางแสน"
+                      },
+                      "metrics": {
+                        "clicks": "1011",
+                        "conversions": 81.644316,
+                        "costMicros": "1709282015",
+                        "impressions": "6835"
+                      },
+                      "searchTermView": {
+                        "resourceName": "customers/8969288097/searchTermViews/23688056148~194247139906~4Lie4Li54LilIOC4p-C4tOC4peC4peC5iOC4siDguJrguLLguIcg4LmB4Liq4LiZ",
+                        "status": "ADDED",
+                        "searchTerm": "พูล วิลล่า บาง แสน"
+                      },
+                      "segments": {
+                        "keyword": {
+                          "info": {
+                            "matchType": "EXACT",
+                            "text": "พูลวิลล่า บางแสน"
+                          },
+                          "adGroupCriterion": "customers/8969288097/adGroupCriteria/194247139906~632956043722"
+                        }
+                      }
+                    }
+                  ],
+                  "fieldMask": "campaign.id,campaign.name,adGroup.id,adGroup.name,searchTermView.searchTerm,searchTermView.status,segments.keyword.info.text,segments.keyword.info.matchType,metrics.impressions,metrics.clicks,metrics.costMicros,metrics.conversions",
+                  "queryResourceConsumption": "33843"
+                }
+              }
+            }
+          },
+          "default": {
+            "$ref": "#/components/responses/GoogleError"
+          }
+        }
+      }
+    },
+    "/read/daily_90": {
+      "post": {
+        "tags": [
+          "6. รายงาน 7 / 30 / 90 วัน"
+        ],
+        "summary": "Fetch Daily 90 Days — ยอดรายวันรายแคมเปญ 90 วัน ตัดเป็นรายงาน 7 / 30 / 90 วัน",
+        "operationId": "daily_90",
+        "description": "**เรียกจริง:** `POST /customers/{customerId}/googleAds:search` (path ในหน้านี้แยกตาม node เท่านั้น)\n\nไฟล์ผลลัพธ์: `7-30-90days.txt`\n\n**270 แถว** (แคมเปญ × วัน) ข้อมูลถึง 2026-12-10 มีวันที่มียอด 90 วัน · Google ส่งเฉพาะวันที่มี impressions\n\n| ช่วง | ตั้งแต่ | Impr. | คลิก | CTR | ค่าใช้จ่าย ฿ | ค่าใช้จ่ายเฉลี่ย/วัน ฿ | Conv. | CPA ฿ | มูลค่า conv. ฿ |\n| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |\n| 7 วัน | 2026-12-04 | 17,048 | 2,287 | 13.4% | 10,779.18 | 1,539.88 | 178.4 | 60.43 | 5.00 |\n| 30 วัน | 2026-11-11 | 96,469 | 11,121 | 11.5% | 45,245.50 | 1,508.18 | 754.5 | 59.96 | 20.00 |\n| 90 วัน | 2026-09-12 | 242,411 | 30,703 | 12.7% | 121,750.85 | 1,352.79 | 2,021.3 | 60.23 | 38.00 |\n\nรายแคมเปญ:\n\n| แคมเปญ | ค่าใช้จ่าย 7 วัน ฿ | Conv. 7 | CPA 7 ฿ | ค่าใช้จ่าย 30 วัน ฿ | Conv. 30 | CPA 30 ฿ | ค่าใช้จ่าย 90 วัน ฿ | Conv. 90 | CPA 90 ฿ |\n| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |\n| BP_Search-Location | 5,576.99 | 98.6 | 57 | 23,784.56 | 478.3 | 50 | 61,925.61 | 1,283.4 | 48 |\n| BP_Search-Category | 3,026.11 | 37.4 | 81 | 12,449.88 | 151.5 | 82 | 35,123.80 | 448.2 | 78 |\n| BP_Search-Focus BPV | 2,176.08 | 42.4 | 51 | 9,011.06 | 124.8 | 72 | 24,701.44 | 289.7 | 85 |",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/CustomerId"
+          },
+          {
+            "$ref": "#/components/parameters/LoginCustomerId"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "query"
+                ],
+                "properties": {
+                  "query": {
+                    "type": "string",
+                    "description": "GAQL (snake_case)"
+                  }
+                }
+              },
+              "example": {
+                "query": "SELECT campaign.id, campaign.name, campaign.status, segments.date, metrics.impressions, metrics.clicks, metrics.cost_micros, metrics.conversions, metrics.conversions_value FROM campaign WHERE segments.date BETWEEN 'D-90' AND 'D-1' ORDER BY segments.date"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "สำเร็จ · 270 แถว · ตัวอย่าง 2 แถวแรกจากผลจริง (array ยาวตัดเหลือ 3)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "results": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "campaign": {
+                            "type": "object",
+                            "properties": {
+                              "id": {
+                                "type": "string",
+                                "description": "ID แคมเปญ"
+                              },
+                              "name": {
+                                "type": "string",
+                                "description": "ชื่อแคมเปญ"
+                              },
+                              "status": {
+                                "type": "string",
+                                "description": "ENABLED / PAUSED"
+                              },
+                              "resourceName": {
+                                "type": "string",
+                                "description": "resource name ใช้อ้างอิงตอน mutate"
+                              }
+                            }
+                          },
+                          "segments": {
+                            "type": "object",
+                            "properties": {
+                              "date": {
+                                "type": "string",
+                                "description": "segments.date"
+                              },
+                              "resourceName": {
+                                "type": "string",
+                                "description": "resource name ใช้อ้างอิงตอน mutate"
+                              }
+                            }
+                          },
+                          "metrics": {
+                            "type": "object",
+                            "properties": {
+                              "impressions": {
+                                "type": "string",
+                                "description": "จำนวนการแสดงผล (int64 มาเป็น string)"
+                              },
+                              "clicks": {
+                                "type": "string",
+                                "description": "จำนวนคลิก (string)"
+                              },
+                              "costMicros": {
+                                "type": "string",
+                                "description": "ค่าใช้จ่าย (micros string ÷ 1,000,000 = บาท)"
+                              },
+                              "conversions": {
+                                "type": "number",
+                                "description": "conversion (ทศนิยมได้ เพราะแบ่งเครดิต)"
+                              },
+                              "conversionsValue": {
+                                "type": "number",
+                                "description": "มูลค่า conversion (บาท)"
+                              },
+                              "resourceName": {
+                                "type": "string",
+                                "description": "resource name ใช้อ้างอิงตอน mutate"
+                              }
+                            }
+                          }
+                        }
+                      }
+                    },
+                    "fieldMask": {
+                      "type": "string"
+                    },
+                    "queryResourceConsumption": {
+                      "type": "string"
+                    },
+                    "nextPageToken": {
+                      "type": "string",
+                      "description": "มีเมื่อเกิน 10,000 แถว"
+                    }
+                  }
+                },
+                "example": {
+                  "results": [
+                    {
+                      "campaign": {
+                        "resourceName": "customers/8969288097/campaigns/23688056148",
+                        "status": "ENABLED",
+                        "name": "BP_Search-Location",
+                        "id": "23688056148"
+                      },
+                      "metrics": {
+                        "clicks": "223",
+                        "conversionsValue": 0,
+                        "conversions": 12.992007,
+                        "costMicros": "529593160",
+                        "impressions": "902"
+                      },
+                      "segments": {
+                        "date": "2026-09-12"
+                      }
+                    },
+                    {
+                      "campaign": {
+                        "resourceName": "customers/8969288097/campaigns/23701438072",
+                        "status": "ENABLED",
+                        "name": "BP_Search-Category",
+                        "id": "23701438072"
+                      },
+                      "metrics": {
+                        "clicks": "88",
+                        "conversionsValue": 0,
+                        "conversions": 9.002125,
+                        "costMicros": "315014541",
+                        "impressions": "633"
+                      },
+                      "segments": {
+                        "date": "2026-09-12"
+                      }
+                    }
+                  ],
+                  "fieldMask": "campaign.id,campaign.name,campaign.status,segments.date,metrics.impressions,metrics.clicks,metrics.costMicros,metrics.conversions,metrics.conversionsValue",
+                  "queryResourceConsumption": "2281"
+                }
+              }
+            }
+          },
+          "default": {
+            "$ref": "#/components/responses/GoogleError"
+          }
+        }
+      }
+    }
+  },
+  "components": {
+    "securitySchemes": {
+      "googleServiceAccount": {
+        "type": "http",
+        "scheme": "bearer",
+        "description": "access token จาก service account (n8n ขอให้เอง)"
+      }
+    },
+    "parameters": {
+      "CustomerId": {
+        "name": "customerId",
+        "in": "path",
+        "required": true,
+        "description": "10 หลัก ไม่มีขีด",
+        "schema": {
+          "type": "string",
+          "example": "8969288097"
+        }
+      },
+      "LoginCustomerId": {
+        "name": "login-customer-id",
+        "in": "header",
+        "required": false,
+        "description": "เลข MCC เมื่อเข้าบัญชีลูกผ่าน manager",
+        "schema": {
+          "type": "string"
+        }
+      }
+    },
+    "responses": {
+      "GoogleError": {
+        "description": "error ของ Google ดู `error.details[0].errors[0].errorCode` (เช่น `authorizationError: USER_PERMISSION_DENIED`)",
+        "content": {
+          "application/json": {
+            "schema": {
+              "type": "object",
+              "additionalProperties": true
+            }
+          }
+        }
+      }
+    }
+  }
+}

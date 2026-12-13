@@ -1,0 +1,336 @@
+<title>Ads Agent v2 Test Lab</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Thai:wght@400;500;600;700&family=IBM+Plex+Mono:wght@400;500&family=Space+Grotesk:wght@500;700&display=swap">
+<style>
+/* Layout: เลือกสถานการณ์ด้านบน → เส้นทาง node เป็น checklist ซ้าย + แผงวิธีอ่านข้อมูลขวา → ตารางแก้ปัญหาท้ายหน้า */
+:root{
+  --bg:#ffffff; --ink:#0d1411; --mute:#5b6a63; --line:#dde6e1; --card:#ffffff; --mist:#eef8f2;
+  --accent:#00a862; --accent-ink:#00703f; --warn:#b26a00; --warn-bg:#fff4dc; --bad:#c0392b; --bad-bg:#fdeceb;
+  --z-trig:#5b6a63; --z-data:#2f6fd6; --z-ai:#7a4fd6; --z-gate:#c98a00; --z-exec:#d0452a; --z-note:#00a862;
+  --f-body:"IBM Plex Sans Thai",system-ui,sans-serif; --f-head:"Space Grotesk","IBM Plex Sans Thai",sans-serif; --f-mono:"IBM Plex Mono",ui-monospace,Consolas,monospace;
+}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){
+  --bg:#08110d; --ink:#e6f2ec; --mute:#97aba1; --line:#1e3229; --card:#0d1a14; --mist:#0f2219;
+  --accent:#2fd48a; --accent-ink:#5fe3a6; --warn:#f0b54a; --warn-bg:#2b2109; --bad:#ff8a7a; --bad-bg:#2e1311;
+  --z-trig:#97aba1; --z-data:#6da0ff; --z-ai:#b493ff; --z-gate:#f0b54a; --z-exec:#ff8a6a; --z-note:#2fd48a; color-scheme:dark}}
+:root[data-theme="dark"]{
+  --bg:#08110d; --ink:#e6f2ec; --mute:#97aba1; --line:#1e3229; --card:#0d1a14; --mist:#0f2219;
+  --accent:#2fd48a; --accent-ink:#5fe3a6; --warn:#f0b54a; --warn-bg:#2b2109; --bad:#ff8a7a; --bad-bg:#2e1311;
+  --z-trig:#97aba1; --z-data:#6da0ff; --z-ai:#b493ff; --z-gate:#f0b54a; --z-exec:#ff8a6a; --z-note:#2fd48a; color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:15.5px/1.65 var(--f-body);padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px));padding-block:28px 64px}
+.wrap{max-width:1180px;margin:0 auto;display:grid;gap:28px}
+h1,h2,h3{font-family:var(--f-head);text-wrap:balance;margin:0}
+h1{font-size:clamp(26px,3.6vw,38px);line-height:1.15}
+h2{font-size:22px;line-height:1.25}
+h3{font-size:16px}
+p{margin:0;max-width:72ch}
+.mute{color:var(--mute)} .small{font-size:13.5px}
+code,.mono{font-family:var(--f-mono);font-size:.88em}
+code{background:var(--mist);padding:1px 6px;border-radius:5px}
+.eyebrow{font-size:12px;letter-spacing:.08em;text-transform:uppercase;color:var(--mute);font-weight:600}
+header{display:grid;gap:10px}
+.facts{display:flex;flex-wrap:wrap;gap:8px 18px;font-size:13.5px;color:var(--mute)}
+.facts b{color:var(--ink);font-weight:600}
+
+/* scenario picker */
+.picker{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:8px}
+.sc{font:inherit;text-align:left;border:1px solid var(--line);background:var(--card);color:var(--ink);border-radius:10px;padding:10px 12px;cursor:pointer;display:grid;gap:2px;min-height:64px}
+.sc .k{font-family:var(--f-mono);font-size:12.5px;color:var(--mute)}
+.sc .t{font-weight:600;font-size:14px;line-height:1.3}
+.sc .prog{font-size:12px;color:var(--mute)}
+.sc[aria-pressed="true"]{border-color:var(--accent);box-shadow:inset 0 0 0 1px var(--accent);background:var(--mist)}
+.sc:focus-visible,button:focus-visible,input:focus-visible{outline:3px solid var(--accent);outline-offset:2px}
+.group-label{font-size:12px;color:var(--mute);margin:4px 0 -2px;letter-spacing:.04em}
+
+/* main grid */
+.main{display:grid;grid-template-columns:minmax(0,1.55fr) minmax(0,1fr);gap:24px;align-items:start}
+@media (max-width:900px){.main{grid-template-columns:minmax(0,1fr)}}
+.panel{border:1px solid var(--line);border-radius:14px;background:var(--card);padding:18px;display:grid;gap:14px}
+.aside{position:sticky;top:calc(env(safe-area-inset-top,0px) + 12px)}
+@media (max-width:900px){.aside{position:static}}
+
+.run{display:grid;gap:8px}
+.run ol{margin:0;padding-left:22px;display:grid;gap:4px}
+.goal{background:var(--mist);border-radius:10px;padding:10px 12px;font-size:14.5px}
+.goal b{font-family:var(--f-head)}
+
+.steps{list-style:none;margin:0;padding:0;display:grid;gap:0}
+.step{display:grid;grid-template-columns:28px minmax(0,1fr);gap:10px;padding:12px 0;border-top:1px solid var(--line)}
+.step:first-child{border-top:0}
+.step input{width:20px;height:20px;margin-top:3px;accent-color:var(--accent);cursor:pointer}
+.step .node{display:flex;flex-wrap:wrap;align-items:center;gap:6px 8px}
+.node .name{font-family:var(--f-mono);font-weight:500;font-size:14px}
+.zone{font-size:11.5px;font-weight:600;padding:1px 7px;border-radius:99px;border:1px solid currentColor;line-height:1.5}
+.z-trig{color:var(--z-trig)} .z-data{color:var(--z-data)} .z-ai{color:var(--z-ai)} .z-gate{color:var(--z-gate)} .z-exec{color:var(--z-exec)} .z-note{color:var(--z-note)}
+.look{font-size:14px;color:var(--mute);margin-top:2px}
+.expect{margin-top:6px;display:grid;grid-template-columns:auto minmax(0,1fr);gap:3px 10px;font-size:13.5px}
+.expect dt{font-family:var(--f-mono);color:var(--mute);white-space:nowrap}
+.expect dd{margin:0;font-family:var(--f-mono);overflow-wrap:anywhere}
+.flag{margin-top:6px;font-size:13px;padding:6px 10px;border-radius:8px;background:var(--warn-bg);color:var(--warn)}
+.step.done .name{text-decoration:line-through;text-decoration-color:var(--accent)}
+.step.done .look,.step.done .expect{opacity:.55}
+.toolbar{display:flex;flex-wrap:wrap;gap:8px;align-items:center;justify-content:space-between}
+.bar{height:6px;border-radius:9px;background:var(--line);overflow:hidden;flex:1 1 160px}
+.bar i{display:block;height:100%;background:var(--accent);width:0;transition:width .25s}
+button.ghost{font:inherit;font-size:13px;border:1px solid var(--line);background:transparent;color:var(--mute);border-radius:8px;padding:5px 10px;cursor:pointer}
+.end{border-top:2px solid var(--ink);padding-top:12px;display:grid;gap:6px}
+.end li{margin-left:-4px}
+
+/* how-to */
+.how{display:grid;gap:12px;counter-reset:h}
+.how li{list-style:none;display:grid;grid-template-columns:26px minmax(0,1fr);gap:8px;font-size:14.5px}
+.how li::before{counter-increment:h;content:counter(h);font-family:var(--f-head);font-weight:700;color:var(--accent-ink);font-size:15px}
+.how{padding:0;margin:0}
+.kbd{font-family:var(--f-mono);font-size:12.5px;border:1px solid var(--line);border-bottom-width:2px;border-radius:5px;padding:0 5px;white-space:nowrap}
+
+/* troubleshoot */
+.tbl{overflow-x:auto;border:1px solid var(--line);border-radius:12px}
+table{border-collapse:collapse;width:100%;min-width:640px;font-size:14px}
+th,td{padding:10px 12px;text-align:left;vertical-align:top;border-bottom:1px solid var(--line)}
+th{font-size:12.5px;color:var(--mute);font-weight:600;background:var(--mist)}
+tr:last-child td{border-bottom:0}
+td.sym{font-family:var(--f-mono);font-size:13px;color:var(--bad)}
+.legend{display:flex;flex-wrap:wrap;gap:6px 12px;font-size:12.5px;color:var(--mute);align-items:center}
+@media (prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+
+<div class="wrap">
+  <header>
+    <span class="eyebrow">Smartboss Ads Agent v2 · โหมด debug (ข้อมูล MOCK)</span>
+    <h1>เทสทีละสถานการณ์ แล้วอ่านข้อมูลทีละ node</h1>
+    <p class="mute">เลือกสถานการณ์ด้านล่าง หน้านี้จะบอกวิธีรัน, node ที่ข้อมูลต้องวิ่งผ่านตามลำดับ, ต้องเปิดดูตรงไหน และค่าที่ควรเห็นจริง (ตัวเลขมาจาก mock ชุดใหม่ 5 แคมเปญ ปรับเมื่อ 25 พ.ย. ตัวเลขรายวันเปลี่ยนทุกวัน แต่ยอดรวมของแคมเปญแบรนด์คงที่) ติ๊กถูกทีละขั้นเพื่อจำว่าตรวจถึงไหนแล้ว</p>
+    <div class="facts">
+      <span>Workflow หลัก: <b>Smartboss Ads Agent v2 - AI Manager</b></span>
+      <span>Mock: <b>Smartboss Ads - Mock API (debug)</b></span>
+      <span>สวิตช์: <code>debug_mode</code> · <code>mock_scenario</code> ใน <b>Workflow Config</b></span>
+    </div>
+  </header>
+
+  <section style="display:grid;gap:10px" aria-label="เลือกสถานการณ์">
+    <div class="group-label">รอบ daily (กด Execute ที่ node <span class="mono">Daily 06:00</span>)</div>
+    <div class="picker" id="pickDaily"></div>
+    <div class="group-label">ทาง webhook (คนกดในแชท)</div>
+    <div class="picker" id="pickHook"></div>
+  </section>
+
+  <section class="main">
+    <div class="panel" id="scenario" aria-live="polite"></div>
+    <aside class="panel aside">
+      <h2>วิธีอ่านข้อมูลใน n8n</h2>
+      <ol class="how">
+        <li><span>เปิด workflow แล้วไปแท็บ <b>Executions</b> ด้านบน เลือกรันล่าสุด ผังจะเน้นเส้นที่ข้อมูลวิ่งจริง node ที่ไม่ได้รันจะไม่มีตัวเลขจำนวน item</span></li>
+        <li><span><b>ดับเบิลคลิก node</b> ซ้ายคือ INPUT ขวาคือ OUTPUT สลับมุมมองได้ที่ <span class="kbd">Schema</span> <span class="kbd">Table</span> <span class="kbd">JSON</span> ใช้ JSON เมื่ออยากเห็นค่าซ้อนใน object</span></li>
+        <li><span>node แยกทาง (IF, Switch) มีแท็บผลลัพธ์แยก เช่น <b>True / False</b> หรือ <b>daily / human</b> พร้อมจำนวน item ฝั่งที่มี item คือทางที่ข้อมูลไป</span></li>
+        <li><span>AI Agent: เปิดแท็บ <b>Logs</b> ในแผง OUTPUT จะเห็นแต่ละครั้งที่เรียก model และ tool (เช่น <code>get_past_proposals</code>) คลิกเข้าไปดูข้อความที่ส่งไปและที่ตอบกลับ</span></li>
+        <li><span>node ที่รันหลายรอบ (เส้นวนกลับของ Manager) มีตัวเลือก <b>Run 1 of 2</b> ที่หัวแผง OUTPUT สลับดูทีละรอบ</span></li>
+        <li><span>ทุกคำตอบจาก mock มี <code>_mock: true</code> และ <code>_mock_scenario</code> ถ้าไม่เห็น แปลว่าข้อมูลไม่ได้มาจาก Mock API</span></li>
+        <li><span>ผลสุดท้ายดูที่ <b>Overview → Data tables → ads_agent_audit_log</b> แถวจาก debug มี <code>is_mock = true</code> ส่วนตาราง <code>mock_state</code> เก็บสถานการณ์ล่าสุดและค่าที่ mock แก้ไปล่าสุด</span></li>
+        <li><span>อยากรู้ว่า mock ได้รับ request อะไร เปิด workflow Mock API → Executions ดู <code>query.ep</code> (endpoint ของ SmartBoss) หรือ <code>query.op</code> (search / mutate ของ Google Ads)</span></li>
+      </ol>
+      <div class="legend">
+        <span class="zone z-trig">ตั้งต้น</span><span class="zone z-data">ข้อมูล</span><span class="zone z-ai">AI</span><span class="zone z-gate">ด่านตัดสิน</span><span class="zone z-exec">แตะงบ</span><span class="zone z-note">แจ้งผล / log</span>
+      </div>
+    </aside>
+  </section>
+
+  <section style="display:grid;gap:12px">
+    <h2>เจออาการนี้ ดูตรงไหน</h2>
+    <div class="tbl"><table>
+      <thead><tr><th>อาการ</th><th>node ที่เกิด</th><th>สาเหตุที่พบบ่อย</th><th>แก้</th></tr></thead>
+      <tbody id="trouble"></tbody>
+    </table></div>
+  </section>
+</div>
+
+<script>
+(() => {
+const Z = {trig:'ตั้งต้น', data:'ข้อมูล', ai:'AI', gate:'ด่านตัดสิน', exec:'แตะงบ', note:'แจ้งผล / log'};
+const S = (node, zone, look, expect, flag) => ({node, zone, look, expect: expect || [], flag});
+
+const START = (sc) => [
+  S('Workflow Config','trig','OUTPUT → JSON ดูค่าสวิตช์',[['debug_mode','true'],['mock_scenario',sc],['trigger_source','daily']]),
+  S('Route Trigger','trig','OUTPUT มีแท็บ daily / heartbeat / approved / rejected',[['แท็บ daily','1 item'],['แท็บอื่น','ว่าง']]),
+  S('Debug Mode? (Fetch)','trig','ต้องไปทาง True ไม่ใช่ False',[['True','1 item']],'ถ้าไป False แปลว่า debug_mode ปิดอยู่ ระบบจะไปเรียก Google Ads จริง'),
+];
+const FETCH_BRAND = [
+  S('MOCK · Fetch Campaign Metrics','data','OUTPUT → JSON ดู results กับป้าย mock · ตัวเลขรายวันไม่เท่ากัน (มีวันพีค วันตก)',[['results','126 แถว (5 แคมเปญ)'],['results[0].campaign.name','[MOCK] ค้นหา — แบรนด์'],['_mock','true']]),
+  S('Split Daily Rows → Flatten Daily Rows','data','จำนวน item และชื่อ field หลังแปลง',[['items','126'],['fields','campaign_id, date, clicks, cost_micros …']]),
+  S('Send Rows To Smartboss','note','OUTPUT คือคำตอบจาก mock /ingest/campaigns',[['rows_upserted','126'],['_mock_scenario','(ตามที่เลือก)']]),
+  S('Total Per Campaign','data','รวมเป็นแคมเปญละ 1 item ดู item แรก (แบรนด์)',[['items','5'],['sum_clicks (แบรนด์)','4820'],['sum_cost_micros (แบรนด์)','44900000000']]),
+  S('Compute KPI','data','5 แคมเปญ ROAS ต่างกัน ใช้ Table view เทียบง่ายสุด',[['แบรนด์ roas','6.2 (lost 38%)'],['พูลวิลล่า roas','3.1'],['PMax roas','1.4'],['Display roas','0.9'],['โปรโมชัน days_with_data','6']]),
+  S('Enough Data?','gate','True 4 แคมเปญ · False 1 (โปรโมชันปลายปี ข้อมูลไม่พอ)',[['True','4 items'],['False','1 item']]),
+  S('Show Not Enough Data On Dashboard','note','โปรโมชันปลายปีไปทางนี้ทุกรอบ',[['received.title','ข้อมูลไม่เพียงพอ: [MOCK] โปรโมชันปลายปี']]),
+];
+const AI_FIRST = (to, pct) => [
+  S('Analysis Agent','ai','4 items (แคมเปญละ 1) สรุปต่างกันตามตัวเลขของแต่ละแคมเปญ · Logs ดูการเรียก model',[['items','4'],['แบรนด์ summary','[MOCK] ROAS 6.2 คุ้มค่าสูง …'],['Display summary','[MOCK] ROAS 0.9 ใช้เงิน … มากกว่ายอดขาย …']]),
+  S('Optimization Agent','ai','4 items · แบรนด์เสนอปรับ แคมเปญอื่น action = none',[['แบรนด์ output.proposed_amount',String(to)],['อีก 3 แคมเปญ output.action','none']]),
+  S('Has Proposal?','ai','เหลือเฉพาะข้อเสนอของแบรนด์',[['items','1']]),
+  S('Draft Proposal','ai','รวมข้อเสนอ + KPI เป็น item เดียว',[['before_amount','1500'],['proposed_amount',String(to)],['change_pct',pct]]),
+];
+const MANAGER = (conf, verdict) => S('Manager Agent','ai','Logs: ครั้งแรกเรียก tool get_past_proposals ครั้งที่สองตอบคะแนน',[['output.verdict',verdict],['output.confidence',String(conf)],['tool','get_past_proposals 1 ครั้ง']]);
+const GATES = (high) => [
+  S('Attach Review → Send Back For Revision?','gate','ต้องไปทาง False (ไม่ตีกลับ)',[['False','1 item']]),
+  S('Pass Business Rules?','gate','ต้องไปทาง True',[['True','1 item']],'ถ้าไป False ดูแถวใน audit log (event = rule_violation) จะบอกว่าผิดกฎข้อไหน'),
+  S('Confidence ≥ 80%?','gate', high ? 'ต้องไปทาง True (ปรับอัตโนมัติ)' : 'ต้องไปทาง False (ส่งให้คนตัดสิน)',[[high ? 'True' : 'False','1 item']]),
+];
+const AUTO_EXEC = (readNow, matches) => [
+  S('Once Per Campaign Per Day → Prepare Auto Change','exec','ข้อมูลที่จะใช้ปรับ',[['source','auto'],['before_amount','1500'],['new_amount','1800'],['confidence','92']],'ถ้า Once Per Campaign Per Day ส่งออก 0 item แปลว่า debug_mode ปิด และวันนี้แคมเปญนี้เคยปรับไปแล้ว'),
+  S('Kill Switch Off?','exec','ต้องไปทาง True',[['True','1 item']]),
+  S('MOCK · Read Current Budget','exec','ค่างบจริงตอนนี้ (จาก mock)',[['results[0].campaignBudget.amountMicros',readNow]]),
+  S('Value Still Matches?','gate', matches ? 'ต้องไปทาง True' : 'ต้องไปทาง False (ค่าเปลี่ยนระหว่างทาง)',[[matches ? 'True' : 'False','1 item']]),
+];
+const APPLY = (micros) => [
+  S('MOCK · Apply New Budget','exec','INPUT ของ node ถัดไปคือผล mutate',[['results[0].resourceName','customers/0000000000/campaignBudgets/900001']]),
+  S('MOCK · Read Back Budget','exec','อ่านกลับหลังปรับ ต้องเท่าค่าใหม่',[['amountMicros',micros]],'ถ้าไม่เท่า Result: Applied จะตั้ง status = failed'),
+];
+
+const SC = {
+  auto:{group:'daily',title:'มั่นใจ 92% → ปรับอัตโนมัติ',goal:'Manager ให้ 92% ระบบปรับงบเอง ฿1,500 → ฿1,800 แล้วส่งการ์ดย้อนกลับ',
+    run:['Workflow Config: ตั้ง mock_scenario = auto','ดับเบิลคลิก Daily 06:00 → Execute step (หรือ Execute workflow แล้วเลือก Daily 06:00)'],
+    steps:[...START('auto'),...FETCH_BRAND,...AI_FIRST(1800,'20'),MANAGER(92,'approve'),...GATES(true),...AUTO_EXEC('1500000000',true),...APPLY('1800000000'),
+      S('Result: Applied','note','สรุปผลก่อนแจ้ง',[['status','applied'],['after_amount','1800']]),
+      S('Write Audit Log','note','แถวใหม่ใน ads_agent_audit_log',[['source','auto'],['status','applied'],['is_mock','true']]),
+      S('Route Outcome','note','ต้องออกแท็บ auto applied',[['auto applied','1 item']]),
+      S('Post Auto Change In Chat','note','OUTPUT.echo คือข้อความที่จะขึ้นในแชท',[['echo','✅ ปรับอัตโนมัติแล้ว (Manager มั่นใจ 92%) …']]),
+      S('Offer Undo Card','note','การ์ดย้อนกลับ สลับค่าเดิม/ใหม่',[['received.before.amount','1800'],['received.proposed.amount','1500']])],
+    end:['Audit Log มีแถว status = applied, confidence = 92','ไม่มี node ไหนแดง']},
+  human:{group:'daily',title:'มั่นใจ 67% → ส่งการ์ดให้คน',goal:'Manager ให้ 67% (เสนอ +60%) ระบบไม่ปรับเอง Luna สรุปแล้วส่งการ์ดขออนุมัติ',
+    run:['Workflow Config: ตั้ง mock_scenario = human','Execute ที่ Daily 06:00'],
+    steps:[...START('human'),...FETCH_BRAND,...AI_FIRST(2400,'60'),MANAGER(67,'approve'),...GATES(false),
+      S('Chat Summary','ai','OUTPUT.text คือเหตุผล 3 บรรทัดบนการ์ด',[['text','[MOCK] ROAS 6.2 … / ฿1,500 → ฿2,400/วัน / Manager มั่นใจ 67% …']]),
+      S('Create Approval Card','note','OUTPUT.received คือ body ที่ส่งไป SmartBoss',[['received.proposed.amount','2400'],['received.evidence[-1]','ความมั่นใจ Manager 67%'],['id','MOCK-P-…'],['status','pending']])],
+    end:['ไม่มีแถวใหม่ใน Audit Log (ยังไม่มีการปรับ)','ทาง Kill Switch และ Apply ไม่ถูกเรียก','ต่อด้วยสถานการณ์ "คนกด Approve" เพื่อทดสอบขั้นถัดไป']},
+  stale:{group:'daily',title:'ค่าใน Google เปลี่ยนระหว่างทาง',goal:'AI จะปรับ ฿1,500 → ฿1,800 แต่ค่าจริงตอนนี้ ฿1,650 ระบบต้องไม่ปรับ และส่งให้คนตัดสินใหม่',
+    run:['Workflow Config: ตั้ง mock_scenario = stale','Execute ที่ Daily 06:00'],
+    steps:[...START('stale'),...FETCH_BRAND.slice(-2),...AI_FIRST(1800,'20'),MANAGER(92,'approve'),...GATES(true),...AUTO_EXEC('1650000000',false),
+      S('Result: Stale','note','เหตุผลที่ไม่ปรับ',[['status','stale'],['error','งบรายวันใน Google ตอนนี้ ฿1,650 ไม่ใช่ ฿1,500 แบบตอนเสนอ']]),
+      S('Write Audit Log','note','แถวใหม่',[['status','stale'],['after_amount','1650']]),
+      S('Route Outcome','note','ต้องออกแท็บ auto stale',[['auto stale','1 item']]),
+      S('Ask Human With New Value','note','การ์ดใหม่ใช้ค่าจริงล่าสุดเป็นค่าเดิม',[['received.before.amount','1650'],['received.proposed.amount','1800']])],
+    end:['MOCK · Apply New Budget ไม่ถูกเรียก (สำคัญที่สุด)','Audit Log มีแถว status = stale']},
+  revise:{group:'daily',title:'Manager ตีกลับให้แก้ 1 รอบ',goal:'รอบแรก Manager ตอบ revise ข้อเสนอวนกลับไปแก้ รอบสองได้ 92% แล้วปรับอัตโนมัติ',
+    run:['Workflow Config: ตั้ง mock_scenario = revise','Execute ที่ Daily 06:00','ใน node ที่วน ใช้ตัวเลือก Run 1 of 2 / Run 2 of 2 ที่หัวแผง OUTPUT'],
+    steps:[...START('revise'),...FETCH_BRAND.slice(-2),...AI_FIRST(1800,'20'),
+      S('Manager Agent (Run 1)','ai','เลือก Run 1 of 2',[['output.verdict','revise'],['output.confidence','55'],['output.revision_notes','[MOCK] ระบุให้ชัดว่า … ช่วง 30 วัน']]),
+      S('Send Back For Revision? (Run 1)','gate','Run 1 ต้องไปทาง True (วนกลับ)',[['True','1 item']]),
+      S('Optimization Agent (Run 2)','ai','INPUT มี revision_notes จากรอบแรก · OUTPUT เหตุผลถูกแก้',[['output.reason','… (แก้ตาม Manager แล้ว: ตัวเลขเป็นช่วง 30 วัน)']]),
+      S('Manager Agent (Run 2)','ai','เลือก Run 2 of 2',[['output.verdict','approve'],['output.confidence','92']]),
+      S('Send Back For Revision? (Run 2)','gate','Run 2 ต้องไปทาง False ($runIndex = 1 จึงไม่วนซ้ำ)',[['False','1 item']]),
+      ...GATES(true).slice(1),...AUTO_EXEC('1500000000',true),...APPLY('1800000000'),
+      S('Write Audit Log','note','แถวใหม่',[['status','applied'],['confidence','92']])],
+    end:['Manager Agent มี 2 runs, Optimization Agent มี 2 runs','Draft Proposal รอบสองยังได้ campaign_id ถูกต้อง (ทดสอบการอ้างอิงข้อมูลข้ามรอบ)']},
+  nodata:{group:'daily',title:'ข้อมูล KPI ไม่พอ',goal:'แคมเปญใหม่มีข้อมูล 6 วัน, Conversion 4 ครั้ง ต้องหยุดก่อนเรียก AI',
+    run:['Workflow Config: ตั้ง mock_scenario = nodata','Execute ที่ Daily 06:00'],
+    steps:[...START('nodata'),
+      S('MOCK · Fetch Campaign Metrics','data','แคมเปญอีกตัว',[['results','6 แถว'],['results[0].campaign.name','[MOCK] โปรโมชันปลายปี']]),
+      S('Compute KPI','data','ต่ำกว่าเกณฑ์ min_days 14 / min_conversions 15',[['days_with_data','6'],['conversions','4']]),
+      S('Enough Data?','gate','ต้องไปทาง False',[['False','1 item']]),
+      S('Show Not Enough Data On Dashboard','note','OUTPUT.received คือสรุปที่ส่งขึ้น Dashboard',[['received.title','ข้อมูลไม่เพียงพอ: [MOCK] โปรโมชันปลายปี'],['received.notify','false']])],
+    end:['Analysis Agent ไม่ถูกเรียก (ไม่เสียค่า AI)','ไม่มีแถวใหม่ใน Audit Log']},
+  approve:{group:'hook',title:'คนกด Approve',goal:'การ์ด +60% ถูกอนุมัติ ระบบ claim → เช็คค่า → ปรับ ฿1,500 → ฿2,400 → รายงานผลกลับ SmartBoss',
+    run:['Workflow Config: ตั้ง mock_scenario = human','Ads Agent v2: ดับเบิลคลิก Smartboss Webhook → Listen for test event','Mock API: กด Execute ที่ Send Fake Approve or Reject (target_url เป็น webhook-test ไว้แล้ว)'],
+    steps:[
+      S('Smartboss Webhook','trig','INPUT/OUTPUT มี headers และ binary data (raw body)',[['headers.x-smartboss-event','proposal.approved'],['binary.data','มี']]),
+      S('Verify Signature','trig','ผ่าน = ได้ event กับ data',[['event','proposal.approved'],['data.id','MOCK-P-0001']],'ถ้าแดง ดูตาราง "เจออาการนี้" แถว Verify Signature'),
+      S('Workflow Config → Route Trigger','trig','ต้องออกแท็บ approved',[['trigger_source','proposal.approved']]),
+      S('Claim Proposal','exec','OUTPUT.proposal คือคำขอที่จองได้',[['proposal.approved.amount','2400'],['proposal.decided_by_name','[MOCK] คุณสมชาย …']],'ถ้าไปออก error output (ไป Log Claim Refused) แปลว่า claim ไม่สำเร็จ ห้ามยิง'),
+      S('Prepare Approved Change','exec','ข้อมูลที่จะใช้ปรับ',[['source','human'],['before_amount','1500'],['new_amount','2400'],['confidence','67']]),
+      S('Kill Switch Off? → MOCK · Read Current Budget → Value Still Matches?','exec','ค่าจริง 1,500 ตรงค่าเดิม → True',[['amountMicros','1500000000']]),
+      ...APPLY('2400000000'),
+      S('Write Audit Log','note','แถวใหม่บันทึกคนอนุมัติ',[['source','human'],['decided_by','[MOCK] คุณสมชาย (ผู้จัดการการตลาด)'],['status','applied']]),
+      S('Route Outcome → Report Result To Smartboss','note','ต้องออกแท็บ human แล้วส่ง /result',[['received.status','applied']])],
+    end:['Audit Log มีแถว source = human, after_amount = 2400']},
+  reject:{group:'hook',title:'คนกด Reject',goal:'การ์ดถูกปฏิเสธ ระบบบันทึกเหตุผลเก็บไว้ ไม่แตะ Google Ads',
+    run:['Workflow Config: ตั้ง mock_scenario = reject','Ads Agent v2: Smartboss Webhook → Listen for test event','Mock API: Execute ที่ Send Fake Approve or Reject (จะส่ง proposal.rejected)'],
+    steps:[
+      S('Verify Signature','trig','ผ่าน',[['event','proposal.rejected']]),
+      S('Workflow Config → Route Trigger','trig','ต้องออกแท็บ rejected',[['trigger_source','proposal.rejected']]),
+      S('Close Rejected Proposal','note','แถวใหม่ใน audit log',[['event','proposal_rejected'],['status','rejected'],['note','MOCK-2569-0001 · [MOCK] เพิ่มทีเดียว 60% มากไป … · ไม่มีการเปลี่ยนแปลงใน Google Ads']])],
+    end:['ไม่มี node ใน "แตะงบ" ถูกเรียก']},
+  forged:{group:'hook',title:'ลายเซ็นปลอม',goal:'มีคนยิง webhook โดยไม่มี secret ระบบต้องหยุดที่ Verify Signature',
+    run:['Ads Agent v2: Smartboss Webhook → Listen for test event','ยิงด้วยลายเซ็นมั่วจาก PowerShell (คำสั่งด้านล่าง)'],
+    cmd:'Invoke-RestMethod -Method Post -Uri http://localhost:5678/webhook-test/smartboss-ads-agent-v2 -ContentType application/json -Headers @{"X-Smartboss-Event"="proposal.approved";"X-Smartboss-Timestamp"=[string][DateTimeOffset]::UtcNow.ToUnixTimeSeconds();"X-Smartboss-Signature"="sha256=00"} -Body \'{"event":"proposal.approved","data":{"id":"FORGED"}}\'',
+    steps:[
+      S('Verify Signature','trig','ต้องเป็นสีแดง',[['error','ลายเซ็น webhook ไม่ถูกต้องหรือเก่าเกิน 5 นาที']]),
+      S('Claim Proposal','exec','ต้องไม่ถูกเรียก (ไม่มีตัวเลข item)',[['runs','0']])],
+    end:['Execution สถานะ error ที่ Verify Signature เท่านั้น']}
+};
+
+const TROUBLE = [
+  ['Credentials not found','node SmartBoss ใดๆ','ยังไม่ได้ผูก credential Smartboss Ads API','ผูก credential ใน node นั้น (ตอน debug ใช้ token ปลอมได้)'],
+  ['Node does not have any credentials set','GPT-… / JSON Fixer','model ยังไม่มี credential','ผูก OpenAI Mock (debug) หรือ OpenAI จริง'],
+  ["Model output doesn't fit required format",'… JSON Schema','คำตอบ AI ไม่ได้ห่อใน {"output": …} หรือขาด field ที่ schema บังคับ','เปิด Logs ของ agent ดูข้อความที่ model ตอบ เทียบกับ schema'],
+  ['status = failed · อ่านค่ากลับมาไม่ตรงกับค่าที่ตั้ง','Result: Applied','ค่าที่อ่านกลับหลังปรับไม่เท่าค่าใหม่','ดู Read Back Budget · ใน mock ให้เช็คว่า mock_state.last_mutate_micros ตรงไหม'],
+  ['ลายเซ็น webhook ไม่ถูกต้องหรือเก่าเกิน 5 นาที','Verify Signature','secret ไม่ตรง, timestamp เกิน 5 นาที, หรือ body ถูกแก้ระหว่างทาง','เช็ค SMARTBOSS_WEBHOOK_SECRET ใน D:\\n8n\\.env ตรงกับฝั่งที่ส่ง แล้วยิงใหม่ทันที'],
+  ['ยังไม่ได้ตั้ง SMARTBOSS_WEBHOOK_SECRET','Verify Signature','container ไม่มี env นี้','ใส่ใน D:\\n8n\\.env แล้ว docker compose up -d'],
+  ['ส่งออก 0 item','Once Per Campaign Per Day','debug_mode ปิด และวันนี้แคมเปญนี้เคยปรับแล้ว','เปิด debug_mode หรือรอวันถัดไป'],
+  ['ไม่มี _mock ใน OUTPUT','HTTP / AI node','debug_mode = false หรือ model ยังใช้ OpenAI จริง','เช็ค Workflow Config และ credential ของ model'],
+  ['ECONNREFUSED / 404 จาก localhost:5678/webhook/sb-mock','MOCK · … / node SmartBoss','Mock API ไม่ได้ publish หรือ n8n ยังไม่ขึ้น','publish Mock API · รัน start-n8n.ps1'],
+  ['ไปทาง False ที่ Debug Mode? (…)','Debug Mode? (…)','debug_mode = false ระบบจะไปเรียก Google Ads จริง','หยุดรันทันที ถ้ายังไม่ได้ตั้ง customer_id เป็น test account'],
+];
+
+const KEY = 'adsv2-test-checks';
+let checks = {};
+try { checks = JSON.parse(localStorage.getItem(KEY) || '{}') || {}; } catch (e) { checks = {}; }
+const save = () => { try { localStorage.setItem(KEY, JSON.stringify(checks)); } catch (e) {} };
+const esc = s => String(s).replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+let current = 'auto';
+try { const h = location.hash.slice(1); if (SC[h]) current = h; } catch (e) {}
+
+function progress(id) {
+  const n = SC[id].steps.length; const c = (checks[id] || []).filter(Boolean).length;
+  return [c, n];
+}
+function renderPicker() {
+  const mk = grp => Object.entries(SC).filter(([,v]) => v.group === grp).map(([id, v]) => {
+    const [c, n] = progress(id);
+    return `<button class="sc" id="sc-${id}" data-id="${id}" aria-pressed="${id === current}"><span class="k">${id}</span><span class="t">${esc(v.title)}</span><span class="prog">ตรวจแล้ว ${c}/${n}</span></button>`;
+  }).join('');
+  document.getElementById('pickDaily').innerHTML = mk('daily');
+  document.getElementById('pickHook').innerHTML = mk('hook');
+}
+function renderScenario() {
+  const v = SC[current]; const done = checks[current] || [];
+  const [c, n] = progress(current);
+  const steps = v.steps.map((s, i) => `
+    <li class="step${done[i] ? ' done' : ''}">
+      <input type="checkbox" id="chk-${current}-${i}" data-i="${i}" ${done[i] ? 'checked' : ''} aria-label="ตรวจ ${esc(s.node)} แล้ว">
+      <div>
+        <div class="node"><span class="name">${esc(s.node)}</span><span class="zone z-${s.zone}">${Z[s.zone]}</span></div>
+        <div class="look">${esc(s.look)}</div>
+        ${s.expect.length ? `<dl class="expect">${s.expect.map(([k, val]) => `<dt>${esc(k)}</dt><dd>${esc(val)}</dd>`).join('')}</dl>` : ''}
+        ${s.flag ? `<div class="flag">${esc(s.flag)}</div>` : ''}
+      </div>
+    </li>`).join('');
+  document.getElementById('scenario').innerHTML = `
+    <div style="display:grid;gap:6px"><span class="eyebrow">สถานการณ์ · ${current}</span><h2>${esc(v.title)}</h2></div>
+    <div class="goal"><b>ผลที่ต้องได้:</b> ${esc(v.goal)}</div>
+    <div class="run"><h3>วิธีรัน</h3><ol>${v.run.map(r => `<li>${esc(r)}</li>`).join('')}</ol>
+      ${v.cmd ? `<pre class="mono small" style="margin:0;overflow-x:auto;background:var(--mist);padding:10px;border-radius:8px;white-space:pre">${esc(v.cmd)}</pre>` : ''}</div>
+    <div class="toolbar"><h3>เส้นทางข้อมูล · ${n} จุดตรวจ</h3><div class="bar" aria-hidden="true"><i style="width:${n ? c / n * 100 : 0}%"></i></div><button class="ghost" id="reset">ล้างเครื่องหมาย</button></div>
+    <ol class="steps">${steps}</ol>
+    <div class="end"><h3>เช็คสุดท้าย</h3><ul style="margin:0;padding-left:20px">${v.end.map(e => `<li>${esc(e)}</li>`).join('')}</ul></div>`;
+}
+function render() { renderPicker(); renderScenario(); }
+
+document.addEventListener('click', e => {
+  const b = e.target.closest('.sc');
+  if (b) { current = b.dataset.id; try { history.replaceState(null, '', '#' + current); } catch (err) {} render(); return; }
+  if (e.target.id === 'reset') { checks[current] = []; save(); render(); }
+});
+document.addEventListener('change', e => {
+  if (!e.target.matches('.step input')) return;
+  const i = +e.target.dataset.i; const arr = checks[current] || (checks[current] = []);
+  arr[i] = e.target.checked; save();
+  e.target.closest('.step').classList.toggle('done', e.target.checked);
+  renderPicker();
+  const [c, n] = progress(current);
+  const bar = document.querySelector('.bar i'); if (bar) bar.style.width = (c / n * 100) + '%';
+});
+window.addEventListener('hashchange', () => { const h = location.hash.slice(1); if (SC[h]) { current = h; render(); } });
+
+document.getElementById('trouble').innerHTML = TROUBLE.map(([a, b, c, d]) => `<tr><td class="sym">${esc(a)}</td><td class="mono small">${esc(b)}</td><td>${esc(c)}</td><td>${esc(d)}</td></tr>`).join('');
+render();
+})();
+</script>

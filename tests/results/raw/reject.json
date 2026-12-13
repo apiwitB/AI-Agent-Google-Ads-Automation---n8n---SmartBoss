@@ -1,0 +1,283 @@
+{
+ "_note": "True dump of execution 1587 from n8n database (tests/dump_from_db.py)",
+ "execution": {
+  "id": "1587",
+  "workflowId": "Nk4HLrDdbDySfY9Z",
+  "mode": "manual",
+  "status": "success",
+  "startedAt": "2026-11-25T09:13:38.361Z",
+  "stoppedAt": "2026-11-25T09:13:38.435Z"
+ },
+ "data": {
+  "version": 1,
+  "startData": {},
+  "resultData": {
+   "runData": {
+    "Smartboss Webhook": [
+     {
+      "startTime": 1795598018381,
+      "executionIndex": 0,
+      "source": [],
+      "hints": [],
+      "executionTime": 0,
+      "executionStatus": "success",
+      "data": {
+       "main": [
+        [
+         {
+          "json": {
+           "headers": {
+            "content-type": "application/json",
+            "x-smartboss-event": "proposal.rejected",
+            "x-smartboss-timestamp": "1795598013",
+            "x-smartboss-signature": "sha256=d5e39123cde06e0656d856a3070a81dd1649473bbc2e79eec2f94b8100805b7b"
+           },
+           "query": {},
+           "body": {
+            "event": "proposal.rejected",
+            "org_id": "MOCK-ORG",
+            "sent_at": "2026-11-25T09:13:33.000Z",
+            "_mock": true,
+            "data": {
+             "id": "MOCK-P-0005",
+             "code": "MOCK-2569-0001",
+             "type": "set_campaign_budget",
+             "customer_id": "0000000000",
+             "reason": "MOCK reject: +60% too much"
+            }
+           }
+          },
+          "pairedItem": {
+           "item": 0
+          }
+         }
+        ]
+       ]
+      }
+     }
+    ],
+    "Verify Signature": [
+     {
+      "startTime": 1795598018382,
+      "executionIndex": 1,
+      "source": [
+       {
+        "previousNode": "Smartboss Webhook",
+        "previousNodeOutput": 0,
+        "previousNodeRun": 0
+       }
+      ],
+      "hints": [],
+      "executionTime": 14,
+      "executionStatus": "success",
+      "data": {
+       "main": [
+        [
+         {
+          "json": {
+           "event": "proposal.rejected",
+           "org_id": "MOCK-ORG",
+           "data": {
+            "id": "MOCK-P-0005",
+            "code": "MOCK-2569-0001",
+            "type": "set_campaign_budget",
+            "customer_id": "0000000000",
+            "reason": "MOCK reject: +60% too much"
+           }
+          },
+          "pairedItem": {
+           "item": 0
+          }
+         }
+        ]
+       ]
+      }
+     }
+    ],
+    "Workflow Config": [
+     {
+      "startTime": 1795598018396,
+      "executionIndex": 2,
+      "source": [
+       {
+        "previousNode": "Verify Signature",
+        "previousNodeOutput": 0,
+        "previousNodeRun": 0
+       }
+      ],
+      "hints": [],
+      "executionTime": 3,
+      "executionStatus": "success",
+      "data": {
+       "main": [
+        [
+         {
+          "json": {
+           "event": "proposal.rejected",
+           "org_id": "MOCK-ORG",
+           "data": {
+            "id": "MOCK-P-0005",
+            "code": "MOCK-2569-0001",
+            "type": "set_campaign_budget",
+            "customer_id": "0000000000",
+            "reason": "MOCK reject: +60% too much"
+           },
+           "smartboss_base_url": "https://YOUR-SMARTBOSS-DOMAIN",
+           "customer_id": "",
+           "login_customer_id": "",
+           "ads_api_version": "v26",
+           "confidence_threshold": 80,
+           "max_budget_change_pct": 100,
+           "min_days": 14,
+           "min_conversions": 15,
+           "supported_channel_types": "SEARCH,PERFORMANCE_MAX,SHOPPING,DISPLAY",
+           "kill_switch": false,
+           "trigger_source": "proposal.rejected",
+           "debug_mode": true,
+           "mock_base_url": "http://localhost:5678/webhook/sb-mock",
+           "mock_scenario": "reject"
+          },
+          "pairedItem": {
+           "item": 0
+          }
+         }
+        ]
+       ]
+      }
+     }
+    ],
+    "Route Trigger": [
+     {
+      "startTime": 1795598018400,
+      "executionIndex": 3,
+      "source": [
+       {
+        "previousNode": "Workflow Config",
+        "previousNodeOutput": 0,
+        "previousNodeRun": 0
+       }
+      ],
+      "hints": [],
+      "executionTime": 5,
+      "executionStatus": "success",
+      "data": {
+       "main": [
+        [],
+        [],
+        [],
+        [
+         {
+          "json": {
+           "event": "proposal.rejected",
+           "org_id": "MOCK-ORG",
+           "data": {
+            "id": "MOCK-P-0005",
+            "code": "MOCK-2569-0001",
+            "type": "set_campaign_budget",
+            "customer_id": "0000000000",
+            "reason": "MOCK reject: +60% too much"
+           },
+           "smartboss_base_url": "https://YOUR-SMARTBOSS-DOMAIN",
+           "customer_id": "",
+           "login_customer_id": "",
+           "ads_api_version": "v26",
+           "confidence_threshold": 80,
+           "max_budget_change_pct": 100,
+           "min_days": 14,
+           "min_conversions": 15,
+           "supported_channel_types": "SEARCH,PERFORMANCE_MAX,SHOPPING,DISPLAY",
+           "kill_switch": false,
+           "trigger_source": "proposal.rejected",
+           "debug_mode": true,
+           "mock_base_url": "http://localhost:5678/webhook/sb-mock",
+           "mock_scenario": "reject"
+          },
+          "pairedItem": {
+           "item": 0
+          }
+         }
+        ]
+       ]
+      }
+     }
+    ],
+    "Close Rejected Proposal": [
+     {
+      "startTime": 1795598018406,
+      "executionIndex": 4,
+      "source": [
+       {
+        "previousNode": "Route Trigger",
+        "previousNodeOutput": 3,
+        "previousNodeRun": 0
+       }
+      ],
+      "hints": [],
+      "executionTime": 29,
+      "executionStatus": "success",
+      "data": {
+       "main": [
+        [
+         {
+          "json": {
+           "event": "proposal_rejected",
+           "source": "human",
+           "proposal_id": "MOCK-P-0005",
+           "campaign_id": null,
+           "campaign_name": null,
+           "before_amount": null,
+           "after_amount": null,
+           "confidence": null,
+           "decided_by": "ผู้อนุมัติใน SmartBoss",
+           "status": "rejected",
+           "note": "MOCK-2569-0001 · MOCK reject: +60% too much · ไม่มีการเปลี่ยนแปลงใน Google Ads",
+           "is_mock": true,
+           "id": 85,
+           "createdAt": "2026-11-25T09:13:38.416Z",
+           "updatedAt": "2026-11-25T09:13:38.416Z"
+          },
+          "pairedItem": {
+           "item": 0
+          }
+         }
+        ]
+       ]
+      }
+     }
+    ]
+   },
+   "pinData": {
+    "Smartboss Webhook": [
+     {
+      "json": {
+       "headers": {
+        "content-type": "application/json",
+        "x-smartboss-event": "proposal.rejected",
+        "x-smartboss-timestamp": "1795598013",
+        "x-smartboss-signature": "sha256=d5e39123cde06e0656d856a3070a81dd1649473bbc2e79eec2f94b8100805b7b"
+       },
+       "query": {},
+       "body": {
+        "event": "proposal.rejected",
+        "org_id": "MOCK-ORG",
+        "sent_at": "2026-11-25T09:13:33.000Z",
+        "_mock": true,
+        "data": {
+         "id": "MOCK-P-0005",
+         "code": "MOCK-2569-0001",
+         "type": "set_campaign_budget",
+         "customer_id": "0000000000",
+         "reason": "MOCK reject: +60% too much"
+        }
+       }
+      },
+      "pairedItem": {
+       "item": 0
+      }
+     }
+    ]
+   },
+   "lastNodeExecuted": "Close Rejected Proposal"
+  }
+ }
+}

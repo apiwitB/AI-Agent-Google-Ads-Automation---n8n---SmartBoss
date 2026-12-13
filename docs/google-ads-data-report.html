@@ -1,0 +1,994 @@
+<!doctype html>
+<html lang="th"><head><meta charset="utf-8">
+<title>Google Ads — ข้อมูลที่ดึงได้ (Connection Test)</title>
+<style>
+  @page { size: A4; margin: 14mm 12mm 16mm; }
+  * { box-sizing: border-box; }
+  body { font-family: "Leelawadee UI", Tahoma, sans-serif; font-size: 10pt; color: #3b4151; margin: 0; }
+  code, pre { font-family: Consolas, "Leelawadee UI", monospace; }
+  code { background: #f3f4f6; padding: 0 3px; border-radius: 3px; font-size: 9pt; }
+  h1 { font-size: 22pt; margin: 0 0 4px; color: #3b4151; }
+  h2 { font-size: 14pt; border-bottom: 1px solid #d0d7de; padding-bottom: 4px; margin: 18px 0 8px; }
+  h3 { font-size: 12pt; margin: 0 0 4px; }
+  h4 { font-size: 10pt; margin: 14px 0 6px; padding: 4px 8px; background: #fafafa; border-left: 3px solid #49cc90; }
+  .muted { color: #6b7280; font-size: 9pt; margin: 0 0 6px; }
+  .cover { border: 1px solid #d0d7de; border-radius: 6px; padding: 16px 18px; margin-bottom: 12px; }
+  .version { display: inline-block; background: #7d8492; color: #fff; border-radius: 10px; padding: 1px 8px; font-size: 8pt; vertical-align: middle; margin-left: 6px; }
+  .oas { background: #89bf04; }
+  .server { margin-top: 10px; font-size: 9pt; }
+  .server code { font-size: 10pt; }
+  .warn { background: #fff8e1; border: 1px solid #f0d98a; color: #5c4a00; padding: 6px 10px; border-radius: 4px; margin: 8px 0; }
+  .toc .row { display: flex; align-items: center; gap: 8px; border: 1px solid #49cc90; background: rgba(73,204,144,.08); border-radius: 4px; padding: 4px 8px; margin: 4px 0; }
+  .toc .tag { font-weight: bold; margin: 10px 0 2px; font-size: 10.5pt; }
+  .method { background: #49cc90; color: #fff; font-weight: bold; font-size: 9pt; padding: 3px 0; width: 56px; text-align: center; border-radius: 3px; flex: none; display: inline-block; }
+  .path { font-family: Consolas, monospace; font-weight: bold; font-size: 9.5pt; }
+  .node { margin-left: auto; color: #3b4151; font-size: 9pt; }
+  .toc .row .what { color: #6b7280; font-size: 9pt; }
+  .op { border: 1px solid #49cc90; border-radius: 4px; margin: 0 0 14px; break-before: page; }
+  .op-head { display: flex; align-items: center; gap: 10px; background: rgba(73,204,144,.12); border-bottom: 1px solid #49cc90; padding: 6px 10px; }
+  .op-body { padding: 10px 12px; }
+  table { border-collapse: collapse; width: 100%; margin: 4px 0 8px; font-size: 8.5pt; }
+  th, td { border-bottom: 1px solid #e5e7eb; padding: 3px 6px; text-align: left; vertical-align: top; }
+  th { background: #f6f8fa; font-weight: bold; border-bottom: 1px solid #d0d7de; }
+  tr { break-inside: avoid; }
+  td.num { text-align: right; white-space: nowrap; }
+  .fields td:first-child { white-space: nowrap; }
+  pre.code { background: #333; color: #fff; padding: 8px 10px; border-radius: 4px; font-size: 8pt; white-space: pre-wrap; word-break: break-word; margin: 4px 0 8px; }
+  pre.json { max-height: none; }
+  .str { color: #a5d6a7; }
+  .ct { font-weight: normal; color: #6b7280; font-size: 8.5pt; margin-left: 6px; }
+  .summary p { margin: 4px 0; }
+  ul { margin: 4px 0 4px 18px; padding: 0; }
+  .foot { color: #9ca3af; font-size: 8pt; margin-top: 10px; }
+</style></head>
+<body>
+  <div class="cover">
+    <h1>Google Ads — ข้อมูลที่ดึงได้ (Connection Test) <span class="version">v26</span> <span class="version oas">OAS 3.1</span></h1>
+    <p>ผลจาก workflow <b>Smartboss Ads - Connection Test (read-only)</b> ดึงเมื่อ 2026-12-11 ช่วงวันที่ <code>LAST_30_DAYS</code> บัญชี <code>8969288097</code></p>
+<div class="warn">⚠️ บัญชี 896-928-8097 เป็น<b>บัญชีจริง</b> (CLAUDE.md) การดึงครั้งนี้อ่านอย่างเดียว ไม่มีการแก้ค่า</div>
+<ul><li>ทุก operation คือ <code>POST https://googleads.googleapis.com/v26/customers/{customerId}/googleAds:search</code> ต่างกันแค่ GAQL</li><li>credential ใน n8n: <b>Google Service Account API</b> (scope <code>https://www.googleapis.com/auth/adwords</code>)</li><li>เงินเป็น micros (÷ 1,000,000 = บาท) · int64 มาเป็น string · GAQL snake_case → JSON camelCase</li><li>ตารางในแต่ละ operation คำนวณจากผลจริง ไม่มีตัวเลขแต่งเพิ่ม</li></ul>
+    <div class="server">Server: <code>https://googleads.googleapis.com/v26</code> · Endpoint ที่ใช้ทุกหัวข้อ: <span class="method">POST</span> <code>/customers/{customerId}/googleAds:search</code></div>
+  </div>
+
+  <h2>สารบัญ endpoint</h2>
+  <div class="toc">
+    <div class="tag">1. แคมเปญและกลุ่มโฆษณา</div><div class="row"><span class="method">POST</span><span class="path">googleAds:search</span><span class="what">แคมเปญ + งบ + metrics</span><span class="node"><code>Fetch Campaigns</code> · 8 แถว</span></div><div class="row"><span class="method">POST</span><span class="path">googleAds:search</span><span class="what">กลุ่มโฆษณา + metrics</span><span class="node"><code>Fetch Ad Groups</code> · 30 แถว</span></div><div class="tag">2. โฆษณาและ assets</div><div class="row"><span class="method">POST</span><span class="path">googleAds:search</span><span class="what">โฆษณา (RSA) + Ad Strength + สถานะอนุมัติ</span><span class="node"><code>Fetch Ads</code> · 33 แถว</span></div><div class="row"><span class="method">POST</span><span class="path">googleAds:search</span><span class="what">headline / description รายตัวในโฆษณา</span><span class="node"><code>Fetch Ad Assets</code> · 549 แถว</span></div><div class="row"><span class="method">POST</span><span class="path">googleAds:search</span><span class="what">sitelink / callout / snippet / รูป ที่ผูกกับแคมเปญ</span><span class="node"><code>Fetch Campaign Assets</code> · 96 แถว</span></div><div class="tag">3. คีย์เวิร์ดและ negative</div><div class="row"><span class="method">POST</span><span class="path">googleAds:search</span><span class="what">คีย์เวิร์ด + บิด + metrics</span><span class="node"><code>Fetch Keywords</code> · 1458 แถว</span></div><div class="row"><span class="method">POST</span><span class="path">googleAds:search</span><span class="what">negative keyword ระดับแคมเปญ</span><span class="node"><code>Fetch Negative Keywords Campaign</code> · 291 แถว</span></div><div class="row"><span class="method">POST</span><span class="path">googleAds:search</span><span class="what">negative keyword ระดับกลุ่มโฆษณา</span><span class="node"><code>Fetch Negative Keywords Ad Group</code> · 510 แถว</span></div><div class="tag">4. คะแนน</div><div class="row"><span class="method">POST</span><span class="path">googleAds:search</span><span class="what">Quality Score + องค์ประกอบ 3 ตัว</span><span class="node"><code>Fetch Quality Score</code> · 948 แถว</span></div><div class="row"><span class="method">POST</span><span class="path">googleAds:search</span><span class="what">Optimization Score บัญชีและแคมเปญ</span><span class="node"><code>Fetch Optimization Score</code> · 8 แถว</span></div><div class="tag">5. คำค้นหา</div><div class="row"><span class="method">POST</span><span class="path">googleAds:search</span><span class="what">คำค้นหาจริง + คีย์เวิร์ดที่ match</span><span class="node"><code>Fetch Search Terms</code> · 1000 แถว</span></div><div class="tag">6. รายงาน 7 / 30 / 90 วัน</div><div class="row"><span class="method">POST</span><span class="path">googleAds:search</span><span class="what">ยอดรายวันรายแคมเปญ 90 วัน ตัดเป็นรายงาน 7 / 30 / 90 วัน</span><span class="node"><code>Fetch Daily 90 Days</code> · 270 แถว</span></div>
+  </div>
+  <p class="foot">สร้างจาก docs/google-ads-read-data.openapi.json ด้วย docs/build_read_report.js · ตัวเลขทุกตัวมาจากผลที่ดึงจริง</p>
+
+  
+<section class="op" id="op-campaigns">
+  <div class="op-head">
+    <span class="method">POST</span>
+    <span class="path">/customers/{customerId}/googleAds:search</span>
+    <span class="node">Fetch Campaigns</span>
+  </div>
+  <div class="op-body">
+    <h3>1. แคมเปญ + งบ + metrics</h3>
+    <p class="muted">n8n node <code>Fetch Campaigns</code> · ไฟล์ผลลัพธ์: <code>campaigns.txt</code> · สำเร็จ · 8 แถว · ตัวอย่าง 2 แถวแรกจากผลจริง (array ยาวตัดเหลือ 3)</p>
+
+    <h4>Parameters</h4>
+    <table class="params"><thead><tr><th>ชื่อ</th><th>อยู่ใน</th><th>จำเป็น</th><th>คำอธิบาย</th></tr></thead><tbody>
+      <tr><td><code>customerId</code></td><td>path</td><td>ใช่</td><td>10 หลัก ไม่มีขีด · ค่าที่ใช้: <code>8969288097</code></td></tr>
+      <tr><td><code>login-customer-id</code></td><td>header</td><td>ไม่</td><td>เลข MCC เมื่อเข้าบัญชีลูกผ่าน manager</td></tr>
+      <tr><td><code>Authorization</code></td><td>header</td><td>ใช่</td><td>Bearer token จาก credential Google Service Account (n8n ใส่ให้)</td></tr>
+    </tbody></table>
+
+    <h4>Request body <span class="ct">application/json</span></h4>
+    <pre class="code">{
+  "query": <span class="str">"""</span>
+    SELECT
+      campaign.id,
+      campaign.name,
+      campaign.status,
+      campaign.advertising_channel_type,
+      campaign.bidding_strategy_type,
+      campaign_budget.amount_micros,
+      metrics.impressions,
+      metrics.clicks,
+      metrics.cost_micros,
+      metrics.conversions,
+      metrics.conversions_value
+    FROM campaign
+    WHERE campaign.status != 'REMOVED'
+      AND segments.date DURING LAST_30_DAYS
+  <span class="str">"""</span>
+}</pre>
+
+    <h4>Response 200 · ฟิลด์ใน <code>results[]</code></h4>
+    <table class="params fields"><thead><tr><th>ฟิลด์ (JSON)</th><th>ชนิด</th><th>คำอธิบาย</th></tr></thead><tbody>
+      <tr><td><code>campaign.id</code></td><td>string</td><td>ID แคมเปญ</td></tr><tr><td><code>campaign.name</code></td><td>string</td><td>ชื่อแคมเปญ</td></tr><tr><td><code>campaign.status</code></td><td>string</td><td>ENABLED / PAUSED</td></tr><tr><td><code>campaign.advertisingChannelType</code></td><td>string</td><td>ชนิดแคมเปญ เช่น SEARCH, PERFORMANCE_MAX</td></tr><tr><td><code>campaign.biddingStrategyType</code></td><td>string</td><td>กลยุทธ์บิด</td></tr><tr><td><code>campaignBudget.amountMicros</code></td><td>string</td><td>งบต่อวัน (micros ÷ 1,000,000 = บาท)</td></tr><tr><td><code>metrics.impressions</code></td><td>string</td><td>จำนวนการแสดงผล (int64 มาเป็น string)</td></tr><tr><td><code>metrics.clicks</code></td><td>string</td><td>จำนวนคลิก (string)</td></tr><tr><td><code>metrics.costMicros</code></td><td>string</td><td>ค่าใช้จ่าย (micros string ÷ 1,000,000 = บาท)</td></tr><tr><td><code>metrics.conversions</code></td><td>number</td><td>conversion (ทศนิยมได้ เพราะแบ่งเครดิต)</td></tr><tr><td><code>metrics.conversionsValue</code></td><td>number</td><td>มูลค่า conversion (บาท)</td></tr>
+    </tbody></table>
+
+    <h4>ตัวอย่าง response (แถวแรกจากผลจริง)</h4><pre class="code json">{
+  "campaign": {
+    "resourceName": "customers/8969288097/campaigns/23688056148",
+    "status": "ENABLED",
+    "advertisingChannelType": "SEARCH",
+    "biddingStrategyType": "MAXIMIZE_CONVERSIONS",
+    "name": "BP_Search-Location",
+    "id": "23688056148"
+  },
+  "metrics": {
+    "clicks": "7311",
+    "conversionsValue": 20,
+    "conversions": 478.293394,
+    "costMicros": "23784562759",
+    "impressions": "60516"
+  },
+  "campaignBudget": {
+    "resourceName": "customers/8969288097/campaignBudgets/15464838889",
+    "amountMicros": "740000000"
+  }
+}</pre>
+
+    <h4>สรุปผลที่ได้</h4>
+    <div class="summary"><p><b>8 แคมเปญ</b> มียอด 3 แคมเปญ ใช้ไป ฿45,245.50 ได้ 754.5 conversion (CPA ฿59.96, CTR 11.5%)</p>
+<table class="data"><thead><tr><th>แคมเปญ</th><th>สถานะ</th><th>ชนิด</th><th>งบ/วัน ฿</th><th>คลิก</th><th>CTR</th><th>ค่าใช้จ่าย ฿</th><th>Conv.</th><th>CPA ฿</th></tr></thead><tbody><tr><td>BP_Search-Location</td><td>ENABLED</td><td>SEARCH</td><td class="num">740</td><td class="num">7,311</td><td class="num">12.1%</td><td class="num">23,784.56</td><td class="num">478.3</td><td class="num">49.73</td></tr><tr><td>BP_Search-Category</td><td>ENABLED</td><td>SEARCH</td><td class="num">420</td><td class="num">2,403</td><td class="num">11.3%</td><td class="num">12,449.88</td><td class="num">151.5</td><td class="num">82.20</td></tr><tr><td>BP_Search-Focus BPV</td><td>ENABLED</td><td>SEARCH</td><td class="num">300</td><td class="num">1,407</td><td class="num">9.6%</td><td class="num">9,011.06</td><td class="num">124.8</td><td class="num">72.22</td></tr><tr><td>Local store visits and promotions-Performance Max-4</td><td>PAUSED</td><td>PERFORMANCE_MAX</td><td class="num">5,000</td><td class="num">0</td><td></td><td class="num">0.00</td><td class="num">0.0</td><td></td></tr><tr><td>Leads-Performance Max-5</td><td>PAUSED</td><td>PERFORMANCE_MAX</td><td>-</td><td class="num">0</td><td></td><td class="num">0.00</td><td class="num">0.0</td><td></td></tr><tr><td>Leads-Search-poolvillas.co.th</td><td>PAUSED</td><td>SEARCH</td><td class="num">6,500</td><td class="num">0</td><td></td><td class="num">0.00</td><td class="num">0.0</td><td></td></tr><tr><td>P_Leads-Search-Partner</td><td>PAUSED</td><td>SEARCH</td><td class="num">150</td><td class="num">0</td><td></td><td class="num">0.00</td><td class="num">0.0</td><td></td></tr><tr><td>RM_RLSA_Search_2026Q3</td><td>PAUSED</td><td>SEARCH</td><td class="num">700</td><td class="num">0</td><td></td><td class="num">0.00</td><td class="num">0.0</td><td></td></tr></tbody></table></div>
+  </div>
+</section>
+
+<section class="op" id="op-ad_groups">
+  <div class="op-head">
+    <span class="method">POST</span>
+    <span class="path">/customers/{customerId}/googleAds:search</span>
+    <span class="node">Fetch Ad Groups</span>
+  </div>
+  <div class="op-body">
+    <h3>2. กลุ่มโฆษณา + metrics</h3>
+    <p class="muted">n8n node <code>Fetch Ad Groups</code> · ไฟล์ผลลัพธ์: <code>Ad-Groups.txt</code> · สำเร็จ · 30 แถว · ตัวอย่าง 2 แถวแรกจากผลจริง (array ยาวตัดเหลือ 3)</p>
+
+    <h4>Parameters</h4>
+    <table class="params"><thead><tr><th>ชื่อ</th><th>อยู่ใน</th><th>จำเป็น</th><th>คำอธิบาย</th></tr></thead><tbody>
+      <tr><td><code>customerId</code></td><td>path</td><td>ใช่</td><td>10 หลัก ไม่มีขีด · ค่าที่ใช้: <code>8969288097</code></td></tr>
+      <tr><td><code>login-customer-id</code></td><td>header</td><td>ไม่</td><td>เลข MCC เมื่อเข้าบัญชีลูกผ่าน manager</td></tr>
+      <tr><td><code>Authorization</code></td><td>header</td><td>ใช่</td><td>Bearer token จาก credential Google Service Account (n8n ใส่ให้)</td></tr>
+    </tbody></table>
+
+    <h4>Request body <span class="ct">application/json</span></h4>
+    <pre class="code">{
+  "query": <span class="str">"""</span>
+    SELECT
+      campaign.id,
+      campaign.name,
+      ad_group.id,
+      ad_group.name,
+      ad_group.status,
+      ad_group.type,
+      ad_group.cpc_bid_micros,
+      metrics.impressions,
+      metrics.clicks,
+      metrics.cost_micros,
+      metrics.conversions
+    FROM ad_group
+    WHERE ad_group.status != 'REMOVED'
+      AND segments.date DURING LAST_30_DAYS
+  <span class="str">"""</span>
+}</pre>
+
+    <h4>Response 200 · ฟิลด์ใน <code>results[]</code></h4>
+    <table class="params fields"><thead><tr><th>ฟิลด์ (JSON)</th><th>ชนิด</th><th>คำอธิบาย</th></tr></thead><tbody>
+      <tr><td><code>campaign.id</code></td><td>string</td><td>ID แคมเปญ</td></tr><tr><td><code>campaign.name</code></td><td>string</td><td>ชื่อแคมเปญ</td></tr><tr><td><code>adGroup.id</code></td><td>string</td><td>ID กลุ่มโฆษณา</td></tr><tr><td><code>adGroup.name</code></td><td>string</td><td>ชื่อกลุ่มโฆษณา</td></tr><tr><td><code>adGroup.status</code></td><td>string</td><td>ENABLED / PAUSED</td></tr><tr><td><code>adGroup.type</code></td><td>string</td><td>ชนิดกลุ่ม</td></tr><tr><td><code>adGroup.cpcBidMicros</code></td><td>string</td><td>บิด CPC ของกลุ่ม (micros) ไม่ถูกใช้เมื่อเป็น Maximize Conversions</td></tr><tr><td><code>metrics.impressions</code></td><td>string</td><td>จำนวนการแสดงผล (int64 มาเป็น string)</td></tr><tr><td><code>metrics.clicks</code></td><td>string</td><td>จำนวนคลิก (string)</td></tr><tr><td><code>metrics.costMicros</code></td><td>string</td><td>ค่าใช้จ่าย (micros string ÷ 1,000,000 = บาท)</td></tr><tr><td><code>metrics.conversions</code></td><td>number</td><td>conversion (ทศนิยมได้ เพราะแบ่งเครดิต)</td></tr>
+    </tbody></table>
+
+    <h4>ตัวอย่าง response (แถวแรกจากผลจริง)</h4><pre class="code json">{
+  "campaign": {
+    "resourceName": "customers/8969288097/campaigns/23079730971",
+    "name": "FS-Agency-Search_Traffic",
+    "id": "23079730971"
+  },
+  "adGroup": {
+    "resourceName": "customers/8969288097/adGroups/186136064829",
+    "status": "ENABLED",
+    "type": "SEARCH_STANDARD",
+    "id": "186136064829",
+    "name": "Ad group 1",
+    "cpcBidMicros": "10000"
+  },
+  "metrics": {
+    "clicks": "0",
+    "conversions": 0,
+    "costMicros": "0",
+    "impressions": "0"
+  }
+}</pre>
+
+    <h4>สรุปผลที่ได้</h4>
+    <div class="summary"><p><b>30 กลุ่ม</b> มียอด 17 กลุ่ม (เรียงตามค่าใช้จ่าย)</p>
+<table class="data"><thead><tr><th>แคมเปญ</th><th>กลุ่ม</th><th>คลิก</th><th>CTR</th><th>ค่าใช้จ่าย ฿</th><th>Conv.</th><th>CPA ฿</th></tr></thead><tbody><tr><td>BP_Search-Location</td><td>พัทยา</td><td class="num">2,387</td><td class="num">9.9%</td><td class="num">10,914.23</td><td class="num">165.1</td><td class="num">66</td></tr><tr><td>BP_Search-Location</td><td>สัตหีบ</td><td class="num">2,530</td><td class="num">12.4%</td><td class="num">8,872.00</td><td class="num">128.4</td><td class="num">69</td></tr><tr><td>BP_Search-Focus BPV</td><td>Focus BPV Bangsaen</td><td class="num">1,309</td><td class="num">11.1%</td><td class="num">8,479.95</td><td class="num">116.0</td><td class="num">73</td></tr><tr><td>BP_Search-Category</td><td>ราคาถูก</td><td class="num">741</td><td class="num">10.1%</td><td class="num">4,071.14</td><td class="num">53.3</td><td class="num">76</td></tr><tr><td>BP_Search-Location</td><td>บางแสน</td><td class="num">2,394</td><td class="num">15.0%</td><td class="num">3,998.34</td><td class="num">184.8</td><td class="num">22</td></tr><tr><td>BP_Search-Category</td><td>ติดทะเล</td><td class="num">530</td><td class="num">11.8%</td><td class="num">2,666.91</td><td class="num">27.6</td><td class="num">97</td></tr><tr><td>BP_Search-Category</td><td>พูลวิลล่าแนะนำ</td><td class="num">418</td><td class="num">9.2%</td><td class="num">2,347.58</td><td class="num">33.5</td><td class="num">70</td></tr><tr><td>BP_Search-Category</td><td>กลุ่มใหญ่</td><td class="num">433</td><td class="num">20.8%</td><td class="num">1,972.84</td><td class="num">27.6</td><td class="num">72</td></tr><tr><td>BP_Search-Category</td><td>รับสัตว์เลี้ยง</td><td class="num">120</td><td class="num">16.8%</td><td class="num">556.79</td><td class="num">5.0</td><td class="num">111</td></tr><tr><td>BP_Search-Category</td><td>สายปาร์ตี้</td><td class="num">103</td><td class="num">10.4%</td><td class="num">533.14</td><td class="num">3.5</td><td class="num">152</td></tr><tr><td>BP_Search-Focus BPV</td><td>Focus BPV Pattaya</td><td class="num">98</td><td class="num">3.4%</td><td class="num">531.11</td><td class="num">8.7</td><td class="num">61</td></tr><tr><td>BP_Search-Category</td><td>กลุ่มใหญ่_ENG</td><td class="num">22</td><td class="num">7.1%</td><td class="num">133.23</td><td class="num">0.0</td><td></td></tr><tr><td>BP_Search-Category</td><td>พูลวิลล่าแนะนำ_ENG</td><td class="num">21</td><td class="num">5.1%</td><td class="num">85.57</td><td class="num">0.0</td><td></td></tr><tr><td>BP_Search-Category</td><td>ติดทะเล_ENG</td><td class="num">6</td><td class="num">3.1%</td><td class="num">41.05</td><td class="num">0.0</td><td></td></tr><tr><td>BP_Search-Category</td><td>สายปาร์ตี้_ENG</td><td class="num">4</td><td class="num">8.2%</td><td class="num">17.45</td><td class="num">0.0</td><td></td></tr><tr><td>BP_Search-Category</td><td>ราคาถูก_ENG</td><td class="num">3</td><td class="num">11.1%</td><td class="num">15.32</td><td class="num">0.0</td><td></td></tr><tr><td>BP_Search-Category</td><td>รับสัตว์เลี้ยง_ENG</td><td class="num">2</td><td class="num">4.1%</td><td class="num">8.85</td><td class="num">1.0</td><td class="num">9</td></tr></tbody></table></div>
+  </div>
+</section>
+
+<section class="op" id="op-ads">
+  <div class="op-head">
+    <span class="method">POST</span>
+    <span class="path">/customers/{customerId}/googleAds:search</span>
+    <span class="node">Fetch Ads</span>
+  </div>
+  <div class="op-body">
+    <h3>3. โฆษณา (RSA) + Ad Strength + สถานะอนุมัติ</h3>
+    <p class="muted">n8n node <code>Fetch Ads</code> · ไฟล์ผลลัพธ์: <code>Ads.txt</code> · สำเร็จ · 33 แถว · ตัวอย่าง 2 แถวแรกจากผลจริง (array ยาวตัดเหลือ 3)</p>
+
+    <h4>Parameters</h4>
+    <table class="params"><thead><tr><th>ชื่อ</th><th>อยู่ใน</th><th>จำเป็น</th><th>คำอธิบาย</th></tr></thead><tbody>
+      <tr><td><code>customerId</code></td><td>path</td><td>ใช่</td><td>10 หลัก ไม่มีขีด · ค่าที่ใช้: <code>8969288097</code></td></tr>
+      <tr><td><code>login-customer-id</code></td><td>header</td><td>ไม่</td><td>เลข MCC เมื่อเข้าบัญชีลูกผ่าน manager</td></tr>
+      <tr><td><code>Authorization</code></td><td>header</td><td>ใช่</td><td>Bearer token จาก credential Google Service Account (n8n ใส่ให้)</td></tr>
+    </tbody></table>
+
+    <h4>Request body <span class="ct">application/json</span></h4>
+    <pre class="code">{
+  "query": <span class="str">"""</span>
+    SELECT
+      campaign.id,
+      campaign.name,
+      ad_group.id,
+      ad_group.name,
+      ad_group_ad.ad.id,
+      ad_group_ad.ad.name,
+      ad_group_ad.ad.type,
+      ad_group_ad.status,
+      ad_group_ad.ad_strength,
+      ad_group_ad.policy_summary.approval_status,
+      ad_group_ad.ad.final_urls,
+      ad_group_ad.ad.responsive_search_ad.headlines,
+      ad_group_ad.ad.responsive_search_ad.descriptions,
+      metrics.impressions,
+      metrics.clicks,
+      metrics.cost_micros,
+      metrics.conversions
+    FROM ad_group_ad
+    WHERE ad_group_ad.status != 'REMOVED'
+      AND segments.date DURING LAST_30_DAYS
+  <span class="str">"""</span>
+}</pre>
+
+    <h4>Response 200 · ฟิลด์ใน <code>results[]</code></h4>
+    <table class="params fields"><thead><tr><th>ฟิลด์ (JSON)</th><th>ชนิด</th><th>คำอธิบาย</th></tr></thead><tbody>
+      <tr><td><code>campaign.id</code></td><td>string</td><td>ID แคมเปญ</td></tr><tr><td><code>campaign.name</code></td><td>string</td><td>ชื่อแคมเปญ</td></tr><tr><td><code>adGroup.id</code></td><td>string</td><td>ID กลุ่มโฆษณา</td></tr><tr><td><code>adGroup.name</code></td><td>string</td><td>ชื่อกลุ่มโฆษณา</td></tr><tr><td><code>adGroupAd.ad.id</code></td><td>string</td><td>ID โฆษณา</td></tr><tr><td><code>adGroupAd.ad.name</code></td><td>string</td><td>ชื่อโฆษณา (RSA มักไม่มี)</td></tr><tr><td><code>adGroupAd.ad.type</code></td><td>string</td><td>ชนิดโฆษณา</td></tr><tr><td><code>adGroupAd.ad.finalUrls</code></td><td>array[]</td><td>URL ปลายทาง</td></tr><tr><td><code>adGroupAd.ad.responsiveSearchAd.headlines</code></td><td>array[]</td><td>headline ของ RSA พร้อม assetPerformanceLabel และสถานะนโยบายรายตัว</td></tr><tr><td><code>adGroupAd.ad.responsiveSearchAd.descriptions</code></td><td>array[]</td><td>description ของ RSA</td></tr><tr><td><code>adGroupAd.status</code></td><td>string</td><td>ENABLED / PAUSED</td></tr><tr><td><code>adGroupAd.adStrength</code></td><td>string</td><td>Ad Strength: EXCELLENT / GOOD / AVERAGE / POOR / PENDING</td></tr><tr><td><code>adGroupAd.policySummary.approvalStatus</code></td><td>string</td><td>สถานะอนุมัตินโยบาย</td></tr><tr><td><code>metrics.impressions</code></td><td>string</td><td>จำนวนการแสดงผล (int64 มาเป็น string)</td></tr><tr><td><code>metrics.clicks</code></td><td>string</td><td>จำนวนคลิก (string)</td></tr><tr><td><code>metrics.costMicros</code></td><td>string</td><td>ค่าใช้จ่าย (micros string ÷ 1,000,000 = บาท)</td></tr><tr><td><code>metrics.conversions</code></td><td>number</td><td>conversion (ทศนิยมได้ เพราะแบ่งเครดิต)</td></tr>
+    </tbody></table>
+
+    <h4>ตัวอย่าง response (แถวแรกจากผลจริง)</h4><pre class="code json">{
+  "campaign": {
+    "resourceName": "customers/8969288097/campaigns/23079730971",
+    "name": "FS-Agency-Search_Traffic",
+    "id": "23079730971"
+  },
+  "adGroup": {
+    "resourceName": "customers/8969288097/adGroups/186136064829",
+    "id": "186136064829",
+    "name": "Ad group 1"
+  },
+  "metrics": {
+    "clicks": "0",
+    "conversions": 0,
+    "costMicros": "0",
+    "impressions": "0"
+  },
+  "adGroupAd": {
+    "resourceName": "customers/8969288097/adGroupAds/186136064829~777444443707",
+    "status": "PAUSED",
+    "ad": {
+      "type": "RESPONSIVE_SEARCH_AD",
+      "responsiveSearchAd": {
+        "headlines": [
+          {
+            "text": "พูลวิลล่าบางแสน-พัทยา",
+            "assetPerformanceLabel": "PENDING",
+            "policySummaryInfo": {
+              "reviewStatus": "REVIEWED",
+              "approvalStatus": "APPROVED"
+            }
+          },
+          {
+            "text": "พูลวิลล่าใกล้ทะเล",
+            "assetPerformanceLabel": "PENDING",
+            "policySummaryInfo": {
+              "reviewStatus": "REVIEWED",
+              "approvalStatus": "APPROVED"
+            }
+          },
+          {
+            "text": "พูลวิลล่าราคาถูก",
+            "assetPerformanceLabel": "PENDING",
+            "policySummaryInfo": {
+              "reviewStatus": "REVIEWED",
+              "approvalStatus": "APPROVED"
+            }
+          }
+        ],
+        "descriptions": [
+          {
+            "text": "ที่พักพูลวิลล่าพัทยา สระส่วนตัว! มีให้เลือกทุกขนาดกลุ่ม จองด่วน รับส่วนลดพิเศษ",
+            "assetPerformanceLabel": "PENDING",
+            "policySummaryInfo": {
+              "reviewStatus": "REVIEWED",
+              "approvalStatus": "APPROVED"
+            }
+          },
+          {
+            "text": "บ้านพักใกล้ทะเล/ติดหาด ครบทุกสิ่งอำนวยความสะดวก ปิ้งย่าง+คาราโอเกะ คุ้มที่สุด",
+            "assetPerformanceLabel": "PENDING",
+            "policySummaryInfo": {
+              "reviewStatus": "REVIEWED",
+              "approvalStatus": "APPROVED"
+            }
+          },
+          {
+            "text": "ไม่ใช่ร้านขายอุปกรณ์! แต่เราคือศูนย์รวมบ้านพักพัทยา สระว่ายน้ำสะอาด ดีไซน์สวย จองเลย",
+            "assetPerformanceLabel": "PENDING",
+            "policySummaryInfo": {
+              "reviewStatus": "REVIEWED",
+              "approvalStatus": "APPROVED"
+            }
+          }
+        ]
+      },
+      "resourceName": "customers/8969288097/ads/777444443707",
+      "id": "777444443707",
+      "finalUrls": [
+        "https://baanpoolvilla.com/shop/main/home/"
+      ]
+    },
+    "policySummary": {
+      "approvalStatus": "APPROVED"
+    },
+    "adStrength": "AVERAGE"
+  }
+}</pre>
+
+    <h4>สรุปผลที่ได้</h4>
+    <div class="summary"><p><b>33 โฆษณา</b> ทั้งหมดเป็น RSA</p>
+<table class="data"><thead><tr><th>สถานะ / Ad Strength</th><th>จำนวน</th></tr></thead><tbody><tr><td>ENABLED / GOOD</td><td class="num">18</td></tr><tr><td>ENABLED / AVERAGE</td><td class="num">8</td></tr><tr><td>ENABLED / POOR</td><td class="num">6</td></tr><tr><td>PAUSED / AVERAGE</td><td class="num">1</td></tr></tbody></table>
+<table class="data"><thead><tr><th>สถานะนโยบาย</th><th>จำนวน</th></tr></thead><tbody><tr><td>APPROVED</td><td class="num">33</td></tr></tbody></table>
+<p>โฆษณา ENABLED ที่ Ad Strength = POOR:</p>
+<table class="data"><thead><tr><th>แคมเปญ</th><th>กลุ่ม</th><th>headline</th><th>description</th></tr></thead><tbody><tr><td>BP_Search-Location</td><td>Bangsean</td><td class="num">3</td><td class="num">2</td></tr><tr><td>BP_Search-Location</td><td>บางแสน</td><td class="num">3</td><td class="num">2</td></tr><tr><td>BP_Search-Location</td><td>Pattaya</td><td class="num">5</td><td class="num">2</td></tr><tr><td>BP_Search-Focus BPV</td><td>Focus BPV Bangsaen</td><td class="num">14</td><td class="num">4</td></tr><tr><td>RM_RLSA_Search_2026Q3</td><td>RM-07 ชื่อวิลล่า &amp; แนะนำ</td><td class="num">15</td><td class="num">4</td></tr><tr><td>RM_RLSA_Search_2026Q3</td><td>RM-05 รับสัตว์เลี้ยง</td><td class="num">15</td><td class="num">4</td></tr></tbody></table></div>
+  </div>
+</section>
+
+<section class="op" id="op-ad_assets">
+  <div class="op-head">
+    <span class="method">POST</span>
+    <span class="path">/customers/{customerId}/googleAds:search</span>
+    <span class="node">Fetch Ad Assets</span>
+  </div>
+  <div class="op-body">
+    <h3>4. headline / description รายตัวในโฆษณา</h3>
+    <p class="muted">n8n node <code>Fetch Ad Assets</code> · ไฟล์ผลลัพธ์: <code>Ad-Assets.txt</code> · สำเร็จ · 549 แถว · ตัวอย่าง 2 แถวแรกจากผลจริง (array ยาวตัดเหลือ 3)</p>
+
+    <h4>Parameters</h4>
+    <table class="params"><thead><tr><th>ชื่อ</th><th>อยู่ใน</th><th>จำเป็น</th><th>คำอธิบาย</th></tr></thead><tbody>
+      <tr><td><code>customerId</code></td><td>path</td><td>ใช่</td><td>10 หลัก ไม่มีขีด · ค่าที่ใช้: <code>8969288097</code></td></tr>
+      <tr><td><code>login-customer-id</code></td><td>header</td><td>ไม่</td><td>เลข MCC เมื่อเข้าบัญชีลูกผ่าน manager</td></tr>
+      <tr><td><code>Authorization</code></td><td>header</td><td>ใช่</td><td>Bearer token จาก credential Google Service Account (n8n ใส่ให้)</td></tr>
+    </tbody></table>
+
+    <h4>Request body <span class="ct">application/json</span></h4>
+    <pre class="code">{
+  "query": <span class="str">"""</span>
+    SELECT
+      campaign.id,
+      ad_group.id,
+      asset.id,
+      asset.type,
+      asset.text_asset.text,
+      ad_group_ad_asset_view.field_type,
+      ad_group_ad_asset_view.pinned_field,
+      ad_group_ad_asset_view.enabled,
+      metrics.impressions,
+      metrics.clicks
+    FROM ad_group_ad_asset_view
+    WHERE segments.date DURING LAST_30_DAYS
+  <span class="str">"""</span>
+}</pre>
+
+    <h4>Response 200 · ฟิลด์ใน <code>results[]</code></h4>
+    <table class="params fields"><thead><tr><th>ฟิลด์ (JSON)</th><th>ชนิด</th><th>คำอธิบาย</th></tr></thead><tbody>
+      <tr><td><code>campaign.id</code></td><td>string</td><td>ID แคมเปญ</td></tr><tr><td><code>adGroup.id</code></td><td>string</td><td>ID กลุ่มโฆษณา</td></tr><tr><td><code>asset.id</code></td><td>string</td><td>ID asset</td></tr><tr><td><code>asset.type</code></td><td>string</td><td>ชนิด asset</td></tr><tr><td><code>asset.textAsset.text</code></td><td>string</td><td>ข้อความ asset</td></tr><tr><td><code>adGroupAdAssetView.fieldType</code></td><td>string</td><td>HEADLINE / DESCRIPTION</td></tr><tr><td><code>adGroupAdAssetView.pinnedField</code></td><td>string</td><td>ตำแหน่งที่ปักหมุด</td></tr><tr><td><code>adGroupAdAssetView.enabled</code></td><td>boolean</td><td>เปิดใช้อยู่หรือไม่</td></tr><tr><td><code>metrics.impressions</code></td><td>string</td><td>จำนวนการแสดงผล (int64 มาเป็น string)</td></tr><tr><td><code>metrics.clicks</code></td><td>string</td><td>จำนวนคลิก (string)</td></tr>
+    </tbody></table>
+
+    <h4>ตัวอย่าง response (แถวแรกจากผลจริง)</h4><pre class="code json">{
+  "campaign": {
+    "resourceName": "customers/8969288097/campaigns/23079730971",
+    "id": "23079730971"
+  },
+  "adGroup": {
+    "resourceName": "customers/8969288097/adGroups/186136064829",
+    "id": "186136064829"
+  },
+  "metrics": {
+    "clicks": "0",
+    "impressions": "0"
+  },
+  "asset": {
+    "resourceName": "customers/8969288097/assets/296234825018",
+    "type": "TEXT",
+    "textAsset": {
+      "text": "พูลวิลล่าบางแสน-พัทยา"
+    },
+    "id": "296234825018"
+  },
+  "adGroupAdAssetView": {
+    "resourceName": "customers/8969288097/adGroupAdAssetViews/186136064829~777444443707~296234825018~HEADLINE",
+    "fieldType": "HEADLINE",
+    "enabled": true
+  }
+}</pre>
+
+    <h4>สรุปผลที่ได้</h4>
+    <div class="summary"><p><b>549 แถว</b> (asset × โฆษณา) เปิดอยู่ 519 · asset ไม่ซ้ำ 355 ข้อความ</p>
+<table class="data"><thead><tr><th>ชนิด</th><th>เปิด</th><th>ปิด</th><th>ปักหมุด</th></tr></thead><tbody><tr><td>HEADLINE</td><td class="num">395</td><td class="num">20</td><td class="num">31</td></tr><tr><td>DESCRIPTION</td><td class="num">124</td><td class="num">10</td><td class="num">0</td></tr></tbody></table>
+<p>ข้อความที่ได้คลิกมากสุด 15 อันดับ (รวมทุกโฆษณาที่ใช้):</p>
+<table class="data"><thead><tr><th>ชนิด</th><th>ข้อความ</th><th>ใช้ในโฆษณา</th><th>Impr.</th><th>คลิก</th><th>CTR</th></tr></thead><tbody><tr><td>HEADLINE</td><td>พูลวิลล่าสัตหีบ ติดทะเล</td><td class="num">1</td><td class="num">16,006</td><td class="num">2,277</td><td class="num">14.2%</td></tr><tr><td>HEADLINE</td><td>พูลวิลล่า บางแสน ใกล้ทะเล</td><td class="num">3</td><td class="num">13,581</td><td class="num">2,179</td><td class="num">16.0%</td></tr><tr><td>HEADLINE</td><td>เริ่มต้น ฿4,900 ต่อคืน</td><td class="num">1</td><td class="num">14,445</td><td class="num">2,145</td><td class="num">14.8%</td></tr><tr><td>HEADLINE</td><td>เริ่มต้น ฿4,900/คืน</td><td class="num">1</td><td class="num">16,113</td><td class="num">2,138</td><td class="num">13.3%</td></tr><tr><td>DESCRIPTION</td><td>พูลวิลล่าสัตหีบ ติดทะเล มีสระส่วนตัว ปิ้งย่างได้ รับ 8–40 คน เริ่ม ฿4,900/คืน จองง่ายเลย!</td><td class="num">1</td><td class="num">12,959</td><td class="num">1,972</td><td class="num">15.2%</td></tr><tr><td>DESCRIPTION</td><td>พูลวิลล่าบางแสน ใกล้ทะเล มีสระส่วนตัว ปิ้งย่างได้ เหมาะทั้งพักผ่อนและปาร์ตี้</td><td class="num">2</td><td class="num">13,177</td><td class="num">1,965</td><td class="num">14.9%</td></tr><tr><td>DESCRIPTION</td><td>พูลวิลล่าพัทยา-จอมเทียน สระส่วนตัว รับทุกกลุ่ม ปิ้งย่างได้ จองเลยวันนี้!</td><td class="num">1</td><td class="num">18,171</td><td class="num">1,862</td><td class="num">10.2%</td></tr><tr><td>HEADLINE</td><td>พูลวิลล่าพัทยา เริ่ม 3,900.-</td><td class="num">2</td><td class="num">16,566</td><td class="num">1,851</td><td class="num">11.2%</td></tr><tr><td>DESCRIPTION</td><td>วิลล่าติดทะเลสัตหีบ สระส่วนตัว วิวสวย หลายหลังให้เลือก รับทุกกลุ่ม จองง่าย ราคาคุ้มค่า</td><td class="num">1</td><td class="num">12,112</td><td class="num">1,626</td><td class="num">13.4%</td></tr><tr><td>HEADLINE</td><td>ปิ้งย่างได้ เสียงดังได้</td><td class="num">2</td><td class="num">9,208</td><td class="num">1,452</td><td class="num">15.8%</td></tr><tr><td>DESCRIPTION</td><td>วิลล่าบางแสนวิวทะเล สระส่วนตัว รับทุกกลุ่ม ราคาคุ้มค่า จองเลย!</td><td class="num">1</td><td class="num">7,938</td><td class="num">1,253</td><td class="num">15.8%</td></tr><tr><td>DESCRIPTION</td><td>มีให้เลือกหลายหลัง พัทยาเหนือ กลาง ใต้ จอมเทียน การันตีราคาดีตรงปกติ</td><td class="num">3</td><td class="num">10,627</td><td class="num">1,196</td><td class="num">11.3%</td></tr><tr><td>DESCRIPTION</td><td>พูลวิลล่าบางแสน ปิ้งย่างได้ รับสัตว์เลี้ยง เช็คว่างทันที</td><td class="num">1</td><td class="num">8,201</td><td class="num">1,137</td><td class="num">13.9%</td></tr><tr><td>HEADLINE</td><td>รวมพูลวิลล่าพัทยา ยอดฮิต</td><td class="num">2</td><td class="num">9,067</td><td class="num">1,132</td><td class="num">12.5%</td></tr><tr><td>HEADLINE</td><td>Pool Villa สัตหีบ ราคาถูก</td><td class="num">1</td><td class="num">7,154</td><td class="num">1,115</td><td class="num">15.6%</td></tr></tbody></table>
+<p>กลุ่มโฆษณาที่มี asset: Ad group 1, ติดทะเล, สายปาร์ตี้, บางแสน, ราคาถูก, พัทยา, 194944183899, 195290430152, พูลวิลล่าแนะนำ, สัตหีบ, กลุ่มใหญ่_ENG, ติดทะเล_ENG, Partner_A, RM-03 กลุ่มใหญ่ &amp; จัดเลี้ยง-ปาร์ตี้, บางแสน_ENG, รับสัตว์เลี้ยง_ENG, พัทยา_ENG, พูลวิลล่าแนะนำ_ENG, RM-07 ชื่อวิลล่า &amp; แนะนำ, 198454269967, รับสัตว์เลี้ยง, Focus BPV Bangsaen, สัตหีบ_ENG, RM-02 โลเคชัน–สัตหีบ &amp; พัทยา, RM-05 รับสัตว์เลี้ยง, กลุ่มใหญ่, ราคาถูก_ENG, สายปาร์ตี้_ENG, RM-04 ติดทะเล–วิวทะเล, RM-01 โลเคชัน–บางแสน, Focus BPV Pattaya, RM-06 ราคาคุ้มค่า</p></div>
+  </div>
+</section>
+
+<section class="op" id="op-campaign_assets">
+  <div class="op-head">
+    <span class="method">POST</span>
+    <span class="path">/customers/{customerId}/googleAds:search</span>
+    <span class="node">Fetch Campaign Assets</span>
+  </div>
+  <div class="op-body">
+    <h3>5. sitelink / callout / snippet / รูป ที่ผูกกับแคมเปญ</h3>
+    <p class="muted">n8n node <code>Fetch Campaign Assets</code> · ไฟล์ผลลัพธ์: <code>Campaign-Assets.txt</code> · สำเร็จ · 96 แถว · ตัวอย่าง 2 แถวแรกจากผลจริง (array ยาวตัดเหลือ 3)</p>
+
+    <h4>Parameters</h4>
+    <table class="params"><thead><tr><th>ชื่อ</th><th>อยู่ใน</th><th>จำเป็น</th><th>คำอธิบาย</th></tr></thead><tbody>
+      <tr><td><code>customerId</code></td><td>path</td><td>ใช่</td><td>10 หลัก ไม่มีขีด · ค่าที่ใช้: <code>8969288097</code></td></tr>
+      <tr><td><code>login-customer-id</code></td><td>header</td><td>ไม่</td><td>เลข MCC เมื่อเข้าบัญชีลูกผ่าน manager</td></tr>
+      <tr><td><code>Authorization</code></td><td>header</td><td>ใช่</td><td>Bearer token จาก credential Google Service Account (n8n ใส่ให้)</td></tr>
+    </tbody></table>
+
+    <h4>Request body <span class="ct">application/json</span></h4>
+    <pre class="code">{
+  "query": <span class="str">"""</span>
+    SELECT
+      campaign.id,
+      campaign.name,
+      campaign_asset.field_type,
+      campaign_asset.status,
+      asset.id,
+      asset.type,
+      asset.name,
+      asset.sitelink_asset.link_text,
+      asset.callout_asset.callout_text,
+      asset.structured_snippet_asset.header
+    FROM campaign_asset
+    WHERE campaign_asset.status != 'REMOVED'
+  <span class="str">"""</span>
+}</pre>
+
+    <h4>Response 200 · ฟิลด์ใน <code>results[]</code></h4>
+    <table class="params fields"><thead><tr><th>ฟิลด์ (JSON)</th><th>ชนิด</th><th>คำอธิบาย</th></tr></thead><tbody>
+      <tr><td><code>campaign.id</code></td><td>string</td><td>ID แคมเปญ</td></tr><tr><td><code>campaign.name</code></td><td>string</td><td>ชื่อแคมเปญ</td></tr><tr><td><code>campaignAsset.fieldType</code></td><td>string</td><td>ตำแหน่งที่ใช้ asset เช่น SITELINK, CALLOUT, LOGO</td></tr><tr><td><code>campaignAsset.status</code></td><td>string</td><td>สถานะการผูก asset</td></tr><tr><td><code>asset.id</code></td><td>string</td><td>ID asset</td></tr><tr><td><code>asset.type</code></td><td>string</td><td>ชนิด asset</td></tr><tr><td><code>asset.name</code></td><td>string</td><td>ชื่อ asset (รูป/โลโก้)</td></tr><tr><td><code>asset.sitelinkAsset.linkText</code></td><td>string</td><td>ข้อความ sitelink</td></tr><tr><td><code>asset.calloutAsset.calloutText</code></td><td>string</td><td>ข้อความ callout</td></tr><tr><td><code>asset.structuredSnippetAsset.header</code></td><td>string</td><td>หัวข้อ structured snippet</td></tr>
+    </tbody></table>
+
+    <h4>ตัวอย่าง response (แถวแรกจากผลจริง)</h4><pre class="code json">{
+  "campaign": {
+    "resourceName": "customers/8969288097/campaigns/23072720824",
+    "name": "Campaign #1",
+    "id": "23072720824"
+  },
+  "asset": {
+    "resourceName": "customers/8969288097/assets/294238644426",
+    "type": "IMAGE",
+    "id": "294238644426",
+    "name": "Artboard 25 copy_1:1.png"
+  },
+  "campaignAsset": {
+    "resourceName": "customers/8969288097/campaignAssets/23072720824~294238644426~LOGO",
+    "fieldType": "LOGO",
+    "status": "ENABLED"
+  }
+}</pre>
+
+    <h4>สรุปผลที่ได้</h4>
+    <div class="summary"><p><b>96 asset</b> ที่ผูกกับแคมเปญ</p>
+<table class="data"><thead><tr><th>แคมเปญ</th><th>ชนิด (fieldType)</th><th>จำนวน</th></tr></thead><tbody><tr><td>BP_Search-Category</td><td>BUSINESS_LOGO</td><td class="num">1</td></tr><tr><td>BP_Search-Category</td><td>CALLOUT</td><td class="num">2</td></tr><tr><td>BP_Search-Category</td><td>SITELINK</td><td class="num">6</td></tr><tr><td>BP_Search-Category</td><td>STRUCTURED_SNIPPET</td><td class="num">1</td></tr><tr><td>BP_Search-Focus BPV</td><td>BUSINESS_LOGO</td><td class="num">1</td></tr><tr><td>BP_Search-Focus BPV</td><td>SITELINK</td><td class="num">6</td></tr><tr><td>BP_Search-Location</td><td>AD_IMAGE</td><td class="num">11</td></tr><tr><td>BP_Search-Location</td><td>BUSINESS_LOGO</td><td class="num">1</td></tr><tr><td>BP_Search-Location</td><td>BUSINESS_MESSAGE</td><td class="num">1</td></tr><tr><td>BP_Search-Location</td><td>CALLOUT</td><td class="num">4</td></tr><tr><td>BP_Search-Location</td><td>SITELINK</td><td class="num">6</td></tr><tr><td>BP_Search-Location</td><td>STRUCTURED_SNIPPET</td><td class="num">1</td></tr><tr><td>Campaign #1</td><td>BUSINESS_NAME</td><td class="num">1</td></tr><tr><td>Campaign #1</td><td>LOGO</td><td class="num">1</td></tr><tr><td>Campaign #1</td><td>SITELINK</td><td class="num">6</td></tr><tr><td>FS-Agency-Search_Traffic</td><td>AD_IMAGE</td><td class="num">15</td></tr><tr><td>Leads-Performance Max-5</td><td>BUSINESS_NAME</td><td class="num">1</td></tr><tr><td>Leads-Performance Max-5</td><td>CALLOUT</td><td class="num">4</td></tr><tr><td>Leads-Performance Max-5</td><td>LOGO</td><td class="num">1</td></tr><tr><td>Leads-Performance Max-5</td><td>SITELINK</td><td class="num">6</td></tr><tr><td>Local store visits and promotions-Performance Max-3</td><td>BUSINESS_NAME</td><td class="num">1</td></tr><tr><td>Local store visits and promotions-Performance Max-3</td><td>LOGO</td><td class="num">1</td></tr><tr><td>Local store visits and promotions-Performance Max-3</td><td>SITELINK</td><td class="num">4</td></tr><tr><td>Local store visits and promotions-Performance Max-4</td><td>BUSINESS_NAME</td><td class="num">1</td></tr><tr><td>Local store visits and promotions-Performance Max-4</td><td>CALL</td><td class="num">1</td></tr><tr><td>Local store visits and promotions-Performance Max-4</td><td>CALLOUT</td><td class="num">4</td></tr><tr><td>Local store visits and promotions-Performance Max-4</td><td>LOGO</td><td class="num">1</td></tr><tr><td>Local store visits and promotions-Performance Max-4</td><td>SITELINK</td><td class="num">5</td></tr><tr><td>P_Leads-Search-Partner</td><td>BUSINESS_LOGO</td><td class="num">1</td></tr><tr><td>RM_RLSA_Search_2026Q3</td><td>BUSINESS_LOGO</td><td class="num">1</td></tr></tbody></table></div>
+  </div>
+</section>
+
+<section class="op" id="op-keywords">
+  <div class="op-head">
+    <span class="method">POST</span>
+    <span class="path">/customers/{customerId}/googleAds:search</span>
+    <span class="node">Fetch Keywords</span>
+  </div>
+  <div class="op-body">
+    <h3>6. คีย์เวิร์ด + บิด + metrics</h3>
+    <p class="muted">n8n node <code>Fetch Keywords</code> · ไฟล์ผลลัพธ์: <code>keywords.txt</code> · สำเร็จ · 1458 แถว · ตัวอย่าง 2 แถวแรกจากผลจริง (array ยาวตัดเหลือ 3)</p>
+
+    <h4>Parameters</h4>
+    <table class="params"><thead><tr><th>ชื่อ</th><th>อยู่ใน</th><th>จำเป็น</th><th>คำอธิบาย</th></tr></thead><tbody>
+      <tr><td><code>customerId</code></td><td>path</td><td>ใช่</td><td>10 หลัก ไม่มีขีด · ค่าที่ใช้: <code>8969288097</code></td></tr>
+      <tr><td><code>login-customer-id</code></td><td>header</td><td>ไม่</td><td>เลข MCC เมื่อเข้าบัญชีลูกผ่าน manager</td></tr>
+      <tr><td><code>Authorization</code></td><td>header</td><td>ใช่</td><td>Bearer token จาก credential Google Service Account (n8n ใส่ให้)</td></tr>
+    </tbody></table>
+
+    <h4>Request body <span class="ct">application/json</span></h4>
+    <pre class="code">{
+  "query": <span class="str">"""</span>
+    SELECT
+      campaign.id,
+      campaign.name,
+      ad_group.id,
+      ad_group.name,
+      ad_group_criterion.criterion_id,
+      ad_group_criterion.keyword.text,
+      ad_group_criterion.keyword.match_type,
+      ad_group_criterion.status,
+      ad_group_criterion.cpc_bid_micros,
+      ad_group_criterion.effective_cpc_bid_micros,
+      metrics.impressions,
+      metrics.clicks,
+      metrics.cost_micros,
+      metrics.conversions
+    FROM keyword_view
+    WHERE ad_group_criterion.status != 'REMOVED'
+      AND segments.date DURING LAST_30_DAYS
+  <span class="str">"""</span>
+}</pre>
+
+    <h4>Response 200 · ฟิลด์ใน <code>results[]</code></h4>
+    <table class="params fields"><thead><tr><th>ฟิลด์ (JSON)</th><th>ชนิด</th><th>คำอธิบาย</th></tr></thead><tbody>
+      <tr><td><code>campaign.id</code></td><td>string</td><td>ID แคมเปญ</td></tr><tr><td><code>campaign.name</code></td><td>string</td><td>ชื่อแคมเปญ</td></tr><tr><td><code>adGroup.id</code></td><td>string</td><td>ID กลุ่มโฆษณา</td></tr><tr><td><code>adGroup.name</code></td><td>string</td><td>ชื่อกลุ่มโฆษณา</td></tr><tr><td><code>adGroupCriterion.criterionId</code></td><td>string</td><td>ID คีย์เวิร์ด</td></tr><tr><td><code>adGroupCriterion.keyword.text</code></td><td>string</td><td>คีย์เวิร์ด</td></tr><tr><td><code>adGroupCriterion.keyword.matchType</code></td><td>string</td><td>EXACT / PHRASE / BROAD</td></tr><tr><td><code>adGroupCriterion.status</code></td><td>string</td><td>ENABLED / PAUSED</td></tr><tr><td><code>adGroupCriterion.cpcBidMicros</code></td><td>string</td><td>บิดระดับคีย์เวิร์ด (micros) ไม่มี = ใช้ของกลุ่ม</td></tr><tr><td><code>adGroupCriterion.effectiveCpcBidMicros</code></td><td>string</td><td>บิดที่มีผลจริง (micros)</td></tr><tr><td><code>metrics.impressions</code></td><td>string</td><td>จำนวนการแสดงผล (int64 มาเป็น string)</td></tr><tr><td><code>metrics.clicks</code></td><td>string</td><td>จำนวนคลิก (string)</td></tr><tr><td><code>metrics.costMicros</code></td><td>string</td><td>ค่าใช้จ่าย (micros string ÷ 1,000,000 = บาท)</td></tr><tr><td><code>metrics.conversions</code></td><td>number</td><td>conversion (ทศนิยมได้ เพราะแบ่งเครดิต)</td></tr>
+    </tbody></table>
+
+    <h4>ตัวอย่าง response (แถวแรกจากผลจริง)</h4><pre class="code json">{
+  "campaign": {
+    "resourceName": "customers/8969288097/campaigns/23079730971",
+    "name": "FS-Agency-Search_Traffic",
+    "id": "23079730971"
+  },
+  "adGroup": {
+    "resourceName": "customers/8969288097/adGroups/186136064829",
+    "id": "186136064829",
+    "name": "Ad group 1"
+  },
+  "metrics": {
+    "clicks": "0",
+    "conversions": 0,
+    "costMicros": "0",
+    "impressions": "0"
+  },
+  "adGroupCriterion": {
+    "resourceName": "customers/8969288097/adGroupCriteria/186136064829~296104633879",
+    "status": "ENABLED",
+    "keyword": {
+      "matchType": "PHRASE",
+      "text": "พูล วิลล่า"
+    },
+    "criterionId": "296104633879",
+    "effectiveCpcBidMicros": "10000"
+  },
+  "keywordView": {
+    "resourceName": "customers/8969288097/keywordViews/186136064829~296104633879"
+  }
+}</pre>
+
+    <h4>สรุปผลที่ได้</h4>
+    <div class="summary"><p><b>1458 คีย์เวิร์ด</b> มีค่าใช้จ่าย 181 ตัว · ใช้เงินแต่ไม่มี conversion 75 ตัว รวม ฿1,777.82</p>
+<table class="data"><thead><tr><th>สถานะ / match type</th><th>จำนวน</th></tr></thead><tbody><tr><td>ENABLED / BROAD</td><td class="num">724</td></tr><tr><td>ENABLED / PHRASE</td><td class="num">440</td></tr><tr><td>ENABLED / EXACT</td><td class="num">284</td></tr><tr><td>PAUSED / BROAD</td><td class="num">6</td></tr><tr><td>PAUSED / EXACT</td><td class="num">2</td></tr><tr><td>PAUSED / PHRASE</td><td class="num">2</td></tr></tbody></table>
+<p>ค่าใช้จ่ายสูงสุด 15 อันดับ:</p>
+<table class="data"><thead><tr><th>คีย์เวิร์ด</th><th>match</th><th>กลุ่ม</th><th>คลิก</th><th>ค่าใช้จ่าย ฿</th><th>Conv.</th><th>CPA ฿</th></tr></thead><tbody><tr><td>hidden space pool villa</td><td>BROAD</td><td>Focus BPV Bangsaen</td><td class="num">466</td><td class="num">2,922.62</td><td class="num">34.8</td><td class="num">84</td></tr><tr><td>DV-2485</td><td>BROAD</td><td>Focus BPV Bangsaen</td><td class="num">333</td><td class="num">2,447.22</td><td class="num">36.2</td><td class="num">68</td></tr><tr><td>ที่พัก สัตหีบ</td><td>BROAD</td><td>สัตหีบ</td><td class="num">672</td><td class="num">2,364.94</td><td class="num">38.1</td><td class="num">62</td></tr><tr><td>DV-2384</td><td>BROAD</td><td>Focus BPV Bangsaen</td><td class="num">373</td><td class="num">2,164.25</td><td class="num">31.2</td><td class="num">69</td></tr><tr><td>พูลวิลล่า พัทยา</td><td>EXACT</td><td>พัทยา</td><td class="num">481</td><td class="num">2,005.61</td><td class="num">28.0</td><td class="num">72</td></tr><tr><td>พูลวิลล่าสัตหีบ</td><td>BROAD</td><td>สัตหีบ</td><td class="num">578</td><td class="num">1,941.13</td><td class="num">26.1</td><td class="num">74</td></tr><tr><td>พูลวิลล่า ราคาถูก</td><td>BROAD</td><td>ราคาถูก</td><td class="num">369</td><td class="num">1,935.99</td><td class="num">26.3</td><td class="num">73</td></tr><tr><td>พูลวิลล่า บางแสน</td><td>EXACT</td><td>บางแสน</td><td class="num">1,072</td><td class="num">1,801.25</td><td class="num">85.6</td><td class="num">21</td></tr><tr><td>พูลวิลล่า ใกล้ทะเล</td><td>BROAD</td><td>ติดทะเล</td><td class="num">258</td><td class="num">1,304.24</td><td class="num">15.6</td><td class="num">84</td></tr><tr><td>pool villa pattaya</td><td>BROAD</td><td>พัทยา</td><td class="num">274</td><td class="num">1,197.52</td><td class="num">12.5</td><td class="num">96</td></tr><tr><td>พูลวิลล่า สัตหีบ</td><td>EXACT</td><td>สัตหีบ</td><td class="num">332</td><td class="num">1,145.74</td><td class="num">17.9</td><td class="num">64</td></tr><tr><td>sattahip pool villa</td><td>BROAD</td><td>สัตหีบ</td><td class="num">337</td><td class="num">1,119.66</td><td class="num">10.3</td><td class="num">109</td></tr><tr><td>pattaya pool villa</td><td>BROAD</td><td>พัทยา</td><td class="num">218</td><td class="num">1,047.04</td><td class="num">14.0</td><td class="num">75</td></tr><tr><td>พูลวิลล่า ที่ไหนดี</td><td>BROAD</td><td>พูลวิลล่าแนะนำ</td><td class="num">179</td><td class="num">942.28</td><td class="num">18.3</td><td class="num">52</td></tr><tr><td>พูลวิลล่า 20 คน</td><td>BROAD</td><td>กลุ่มใหญ่</td><td class="num">198</td><td class="num">886.17</td><td class="num">14.7</td><td class="num">60</td></tr></tbody></table></div>
+  </div>
+</section>
+
+<section class="op" id="op-negative_campaign">
+  <div class="op-head">
+    <span class="method">POST</span>
+    <span class="path">/customers/{customerId}/googleAds:search</span>
+    <span class="node">Fetch Negative Keywords Campaign</span>
+  </div>
+  <div class="op-body">
+    <h3>7. negative keyword ระดับแคมเปญ</h3>
+    <p class="muted">n8n node <code>Fetch Negative Keywords Campaign</code> · ไฟล์ผลลัพธ์: <code>Negative-keywords-Campaign.txt</code> · สำเร็จ · 291 แถว · ตัวอย่าง 2 แถวแรกจากผลจริง (array ยาวตัดเหลือ 3)</p>
+
+    <h4>Parameters</h4>
+    <table class="params"><thead><tr><th>ชื่อ</th><th>อยู่ใน</th><th>จำเป็น</th><th>คำอธิบาย</th></tr></thead><tbody>
+      <tr><td><code>customerId</code></td><td>path</td><td>ใช่</td><td>10 หลัก ไม่มีขีด · ค่าที่ใช้: <code>8969288097</code></td></tr>
+      <tr><td><code>login-customer-id</code></td><td>header</td><td>ไม่</td><td>เลข MCC เมื่อเข้าบัญชีลูกผ่าน manager</td></tr>
+      <tr><td><code>Authorization</code></td><td>header</td><td>ใช่</td><td>Bearer token จาก credential Google Service Account (n8n ใส่ให้)</td></tr>
+    </tbody></table>
+
+    <h4>Request body <span class="ct">application/json</span></h4>
+    <pre class="code">{
+  "query": <span class="str">"""</span>
+    SELECT
+      campaign.id,
+      campaign.name,
+      campaign_criterion.criterion_id,
+      campaign_criterion.keyword.text,
+      campaign_criterion.keyword.match_type
+    FROM campaign_criterion
+    WHERE campaign_criterion.type = 'KEYWORD'
+      AND campaign_criterion.negative = TRUE
+      AND campaign.status != 'REMOVED'
+  <span class="str">"""</span>
+}</pre>
+
+    <h4>Response 200 · ฟิลด์ใน <code>results[]</code></h4>
+    <table class="params fields"><thead><tr><th>ฟิลด์ (JSON)</th><th>ชนิด</th><th>คำอธิบาย</th></tr></thead><tbody>
+      <tr><td><code>campaign.id</code></td><td>string</td><td>ID แคมเปญ</td></tr><tr><td><code>campaign.name</code></td><td>string</td><td>ชื่อแคมเปญ</td></tr><tr><td><code>campaignCriterion.criterionId</code></td><td>string</td><td>ID negative</td></tr><tr><td><code>campaignCriterion.keyword.text</code></td><td>string</td><td>negative keyword</td></tr><tr><td><code>campaignCriterion.keyword.matchType</code></td><td>string</td><td>EXACT / PHRASE / BROAD</td></tr>
+    </tbody></table>
+
+    <h4>ตัวอย่าง response (แถวแรกจากผลจริง)</h4><pre class="code json">{
+  "campaign": {
+    "resourceName": "customers/8969288097/campaigns/23688056148",
+    "name": "BP_Search-Location",
+    "id": "23688056148"
+  },
+  "campaignCriterion": {
+    "resourceName": "customers/8969288097/campaignCriteria/23688056148~284085108",
+    "keyword": {
+      "matchType": "PHRASE",
+      "text": "khao yai"
+    },
+    "criterionId": "284085108"
+  }
+}</pre>
+
+    <h4>สรุปผลที่ได้</h4>
+    <div class="summary"><p><b>291 negative</b> ระดับแคมเปญ (ไม่รวม negative list ที่แชร์)</p>
+<table class="data"><thead><tr><th>แคมเปญ</th><th>BROAD</th><th>PHRASE</th><th>EXACT</th><th>รวม</th></tr></thead><tbody><tr><td>BP_Search-Category</td><td class="num">84</td><td class="num">48</td><td class="num">0</td><td class="num">132</td></tr><tr><td>BP_Search-Focus BPV</td><td class="num">48</td><td class="num">22</td><td class="num">0</td><td class="num">70</td></tr><tr><td>P_Leads-Search-Partner</td><td class="num">48</td><td class="num">7</td><td class="num">0</td><td class="num">55</td></tr><tr><td>RM_RLSA_Search_2026Q3</td><td class="num">0</td><td class="num">15</td><td class="num">4</td><td class="num">19</td></tr><tr><td>BP_Search-Location</td><td class="num">0</td><td class="num">15</td><td class="num">0</td><td class="num">15</td></tr></tbody></table></div>
+  </div>
+</section>
+
+<section class="op" id="op-negative_ad_group">
+  <div class="op-head">
+    <span class="method">POST</span>
+    <span class="path">/customers/{customerId}/googleAds:search</span>
+    <span class="node">Fetch Negative Keywords Ad Group</span>
+  </div>
+  <div class="op-body">
+    <h3>8. negative keyword ระดับกลุ่มโฆษณา</h3>
+    <p class="muted">n8n node <code>Fetch Negative Keywords Ad Group</code> · ไฟล์ผลลัพธ์: <code>Negative-keywords-Keywords-Ad-Group.txt</code> · สำเร็จ · 510 แถว · ตัวอย่าง 2 แถวแรกจากผลจริง (array ยาวตัดเหลือ 3)</p>
+
+    <h4>Parameters</h4>
+    <table class="params"><thead><tr><th>ชื่อ</th><th>อยู่ใน</th><th>จำเป็น</th><th>คำอธิบาย</th></tr></thead><tbody>
+      <tr><td><code>customerId</code></td><td>path</td><td>ใช่</td><td>10 หลัก ไม่มีขีด · ค่าที่ใช้: <code>8969288097</code></td></tr>
+      <tr><td><code>login-customer-id</code></td><td>header</td><td>ไม่</td><td>เลข MCC เมื่อเข้าบัญชีลูกผ่าน manager</td></tr>
+      <tr><td><code>Authorization</code></td><td>header</td><td>ใช่</td><td>Bearer token จาก credential Google Service Account (n8n ใส่ให้)</td></tr>
+    </tbody></table>
+
+    <h4>Request body <span class="ct">application/json</span></h4>
+    <pre class="code">{
+  "query": <span class="str">"""</span>
+    SELECT
+      campaign.id,
+      campaign.name,
+      ad_group.id,
+      ad_group.name,
+      ad_group_criterion.criterion_id,
+      ad_group_criterion.keyword.text,
+      ad_group_criterion.keyword.match_type
+    FROM ad_group_criterion
+    WHERE ad_group_criterion.type = 'KEYWORD'
+      AND ad_group_criterion.negative = TRUE
+      AND ad_group_criterion.status != 'REMOVED'
+  <span class="str">"""</span>
+}</pre>
+
+    <h4>Response 200 · ฟิลด์ใน <code>results[]</code></h4>
+    <table class="params fields"><thead><tr><th>ฟิลด์ (JSON)</th><th>ชนิด</th><th>คำอธิบาย</th></tr></thead><tbody>
+      <tr><td><code>campaign.id</code></td><td>string</td><td>ID แคมเปญ</td></tr><tr><td><code>campaign.name</code></td><td>string</td><td>ชื่อแคมเปญ</td></tr><tr><td><code>adGroup.id</code></td><td>string</td><td>ID กลุ่มโฆษณา</td></tr><tr><td><code>adGroup.name</code></td><td>string</td><td>ชื่อกลุ่มโฆษณา</td></tr><tr><td><code>adGroupCriterion.criterionId</code></td><td>string</td><td>ID คีย์เวิร์ด</td></tr><tr><td><code>adGroupCriterion.keyword.text</code></td><td>string</td><td>คีย์เวิร์ด</td></tr><tr><td><code>adGroupCriterion.keyword.matchType</code></td><td>string</td><td>EXACT / PHRASE / BROAD</td></tr>
+    </tbody></table>
+
+    <h4>ตัวอย่าง response (แถวแรกจากผลจริง)</h4><pre class="code json">{
+  "campaign": {
+    "resourceName": "customers/8969288097/campaigns/23688056148",
+    "name": "BP_Search-Location",
+    "id": "23688056148"
+  },
+  "adGroup": {
+    "resourceName": "customers/8969288097/adGroups/194247139906",
+    "id": "194247139906",
+    "name": "บางแสน"
+  },
+  "adGroupCriterion": {
+    "resourceName": "customers/8969288097/adGroupCriteria/194247139906~89384644",
+    "keyword": {
+      "matchType": "BROAD",
+      "text": "ออกแบบ"
+    },
+    "criterionId": "89384644"
+  }
+}</pre>
+
+    <h4>สรุปผลที่ได้</h4>
+    <div class="summary"><p><b>510 negative</b> ระดับกลุ่มโฆษณา</p>
+<table class="data"><thead><tr><th>แคมเปญ</th><th>กลุ่ม</th><th>BROAD</th><th>PHRASE</th><th>EXACT</th><th>รวม</th></tr></thead><tbody><tr><td>BP_Search-Location</td><td>บางแสน</td><td class="num">88</td><td class="num">34</td><td class="num">0</td><td class="num">122</td></tr><tr><td>BP_Search-Location</td><td>บางแสน_ENG</td><td class="num">38</td><td class="num">31</td><td class="num">0</td><td class="num">69</td></tr><tr><td>BP_Search-Location</td><td>พัทยา_ENG</td><td class="num">39</td><td class="num">30</td><td class="num">0</td><td class="num">69</td></tr><tr><td>BP_Search-Location</td><td>สัตหีบ_ENG</td><td class="num">39</td><td class="num">30</td><td class="num">0</td><td class="num">69</td></tr><tr><td>BP_Search-Location</td><td>สัตหีบ</td><td class="num">44</td><td class="num">17</td><td class="num">0</td><td class="num">61</td></tr><tr><td>BP_Search-Location</td><td>Pattaya</td><td class="num">44</td><td class="num">17</td><td class="num">0</td><td class="num">61</td></tr><tr><td>BP_Search-Location</td><td>พัทยา</td><td class="num">44</td><td class="num">15</td><td class="num">0</td><td class="num">59</td></tr></tbody></table></div>
+  </div>
+</section>
+
+<section class="op" id="op-quality_score">
+  <div class="op-head">
+    <span class="method">POST</span>
+    <span class="path">/customers/{customerId}/googleAds:search</span>
+    <span class="node">Fetch Quality Score</span>
+  </div>
+  <div class="op-body">
+    <h3>9. Quality Score + องค์ประกอบ 3 ตัว</h3>
+    <p class="muted">n8n node <code>Fetch Quality Score</code> · ไฟล์ผลลัพธ์: <code>Quality-Score.txt</code> · สำเร็จ · 948 แถว · ตัวอย่าง 2 แถวแรกจากผลจริง (array ยาวตัดเหลือ 3)</p>
+
+    <h4>Parameters</h4>
+    <table class="params"><thead><tr><th>ชื่อ</th><th>อยู่ใน</th><th>จำเป็น</th><th>คำอธิบาย</th></tr></thead><tbody>
+      <tr><td><code>customerId</code></td><td>path</td><td>ใช่</td><td>10 หลัก ไม่มีขีด · ค่าที่ใช้: <code>8969288097</code></td></tr>
+      <tr><td><code>login-customer-id</code></td><td>header</td><td>ไม่</td><td>เลข MCC เมื่อเข้าบัญชีลูกผ่าน manager</td></tr>
+      <tr><td><code>Authorization</code></td><td>header</td><td>ใช่</td><td>Bearer token จาก credential Google Service Account (n8n ใส่ให้)</td></tr>
+    </tbody></table>
+
+    <h4>Request body <span class="ct">application/json</span></h4>
+    <pre class="code">{
+  "query": <span class="str">"""</span>
+    SELECT
+      campaign.name,
+      ad_group.name,
+      ad_group_criterion.criterion_id,
+      ad_group_criterion.keyword.text,
+      ad_group_criterion.keyword.match_type,
+      ad_group_criterion.quality_info.quality_score,
+      ad_group_criterion.quality_info.creative_quality_score,
+      ad_group_criterion.quality_info.post_click_quality_score,
+      ad_group_criterion.quality_info.search_predicted_ctr
+    FROM ad_group_criterion
+    WHERE ad_group_criterion.type = 'KEYWORD'
+      AND ad_group_criterion.negative = FALSE
+      AND ad_group_criterion.status != 'REMOVED'
+  <span class="str">"""</span>
+}</pre>
+
+    <h4>Response 200 · ฟิลด์ใน <code>results[]</code></h4>
+    <table class="params fields"><thead><tr><th>ฟิลด์ (JSON)</th><th>ชนิด</th><th>คำอธิบาย</th></tr></thead><tbody>
+      <tr><td><code>campaign.name</code></td><td>string</td><td>ชื่อแคมเปญ</td></tr><tr><td><code>adGroup.name</code></td><td>string</td><td>ชื่อกลุ่มโฆษณา</td></tr><tr><td><code>adGroupCriterion.criterionId</code></td><td>string</td><td>ID คีย์เวิร์ด</td></tr><tr><td><code>adGroupCriterion.keyword.text</code></td><td>string</td><td>คีย์เวิร์ด</td></tr><tr><td><code>adGroupCriterion.keyword.matchType</code></td><td>string</td><td>EXACT / PHRASE / BROAD</td></tr><tr><td><code>adGroupCriterion.qualityInfo.qualityScore</code></td><td>number</td><td>Quality Score 1–10 (ไม่มีค่า = impressions ไม่พอให้ Google คำนวณ)</td></tr><tr><td><code>adGroupCriterion.qualityInfo.creativeQualityScore</code></td><td>string</td><td>Ad relevance: BELOW_AVERAGE / AVERAGE / ABOVE_AVERAGE</td></tr><tr><td><code>adGroupCriterion.qualityInfo.postClickQualityScore</code></td><td>string</td><td>Landing page experience</td></tr><tr><td><code>adGroupCriterion.qualityInfo.searchPredictedCtr</code></td><td>string</td><td>Expected CTR</td></tr>
+    </tbody></table>
+
+    <h4>ตัวอย่าง response (แถวแรกจากผลจริง)</h4><pre class="code json">{
+  "campaign": {
+    "resourceName": "customers/8969288097/campaigns/23701485994",
+    "name": "BP_Search-Focus BPV"
+  },
+  "adGroup": {
+    "resourceName": "customers/8969288097/adGroups/198618498670",
+    "name": "Focus BPV Bangsaen"
+  },
+  "adGroupCriterion": {
+    "resourceName": "customers/8969288097/adGroupCriteria/198618498670~10523301",
+    "qualityInfo": {
+      "creativeQualityScore": "ABOVE_AVERAGE",
+      "postClickQualityScore": "AVERAGE",
+      "searchPredictedCtr": "BELOW_AVERAGE",
+      "qualityScore": 5
+    },
+    "keyword": {
+      "matchType": "BROAD",
+      "text": "tuscany villa"
+    },
+    "criterionId": "10523301"
+  }
+}</pre>
+
+    <h4>สรุปผลที่ได้</h4>
+    <div class="summary"><p><b>948 คีย์เวิร์ด</b> มี Quality Score 210 ตัว (อีก 738 ตัวไม่มีค่า เพราะ impressions ไม่พอ) · QS เฉลี่ย 7.7</p>
+<table class="data"><thead><tr><th>Quality Score</th><th>จำนวน</th></tr></thead><tbody><tr><td class="num">10</td><td class="num">56</td></tr><tr><td class="num">9</td><td class="num">11</td></tr><tr><td class="num">8</td><td class="num">57</td></tr><tr><td class="num">7</td><td class="num">38</td></tr><tr><td class="num">6</td><td class="num">18</td></tr><tr><td class="num">5</td><td class="num">21</td></tr><tr><td class="num">4</td><td class="num">1</td></tr><tr><td class="num">3</td><td class="num">2</td></tr><tr><td class="num">2</td><td class="num">2</td></tr><tr><td class="num">1</td><td class="num">4</td></tr></tbody></table>
+<p>องค์ประกอบคะแนน (เฉพาะตัวที่มี QS):</p>
+<table class="data"><thead><tr><th>องค์ประกอบ</th><th>ABOVE_AVERAGE</th><th>AVERAGE</th><th>BELOW_AVERAGE</th></tr></thead><tbody><tr><td>Expected CTR</td><td class="num">151</td><td class="num">50</td><td class="num">9</td></tr><tr><td>Ad relevance</td><td class="num">150</td><td class="num">37</td><td class="num">23</td></tr><tr><td>Landing page experience</td><td class="num">79</td><td class="num">96</td><td class="num">35</td></tr></tbody></table>
+<p>QS ต่ำ (≤ 4):</p>
+<table class="data"><thead><tr><th>คีย์เวิร์ด</th><th>match</th><th>กลุ่ม</th><th>QS</th><th>CTR</th><th>Ad rel.</th><th>Landing</th></tr></thead><tbody><tr><td>sea view pool villa</td><td>BROAD</td><td>ติดทะเล</td><td class="num">1</td><td>BELOW_AVERAGE</td><td>BELOW_AVERAGE</td><td>BELOW_AVERAGE</td></tr><tr><td>ที่พัก pet friendly</td><td>BROAD</td><td>รับสัตว์เลี้ยง</td><td class="num">3</td><td>BELOW_AVERAGE</td><td>ABOVE_AVERAGE</td><td>BELOW_AVERAGE</td></tr><tr><td>sea view pool villa</td><td>PHRASE</td><td>ติดทะเล</td><td class="num">1</td><td>BELOW_AVERAGE</td><td>BELOW_AVERAGE</td><td>BELOW_AVERAGE</td></tr><tr><td>พูลวิลล่า ที่ไหนดี</td><td>BROAD</td><td>พูลวิลล่าแนะนำ</td><td class="num">2</td><td>BELOW_AVERAGE</td><td>AVERAGE</td><td>BELOW_AVERAGE</td></tr><tr><td>villa sattahip</td><td>BROAD</td><td>สัตหีบ</td><td class="num">1</td><td>BELOW_AVERAGE</td><td>BELOW_AVERAGE</td><td>BELOW_AVERAGE</td></tr><tr><td>villa sattahip</td><td>PHRASE</td><td>สัตหีบ</td><td class="num">1</td><td>BELOW_AVERAGE</td><td>BELOW_AVERAGE</td><td>BELOW_AVERAGE</td></tr><tr><td>hidden space pool villa</td><td>BROAD</td><td>Focus BPV Bangsaen</td><td class="num">4</td><td>AVERAGE</td><td>AVERAGE</td><td>BELOW_AVERAGE</td></tr><tr><td>ที่พัก มีคาราโอเกะ</td><td>BROAD</td><td>สายปาร์ตี้</td><td class="num">2</td><td>BELOW_AVERAGE</td><td>AVERAGE</td><td>BELOW_AVERAGE</td></tr><tr><td>เมดิน่า พูลวิลล่า บางแสน</td><td>BROAD</td><td>Focus BPV Bangsaen</td><td class="num">3</td><td>AVERAGE</td><td>BELOW_AVERAGE</td><td>BELOW_AVERAGE</td></tr></tbody></table></div>
+  </div>
+</section>
+
+<section class="op" id="op-optimization_score">
+  <div class="op-head">
+    <span class="method">POST</span>
+    <span class="path">/customers/{customerId}/googleAds:search</span>
+    <span class="node">Fetch Optimization Score</span>
+  </div>
+  <div class="op-body">
+    <h3>10. Optimization Score บัญชีและแคมเปญ</h3>
+    <p class="muted">n8n node <code>Fetch Optimization Score</code> · ไฟล์ผลลัพธ์: <code>Optimization-Score.txt</code> · สำเร็จ · 8 แถว · ตัวอย่าง 2 แถวแรกจากผลจริง (array ยาวตัดเหลือ 3)</p>
+
+    <h4>Parameters</h4>
+    <table class="params"><thead><tr><th>ชื่อ</th><th>อยู่ใน</th><th>จำเป็น</th><th>คำอธิบาย</th></tr></thead><tbody>
+      <tr><td><code>customerId</code></td><td>path</td><td>ใช่</td><td>10 หลัก ไม่มีขีด · ค่าที่ใช้: <code>8969288097</code></td></tr>
+      <tr><td><code>login-customer-id</code></td><td>header</td><td>ไม่</td><td>เลข MCC เมื่อเข้าบัญชีลูกผ่าน manager</td></tr>
+      <tr><td><code>Authorization</code></td><td>header</td><td>ใช่</td><td>Bearer token จาก credential Google Service Account (n8n ใส่ให้)</td></tr>
+    </tbody></table>
+
+    <h4>Request body <span class="ct">application/json</span></h4>
+    <pre class="code">{
+  "query": <span class="str">"""</span>
+    SELECT
+      customer.optimization_score,
+      customer.optimization_score_weight,
+      campaign.id,
+      campaign.name,
+      campaign.optimization_score
+    FROM campaign
+    WHERE campaign.status != 'REMOVED'
+  <span class="str">"""</span>
+}</pre>
+
+    <h4>Response 200 · ฟิลด์ใน <code>results[]</code></h4>
+    <table class="params fields"><thead><tr><th>ฟิลด์ (JSON)</th><th>ชนิด</th><th>คำอธิบาย</th></tr></thead><tbody>
+      <tr><td><code>customer.optimizationScore</code></td><td>number</td><td>Optimization Score ทั้งบัญชี 0–1</td></tr><tr><td><code>customer.optimizationScoreWeight</code></td><td>number</td><td>น้ำหนักที่ใช้รวมคะแนนหลายบัญชี (ใน MCC)</td></tr><tr><td><code>campaign.id</code></td><td>string</td><td>ID แคมเปญ</td></tr><tr><td><code>campaign.name</code></td><td>string</td><td>ชื่อแคมเปญ</td></tr><tr><td><code>campaign.optimizationScore</code></td><td>number</td><td>Optimization Score ของแคมเปญ 0–1 (ไม่มีค่า = Google ไม่คำนวณ เช่น แคมเปญหยุด)</td></tr>
+    </tbody></table>
+
+    <h4>ตัวอย่าง response (แถวแรกจากผลจริง)</h4><pre class="code json">{
+  "customer": {
+    "resourceName": "customers/8969288097",
+    "optimizationScore": 0.5763577,
+    "optimizationScoreWeight": 322.073271
+  },
+  "campaign": {
+    "resourceName": "customers/8969288097/campaigns/23479675396",
+    "name": "Local store visits and promotions-Performance Max-4",
+    "id": "23479675396"
+  }
+}</pre>
+
+    <h4>สรุปผลที่ได้</h4>
+    <div class="summary"><p><b>ทั้งบัญชี 57.6%</b></p>
+<table class="data"><thead><tr><th>แคมเปญ</th><th>Optimization Score</th></tr></thead><tbody><tr><td>Local store visits and promotions-Performance Max-4</td><td>ไม่มีค่า</td></tr><tr><td>Leads-Performance Max-5</td><td>ไม่มีค่า</td></tr><tr><td>Leads-Search-poolvillas.co.th</td><td>ไม่มีค่า</td></tr><tr><td>BP_Search-Location</td><td class="num">60.5%</td></tr><tr><td>BP_Search-Category</td><td class="num">55.9%</td></tr><tr><td>BP_Search-Focus BPV</td><td class="num">52.6%</td></tr><tr><td>P_Leads-Search-Partner</td><td>ไม่มีค่า</td></tr><tr><td>RM_RLSA_Search_2026Q3</td><td>ไม่มีค่า</td></tr></tbody></table></div>
+  </div>
+</section>
+
+<section class="op" id="op-search_terms">
+  <div class="op-head">
+    <span class="method">POST</span>
+    <span class="path">/customers/{customerId}/googleAds:search</span>
+    <span class="node">Fetch Search Terms</span>
+  </div>
+  <div class="op-body">
+    <h3>11. คำค้นหาจริง + คีย์เวิร์ดที่ match</h3>
+    <p class="muted">n8n node <code>Fetch Search Terms</code> · ไฟล์ผลลัพธ์: <code>Search-Terms.txt</code> · สำเร็จ · 1000 แถว · ตัวอย่าง 2 แถวแรกจากผลจริง (array ยาวตัดเหลือ 3)</p>
+
+    <h4>Parameters</h4>
+    <table class="params"><thead><tr><th>ชื่อ</th><th>อยู่ใน</th><th>จำเป็น</th><th>คำอธิบาย</th></tr></thead><tbody>
+      <tr><td><code>customerId</code></td><td>path</td><td>ใช่</td><td>10 หลัก ไม่มีขีด · ค่าที่ใช้: <code>8969288097</code></td></tr>
+      <tr><td><code>login-customer-id</code></td><td>header</td><td>ไม่</td><td>เลข MCC เมื่อเข้าบัญชีลูกผ่าน manager</td></tr>
+      <tr><td><code>Authorization</code></td><td>header</td><td>ใช่</td><td>Bearer token จาก credential Google Service Account (n8n ใส่ให้)</td></tr>
+    </tbody></table>
+
+    <h4>Request body <span class="ct">application/json</span></h4>
+    <pre class="code">{
+  "query": <span class="str">"""</span>
+    SELECT
+      campaign.id,
+      campaign.name,
+      ad_group.id,
+      ad_group.name,
+      search_term_view.search_term,
+      search_term_view.status,
+      segments.keyword.info.text,
+      segments.keyword.info.match_type,
+      metrics.impressions,
+      metrics.clicks,
+      metrics.cost_micros,
+      metrics.conversions
+    FROM search_term_view
+    WHERE segments.date DURING LAST_30_DAYS
+    ORDER BY metrics.cost_micros DESC
+    LIMIT 1000
+  <span class="str">"""</span>
+}</pre>
+
+    <h4>Response 200 · ฟิลด์ใน <code>results[]</code></h4>
+    <table class="params fields"><thead><tr><th>ฟิลด์ (JSON)</th><th>ชนิด</th><th>คำอธิบาย</th></tr></thead><tbody>
+      <tr><td><code>campaign.id</code></td><td>string</td><td>ID แคมเปญ</td></tr><tr><td><code>campaign.name</code></td><td>string</td><td>ชื่อแคมเปญ</td></tr><tr><td><code>adGroup.id</code></td><td>string</td><td>ID กลุ่มโฆษณา</td></tr><tr><td><code>adGroup.name</code></td><td>string</td><td>ชื่อกลุ่มโฆษณา</td></tr><tr><td><code>searchTermView.searchTerm</code></td><td>string</td><td>คำที่ผู้ใช้พิมพ์ค้นจริง</td></tr><tr><td><code>searchTermView.status</code></td><td>string</td><td>ADDED = เพิ่มเป็นคีย์เวิร์ดแล้ว · EXCLUDED = เป็น negative · NONE = ยังไม่ทำอะไร</td></tr><tr><td><code>segments.keyword.info.text</code></td><td>string</td><td>คีย์เวิร์ดที่ match คำค้นนี้</td></tr><tr><td><code>segments.keyword.info.matchType</code></td><td>string</td><td>match type ของคีย์เวิร์ดนั้น</td></tr><tr><td><code>metrics.impressions</code></td><td>string</td><td>จำนวนการแสดงผล (int64 มาเป็น string)</td></tr><tr><td><code>metrics.clicks</code></td><td>string</td><td>จำนวนคลิก (string)</td></tr><tr><td><code>metrics.costMicros</code></td><td>string</td><td>ค่าใช้จ่าย (micros string ÷ 1,000,000 = บาท)</td></tr><tr><td><code>metrics.conversions</code></td><td>number</td><td>conversion (ทศนิยมได้ เพราะแบ่งเครดิต)</td></tr>
+    </tbody></table>
+
+    <h4>ตัวอย่าง response (แถวแรกจากผลจริง)</h4><pre class="code json">{
+  "campaign": {
+    "resourceName": "customers/8969288097/campaigns/23688056148",
+    "name": "BP_Search-Location",
+    "id": "23688056148"
+  },
+  "adGroup": {
+    "resourceName": "customers/8969288097/adGroups/194771790397",
+    "id": "194771790397",
+    "name": "พัทยา"
+  },
+  "metrics": {
+    "clicks": "427",
+    "conversions": 23.490841,
+    "costMicros": "1740687914",
+    "impressions": "3463"
+  },
+  "searchTermView": {
+    "resourceName": "customers/8969288097/searchTermViews/23688056148~194771790397~4Lie4Li54LilIOC4p-C4tOC4peC4peC5iOC4siDguJ7guLHguJfguKLguLI",
+    "status": "ADDED",
+    "searchTerm": "พูล วิลล่า พัทยา"
+  },
+  "segments": {
+    "keyword": {
+      "info": {
+        "matchType": "EXACT",
+        "text": "พูลวิลล่า พัทยา"
+      },
+      "adGroupCriterion": "customers/8969288097/adGroupCriteria/194771790397~370349213665"
+    }
+  }
+}</pre>
+
+    <h4>สรุปผลที่ได้</h4>
+    <div class="summary"><p><b>1000 คำค้นหา</b> (ชนเพดาน LIMIT 1000 ใน query อาจมีมากกว่านี้) · ใช้เงินแต่ไม่มี conversion 768 คำ รวม ฿10,980.22</p>
+<table class="data"><thead><tr><th>สถานะ</th><th>จำนวน</th></tr></thead><tbody><tr><td>NONE</td><td class="num">943</td></tr><tr><td>ADDED</td><td class="num">57</td></tr></tbody></table>
+<p>ค่าใช้จ่ายสูงสุด 15 อันดับ:</p>
+<table class="data"><thead><tr><th>คำค้นหา</th><th>คีย์เวิร์ดที่ match</th><th>คลิก</th><th>ค่าใช้จ่าย ฿</th><th>Conv.</th><th>สถานะ</th></tr></thead><tbody><tr><td>พูล วิลล่า พัทยา</td><td>พูลวิลล่า พัทยา [EXACT]</td><td class="num">427</td><td class="num">1,740.69</td><td class="num">23.5</td><td>ADDED</td></tr><tr><td>พูล วิลล่า บาง แสน</td><td>พูลวิลล่า บางแสน [EXACT]</td><td class="num">1,011</td><td class="num">1,709.28</td><td class="num">81.6</td><td>ADDED</td></tr><tr><td>พูล วิลล่า สัตหีบ</td><td>พูลวิลล่า สัตหีบ [EXACT]</td><td class="num">318</td><td class="num">1,085.29</td><td class="num">16.9</td><td>ADDED</td></tr><tr><td>พูล วิลล่า บาง แสน</td><td>DV-2485 [BROAD]</td><td class="num">61</td><td class="num">454.96</td><td class="num">6.5</td><td>NONE</td></tr><tr><td>พูล วิลล่า บาง แสน 20 คน</td><td>พูลวิลล่า 20 คน [BROAD]</td><td class="num">92</td><td class="num">418.72</td><td class="num">9.0</td><td>NONE</td></tr><tr><td>pool villa บาง แสน</td><td>pool villa บางแสน [BROAD]</td><td class="num">121</td><td class="num">255.54</td><td class="num">10.3</td><td>ADDED</td></tr><tr><td>พูล วิลล่า บาง แสน 10 คน</td><td>DV-2384 [BROAD]</td><td class="num">50</td><td class="num">247.54</td><td class="num">2.0</td><td>NONE</td></tr><tr><td>พูล วิลล่า บาง เส ร่</td><td>พูลวิลล่า บางเสร่ [BROAD]</td><td class="num">62</td><td class="num">229.58</td><td class="num">4.0</td><td>ADDED</td></tr><tr><td>pool villa พัทยา</td><td>pool villa พัทยา [BROAD]</td><td class="num">45</td><td class="num">222.08</td><td class="num">3.0</td><td>ADDED</td></tr><tr><td>pool villa สัตหีบ</td><td>pool villa สัตหีบ [BROAD]</td><td class="num">51</td><td class="num">185.24</td><td class="num">3.0</td><td>ADDED</td></tr><tr><td>pool villa pattaya</td><td>pool villa pattaya [BROAD]</td><td class="num">36</td><td class="num">160.37</td><td class="num">2.0</td><td>ADDED</td></tr><tr><td>บ้านพัก สัตหีบ</td><td>บ้านพัก สัตหีบ [PHRASE]</td><td class="num">39</td><td class="num">153.79</td><td class="num">2.0</td><td>ADDED</td></tr><tr><td>พูล วิลล่า บาง แสน ติด ทะเล</td><td>พูลวิลล่า บางแสน ติดทะเล [BROAD]</td><td class="num">101</td><td class="num">134.39</td><td class="num">4.0</td><td>ADDED</td></tr><tr><td>พูล วิลล่า</td><td>sattahip pool villa [BROAD]</td><td class="num">34</td><td class="num">133.06</td><td class="num">2.2</td><td>NONE</td></tr><tr><td>พูล วิลล่า แสมสาร</td><td>ที่พัก สัตหีบ [BROAD]</td><td class="num">46</td><td class="num">133.03</td><td class="num">3.5</td><td>NONE</td></tr></tbody></table>
+<p>ใช้เงินแต่ไม่มี conversion 15 อันดับ (ตัวเลือกทำ negative):</p>
+<table class="data"><thead><tr><th>คำค้นหา</th><th>คลิก</th><th>ค่าใช้จ่าย ฿</th><th>สถานะ</th></tr></thead><tbody><tr><td>เบอร์ โทร พัทยา ปาร์ค บี ช รีสอร์ท</td><td class="num">2</td><td class="num">110.19</td><td>NONE</td></tr><tr><td>ที่พัก สัตหีบ</td><td class="num">23</td><td class="num">94.87</td><td>ADDED</td></tr><tr><td>วิลล่า นาวิน</td><td class="num">2</td><td class="num">88.52</td><td>NONE</td></tr><tr><td>mood hotel pattaya</td><td class="num">1</td><td class="num">79.00</td><td>NONE</td></tr><tr><td>พูล วิลล่า ติด ทะเล</td><td class="num">18</td><td class="num">76.80</td><td>NONE</td></tr><tr><td>ซีด รีม จอม เทียน</td><td class="num">2</td><td class="num">76.46</td><td>NONE</td></tr><tr><td>พูล วิลล่า บาง แสน 6 คน</td><td class="num">9</td><td class="num">71.54</td><td>NONE</td></tr><tr><td>pool villa บาง แสน</td><td class="num">6</td><td class="num">66.48</td><td>NONE</td></tr><tr><td>พูล วิลล่า บาง แสน 15 คน ติด ทะเล</td><td class="num">17</td><td class="num">63.37</td><td>NONE</td></tr><tr><td>บ้านพัก พัทยา</td><td class="num">10</td><td class="num">62.21</td><td>ADDED</td></tr><tr><td>พูล วิลล่า พัทยา 6 คน</td><td class="num">13</td><td class="num">59.85</td><td>NONE</td></tr><tr><td>พูล วิลล่า บาง แสน 6 คน</td><td class="num">11</td><td class="num">59.55</td><td>NONE</td></tr><tr><td>พูล วิลล่า ใกล้ ฉัน</td><td class="num">17</td><td class="num">58.09</td><td>NONE</td></tr><tr><td>พูล วิลล่า ระยอง</td><td class="num">10</td><td class="num">57.97</td><td>NONE</td></tr><tr><td>พูล วิลล่า ติด ทะเล บาง แสน</td><td class="num">8</td><td class="num">54.72</td><td>NONE</td></tr></tbody></table></div>
+  </div>
+</section>
+
+<section class="op" id="op-daily_90">
+  <div class="op-head">
+    <span class="method">POST</span>
+    <span class="path">/customers/{customerId}/googleAds:search</span>
+    <span class="node">Fetch Daily 90 Days</span>
+  </div>
+  <div class="op-body">
+    <h3>12. ยอดรายวันรายแคมเปญ 90 วัน ตัดเป็นรายงาน 7 / 30 / 90 วัน</h3>
+    <p class="muted">n8n node <code>Fetch Daily 90 Days</code> · ไฟล์ผลลัพธ์: <code>7-30-90days.txt</code> · สำเร็จ · 270 แถว · ตัวอย่าง 2 แถวแรกจากผลจริง (array ยาวตัดเหลือ 3)</p>
+
+    <h4>Parameters</h4>
+    <table class="params"><thead><tr><th>ชื่อ</th><th>อยู่ใน</th><th>จำเป็น</th><th>คำอธิบาย</th></tr></thead><tbody>
+      <tr><td><code>customerId</code></td><td>path</td><td>ใช่</td><td>10 หลัก ไม่มีขีด · ค่าที่ใช้: <code>8969288097</code></td></tr>
+      <tr><td><code>login-customer-id</code></td><td>header</td><td>ไม่</td><td>เลข MCC เมื่อเข้าบัญชีลูกผ่าน manager</td></tr>
+      <tr><td><code>Authorization</code></td><td>header</td><td>ใช่</td><td>Bearer token จาก credential Google Service Account (n8n ใส่ให้)</td></tr>
+    </tbody></table>
+
+    <h4>Request body <span class="ct">application/json</span></h4>
+    <pre class="code">{
+  "query": <span class="str">"""</span>
+    SELECT
+      campaign.id,
+      campaign.name,
+      campaign.status,
+      segments.date,
+      metrics.impressions,
+      metrics.clicks,
+      metrics.cost_micros,
+      metrics.conversions,
+      metrics.conversions_value
+    FROM campaign
+    WHERE segments.date BETWEEN 'D-90'
+      AND 'D-1'
+    ORDER BY segments.date
+  <span class="str">"""</span>
+}</pre>
+
+    <h4>Response 200 · ฟิลด์ใน <code>results[]</code></h4>
+    <table class="params fields"><thead><tr><th>ฟิลด์ (JSON)</th><th>ชนิด</th><th>คำอธิบาย</th></tr></thead><tbody>
+      <tr><td><code>campaign.id</code></td><td>string</td><td>ID แคมเปญ</td></tr><tr><td><code>campaign.name</code></td><td>string</td><td>ชื่อแคมเปญ</td></tr><tr><td><code>campaign.status</code></td><td>string</td><td>ENABLED / PAUSED</td></tr><tr><td><code>segments.date</code></td><td>string</td><td>segments.date</td></tr><tr><td><code>metrics.impressions</code></td><td>string</td><td>จำนวนการแสดงผล (int64 มาเป็น string)</td></tr><tr><td><code>metrics.clicks</code></td><td>string</td><td>จำนวนคลิก (string)</td></tr><tr><td><code>metrics.costMicros</code></td><td>string</td><td>ค่าใช้จ่าย (micros string ÷ 1,000,000 = บาท)</td></tr><tr><td><code>metrics.conversions</code></td><td>number</td><td>conversion (ทศนิยมได้ เพราะแบ่งเครดิต)</td></tr><tr><td><code>metrics.conversionsValue</code></td><td>number</td><td>มูลค่า conversion (บาท)</td></tr>
+    </tbody></table>
+
+    <h4>ตัวอย่าง response (แถวแรกจากผลจริง)</h4><pre class="code json">{
+  "campaign": {
+    "resourceName": "customers/8969288097/campaigns/23688056148",
+    "status": "ENABLED",
+    "name": "BP_Search-Location",
+    "id": "23688056148"
+  },
+  "metrics": {
+    "clicks": "223",
+    "conversionsValue": 0,
+    "conversions": 12.992007,
+    "costMicros": "529593160",
+    "impressions": "902"
+  },
+  "segments": {
+    "date": "2026-09-12"
+  }
+}</pre>
+
+    <h4>สรุปผลที่ได้</h4>
+    <div class="summary"><p><b>270 แถว</b> (แคมเปญ × วัน) ข้อมูลถึง 2026-12-10 มีวันที่มียอด 90 วัน · Google ส่งเฉพาะวันที่มี impressions</p>
+<table class="data"><thead><tr><th>ช่วง</th><th>ตั้งแต่</th><th>Impr.</th><th>คลิก</th><th>CTR</th><th>ค่าใช้จ่าย ฿</th><th>ค่าใช้จ่ายเฉลี่ย/วัน ฿</th><th>Conv.</th><th>CPA ฿</th><th>มูลค่า conv. ฿</th></tr></thead><tbody><tr><td>7 วัน</td><td>2026-12-04</td><td class="num">17,048</td><td class="num">2,287</td><td class="num">13.4%</td><td class="num">10,779.18</td><td class="num">1,539.88</td><td class="num">178.4</td><td class="num">60.43</td><td class="num">5.00</td></tr><tr><td>30 วัน</td><td>2026-11-11</td><td class="num">96,469</td><td class="num">11,121</td><td class="num">11.5%</td><td class="num">45,245.50</td><td class="num">1,508.18</td><td class="num">754.5</td><td class="num">59.96</td><td class="num">20.00</td></tr><tr><td>90 วัน</td><td>2026-09-12</td><td class="num">242,411</td><td class="num">30,703</td><td class="num">12.7%</td><td class="num">121,750.85</td><td class="num">1,352.79</td><td class="num">2,021.3</td><td class="num">60.23</td><td class="num">38.00</td></tr></tbody></table>
+<p>รายแคมเปญ:</p>
+<table class="data"><thead><tr><th>แคมเปญ</th><th>ค่าใช้จ่าย 7 วัน ฿</th><th>Conv. 7</th><th>CPA 7 ฿</th><th>ค่าใช้จ่าย 30 วัน ฿</th><th>Conv. 30</th><th>CPA 30 ฿</th><th>ค่าใช้จ่าย 90 วัน ฿</th><th>Conv. 90</th><th>CPA 90 ฿</th></tr></thead><tbody><tr><td>BP_Search-Location</td><td class="num">5,576.99</td><td class="num">98.6</td><td class="num">57</td><td class="num">23,784.56</td><td class="num">478.3</td><td class="num">50</td><td class="num">61,925.61</td><td class="num">1,283.4</td><td class="num">48</td></tr><tr><td>BP_Search-Category</td><td class="num">3,026.11</td><td class="num">37.4</td><td class="num">81</td><td class="num">12,449.88</td><td class="num">151.5</td><td class="num">82</td><td class="num">35,123.80</td><td class="num">448.2</td><td class="num">78</td></tr><tr><td>BP_Search-Focus BPV</td><td class="num">2,176.08</td><td class="num">42.4</td><td class="num">51</td><td class="num">9,011.06</td><td class="num">124.8</td><td class="num">72</td><td class="num">24,701.44</td><td class="num">289.7</td><td class="num">85</td></tr></tbody></table></div>
+  </div>
+</section>
+</body></html>

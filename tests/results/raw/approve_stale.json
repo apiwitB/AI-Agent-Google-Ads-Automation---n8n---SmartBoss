@@ -1,0 +1,675 @@
+{
+ "_note": "True dump of execution 1581 from n8n database (tests/dump_from_db.py)",
+ "execution": {
+  "id": "1581",
+  "workflowId": "Nk4HLrDdbDySfY9Z",
+  "mode": "manual",
+  "status": "success",
+  "startedAt": "2026-11-25T09:13:13.730Z",
+  "stoppedAt": "2026-11-25T09:13:14.122Z"
+ },
+ "data": {
+  "version": 1,
+  "startData": {},
+  "resultData": {
+   "runData": {
+    "Smartboss Webhook": [
+     {
+      "startTime": 1795597993752,
+      "executionIndex": 0,
+      "source": [],
+      "hints": [],
+      "executionTime": 1,
+      "executionStatus": "success",
+      "data": {
+       "main": [
+        [
+         {
+          "json": {
+           "headers": {
+            "content-type": "application/json",
+            "x-smartboss-event": "proposal.approved",
+            "x-smartboss-timestamp": "1795597988",
+            "x-smartboss-signature": "sha256=df2df7c6835c4a569a2f552ee65c6b9580e4047f30b87f0b3153186eb514c24f"
+           },
+           "query": {},
+           "body": {
+            "event": "proposal.approved",
+            "org_id": "MOCK-ORG",
+            "sent_at": "2026-11-25T09:13:08.000Z",
+            "_mock": true,
+            "data": {
+             "id": "MOCK-P-0003",
+             "code": "MOCK-2569-0001",
+             "type": "set_campaign_budget",
+             "customer_id": "0000000000"
+            }
+           }
+          },
+          "pairedItem": {
+           "item": 0
+          }
+         }
+        ]
+       ]
+      }
+     }
+    ],
+    "Verify Signature": [
+     {
+      "startTime": 1795597993753,
+      "executionIndex": 1,
+      "source": [
+       {
+        "previousNode": "Smartboss Webhook",
+        "previousNodeOutput": 0,
+        "previousNodeRun": 0
+       }
+      ],
+      "hints": [],
+      "executionTime": 18,
+      "executionStatus": "success",
+      "data": {
+       "main": [
+        [
+         {
+          "json": {
+           "event": "proposal.approved",
+           "org_id": "MOCK-ORG",
+           "data": {
+            "id": "MOCK-P-0003",
+            "code": "MOCK-2569-0001",
+            "type": "set_campaign_budget",
+            "customer_id": "0000000000"
+           }
+          },
+          "pairedItem": {
+           "item": 0
+          }
+         }
+        ]
+       ]
+      }
+     }
+    ],
+    "Workflow Config": [
+     {
+      "startTime": 1795597993771,
+      "executionIndex": 2,
+      "source": [
+       {
+        "previousNode": "Verify Signature",
+        "previousNodeOutput": 0,
+        "previousNodeRun": 0
+       }
+      ],
+      "hints": [],
+      "executionTime": 3,
+      "executionStatus": "success",
+      "data": {
+       "main": [
+        [
+         {
+          "json": {
+           "event": "proposal.approved",
+           "org_id": "MOCK-ORG",
+           "data": {
+            "id": "MOCK-P-0003",
+            "code": "MOCK-2569-0001",
+            "type": "set_campaign_budget",
+            "customer_id": "0000000000"
+           },
+           "smartboss_base_url": "https://YOUR-SMARTBOSS-DOMAIN",
+           "customer_id": "",
+           "login_customer_id": "",
+           "ads_api_version": "v26",
+           "confidence_threshold": 80,
+           "max_budget_change_pct": 100,
+           "min_days": 14,
+           "min_conversions": 15,
+           "supported_channel_types": "SEARCH,PERFORMANCE_MAX,SHOPPING,DISPLAY",
+           "kill_switch": false,
+           "trigger_source": "proposal.approved",
+           "debug_mode": true,
+           "mock_base_url": "http://localhost:5678/webhook/sb-mock",
+           "mock_scenario": "stale"
+          },
+          "pairedItem": {
+           "item": 0
+          }
+         }
+        ]
+       ]
+      }
+     }
+    ],
+    "Route Trigger": [
+     {
+      "startTime": 1795597993775,
+      "executionIndex": 3,
+      "source": [
+       {
+        "previousNode": "Workflow Config",
+        "previousNodeOutput": 0,
+        "previousNodeRun": 0
+       }
+      ],
+      "hints": [],
+      "executionTime": 2,
+      "executionStatus": "success",
+      "data": {
+       "main": [
+        [],
+        [],
+        [
+         {
+          "json": {
+           "event": "proposal.approved",
+           "org_id": "MOCK-ORG",
+           "data": {
+            "id": "MOCK-P-0003",
+            "code": "MOCK-2569-0001",
+            "type": "set_campaign_budget",
+            "customer_id": "0000000000"
+           },
+           "smartboss_base_url": "https://YOUR-SMARTBOSS-DOMAIN",
+           "customer_id": "",
+           "login_customer_id": "",
+           "ads_api_version": "v26",
+           "confidence_threshold": 80,
+           "max_budget_change_pct": 100,
+           "min_days": 14,
+           "min_conversions": 15,
+           "supported_channel_types": "SEARCH,PERFORMANCE_MAX,SHOPPING,DISPLAY",
+           "kill_switch": false,
+           "trigger_source": "proposal.approved",
+           "debug_mode": true,
+           "mock_base_url": "http://localhost:5678/webhook/sb-mock",
+           "mock_scenario": "stale"
+          },
+          "pairedItem": {
+           "item": 0
+          }
+         }
+        ],
+        []
+       ]
+      }
+     }
+    ],
+    "Claim Proposal": [
+     {
+      "startTime": 1795597993778,
+      "executionIndex": 4,
+      "source": [
+       {
+        "previousNode": "Route Trigger",
+        "previousNodeOutput": 2,
+        "previousNodeRun": 0
+       }
+      ],
+      "hints": [],
+      "executionTime": 85,
+      "executionStatus": "success",
+      "data": {
+       "main": [
+        [
+         {
+          "json": {
+           "ok": true,
+           "proposal": {
+            "id": "MOCK-P-0003",
+            "code": "MOCK-2569-0001",
+            "status": "executing",
+            "customer_id": "0000000000",
+            "type": "set_campaign_budget",
+            "campaign_id": "900001",
+            "campaign_name": "[MOCK] ค้นหา — แบรนด์",
+            "before": {
+             "amount": 1500
+            },
+            "proposed": {
+             "amount": 1800
+            },
+            "approved": {
+             "amount": 1800
+            },
+            "reason": "[MOCK] ROAS 6.2 แต่งบหมดเร็ว เสียการแสดงผล 38%",
+            "evidence": [
+             {
+              "label": "ความมั่นใจ Manager",
+              "value": "92%"
+             }
+            ],
+            "decided_by_name": "[MOCK] คุณสมชาย (ผู้จัดการการตลาด)",
+            "edited_by_approver": false
+           },
+           "_mock": true,
+           "_mock_note": "ข้อมูลจำลอง (MOCK) จาก Smartboss Ads - Mock API ไม่ใช่ข้อมูลจริง",
+           "_mock_scenario": "stale"
+          },
+          "pairedItem": {
+           "item": 0
+          }
+         }
+        ],
+        []
+       ]
+      }
+     }
+    ],
+    "Prepare Approved Change": [
+     {
+      "startTime": 1795597993864,
+      "executionIndex": 5,
+      "source": [
+       {
+        "previousNode": "Claim Proposal",
+        "previousNodeOutput": 0,
+        "previousNodeRun": 0
+       }
+      ],
+      "hints": [],
+      "executionTime": 4,
+      "executionStatus": "success",
+      "data": {
+       "main": [
+        [
+         {
+          "json": {
+           "source": "human",
+           "proposal_id": "MOCK-P-0003",
+           "customer_id": "0000000000",
+           "campaign_id": "900001",
+           "campaign_name": "[MOCK] ค้นหา — แบรนด์",
+           "before_amount": 1500,
+           "new_amount": 1800,
+           "confidence": 92,
+           "reason": "[MOCK] ROAS 6.2 แต่งบหมดเร็ว เสียการแสดงผล 38%",
+           "decided_by": "[MOCK] คุณสมชาย (ผู้จัดการการตลาด)"
+          },
+          "pairedItem": {
+           "item": 0
+          }
+         }
+        ]
+       ]
+      }
+     }
+    ],
+    "Kill Switch Off?": [
+     {
+      "startTime": 1795597993868,
+      "executionIndex": 6,
+      "source": [
+       {
+        "previousNode": "Prepare Approved Change",
+        "previousNodeOutput": 0,
+        "previousNodeRun": 0
+       }
+      ],
+      "hints": [],
+      "executionTime": 2,
+      "executionStatus": "success",
+      "data": {
+       "main": [
+        [
+         {
+          "json": {
+           "source": "human",
+           "proposal_id": "MOCK-P-0003",
+           "customer_id": "0000000000",
+           "campaign_id": "900001",
+           "campaign_name": "[MOCK] ค้นหา — แบรนด์",
+           "before_amount": 1500,
+           "new_amount": 1800,
+           "confidence": 92,
+           "reason": "[MOCK] ROAS 6.2 แต่งบหมดเร็ว เสียการแสดงผล 38%",
+           "decided_by": "[MOCK] คุณสมชาย (ผู้จัดการการตลาด)"
+          },
+          "pairedItem": {
+           "item": 0
+          }
+         }
+        ],
+        []
+       ]
+      }
+     }
+    ],
+    "Debug Mode? (Read Current)": [
+     {
+      "startTime": 1795597993870,
+      "executionIndex": 7,
+      "source": [
+       {
+        "previousNode": "Kill Switch Off?",
+        "previousNodeOutput": 0,
+        "previousNodeRun": 0
+       }
+      ],
+      "hints": [],
+      "executionTime": 1,
+      "executionStatus": "success",
+      "data": {
+       "main": [
+        [
+         {
+          "json": {
+           "source": "human",
+           "proposal_id": "MOCK-P-0003",
+           "customer_id": "0000000000",
+           "campaign_id": "900001",
+           "campaign_name": "[MOCK] ค้นหา — แบรนด์",
+           "before_amount": 1500,
+           "new_amount": 1800,
+           "confidence": 92,
+           "reason": "[MOCK] ROAS 6.2 แต่งบหมดเร็ว เสียการแสดงผล 38%",
+           "decided_by": "[MOCK] คุณสมชาย (ผู้จัดการการตลาด)"
+          },
+          "pairedItem": {
+           "item": 0
+          }
+         }
+        ],
+        []
+       ]
+      }
+     }
+    ],
+    "MOCK · Read Current Budget": [
+     {
+      "startTime": 1795597993871,
+      "executionIndex": 8,
+      "source": [
+       {
+        "previousNode": "Debug Mode? (Read Current)",
+        "previousNodeOutput": 0,
+        "previousNodeRun": 0
+       }
+      ],
+      "hints": [],
+      "executionTime": 96,
+      "executionStatus": "success",
+      "data": {
+       "main": [
+        [
+         {
+          "json": {
+           "results": [
+            {
+             "campaign": {
+              "id": "900001",
+              "campaignBudget": "customers/0000000000/campaignBudgets/900001"
+             },
+             "campaignBudget": {
+              "resourceName": "customers/0000000000/campaignBudgets/900001",
+              "amountMicros": "1650000000"
+             }
+            }
+           ],
+           "_mock": true,
+           "_mock_note": "ข้อมูลจำลอง (MOCK) แทน Google Ads API ไม่ใช่ข้อมูลจริง",
+           "_mock_scenario": "stale"
+          },
+          "pairedItem": {
+           "item": 0
+          }
+         }
+        ]
+       ]
+      }
+     }
+    ],
+    "Value Still Matches?": [
+     {
+      "startTime": 1795597993967,
+      "executionIndex": 9,
+      "source": [
+       {
+        "previousNode": "MOCK · Read Current Budget",
+        "previousNodeOutput": 0,
+        "previousNodeRun": 0
+       }
+      ],
+      "hints": [],
+      "executionTime": 2,
+      "executionStatus": "success",
+      "data": {
+       "main": [
+        [],
+        [
+         {
+          "json": {
+           "results": [
+            {
+             "campaign": {
+              "id": "900001",
+              "campaignBudget": "customers/0000000000/campaignBudgets/900001"
+             },
+             "campaignBudget": {
+              "resourceName": "customers/0000000000/campaignBudgets/900001",
+              "amountMicros": "1650000000"
+             }
+            }
+           ],
+           "_mock": true,
+           "_mock_note": "ข้อมูลจำลอง (MOCK) แทน Google Ads API ไม่ใช่ข้อมูลจริง",
+           "_mock_scenario": "stale"
+          },
+          "pairedItem": {
+           "item": 0
+          }
+         }
+        ]
+       ]
+      }
+     }
+    ],
+    "Result: Stale": [
+     {
+      "startTime": 1795597993969,
+      "executionIndex": 10,
+      "source": [
+       {
+        "previousNode": "Value Still Matches?",
+        "previousNodeOutput": 1,
+        "previousNodeRun": 0
+       }
+      ],
+      "hints": [],
+      "executionTime": 12,
+      "executionStatus": "success",
+      "data": {
+       "main": [
+        [
+         {
+          "json": {
+           "source": "human",
+           "proposal_id": "MOCK-P-0003",
+           "customer_id": "0000000000",
+           "campaign_id": "900001",
+           "campaign_name": "[MOCK] ค้นหา — แบรนด์",
+           "before_amount": 1500,
+           "new_amount": 1800,
+           "confidence": 92,
+           "decided_by": "[MOCK] คุณสมชาย (ผู้จัดการการตลาด)",
+           "current_amount": 1650,
+           "after_amount": 1650,
+           "status": "stale",
+           "error": "งบรายวันใน Google ตอนนี้ ฿1,650 ไม่ใช่ ฿1,500 แบบตอนเสนอ",
+           "resource_name": ""
+          },
+          "pairedItem": {
+           "item": 0
+          }
+         }
+        ]
+       ]
+      }
+     }
+    ],
+    "Write Audit Log": [
+     {
+      "startTime": 1795597993981,
+      "executionIndex": 11,
+      "source": [
+       {
+        "previousNode": "Result: Stale",
+        "previousNodeOutput": 0,
+        "previousNodeRun": 0
+       }
+      ],
+      "hints": [],
+      "executionTime": 39,
+      "executionStatus": "success",
+      "data": {
+       "main": [
+        [
+         {
+          "json": {
+           "event": "budget_change",
+           "source": "human",
+           "proposal_id": "MOCK-P-0003",
+           "campaign_id": "900001",
+           "campaign_name": "[MOCK] ค้นหา — แบรนด์",
+           "before_amount": 1500,
+           "after_amount": 1650,
+           "confidence": 92,
+           "decided_by": "[MOCK] คุณสมชาย (ผู้จัดการการตลาด)",
+           "status": "stale",
+           "note": "งบรายวันใน Google ตอนนี้ ฿1,650 ไม่ใช่ ฿1,500 แบบตอนเสนอ",
+           "is_mock": true,
+           "id": 83,
+           "createdAt": "2026-11-25T09:13:14.011Z",
+           "updatedAt": "2026-11-25T09:13:14.011Z"
+          },
+          "pairedItem": {
+           "item": 0
+          }
+         }
+        ]
+       ]
+      }
+     }
+    ],
+    "Route Outcome": [
+     {
+      "startTime": 1795597994020,
+      "executionIndex": 12,
+      "source": [
+       {
+        "previousNode": "Result: Stale",
+        "previousNodeOutput": 0,
+        "previousNodeRun": 0
+       }
+      ],
+      "hints": [],
+      "executionTime": 3,
+      "executionStatus": "success",
+      "data": {
+       "main": [
+        [
+         {
+          "json": {
+           "source": "human",
+           "proposal_id": "MOCK-P-0003",
+           "customer_id": "0000000000",
+           "campaign_id": "900001",
+           "campaign_name": "[MOCK] ค้นหา — แบรนด์",
+           "before_amount": 1500,
+           "new_amount": 1800,
+           "confidence": 92,
+           "decided_by": "[MOCK] คุณสมชาย (ผู้จัดการการตลาด)",
+           "current_amount": 1650,
+           "after_amount": 1650,
+           "status": "stale",
+           "error": "งบรายวันใน Google ตอนนี้ ฿1,650 ไม่ใช่ ฿1,500 แบบตอนเสนอ",
+           "resource_name": ""
+          },
+          "pairedItem": {
+           "item": 0
+          }
+         }
+        ],
+        [],
+        [],
+        []
+       ]
+      }
+     }
+    ],
+    "Report Result To Smartboss": [
+     {
+      "startTime": 1795597994024,
+      "executionIndex": 13,
+      "source": [
+       {
+        "previousNode": "Route Outcome",
+        "previousNodeOutput": 0,
+        "previousNodeRun": 0
+       }
+      ],
+      "hints": [],
+      "executionTime": 98,
+      "executionStatus": "success",
+      "data": {
+       "main": [
+        [
+         {
+          "json": {
+           "ok": true,
+           "id": "MOCK-P-0003",
+           "status": "stale",
+           "received": {
+            "status": "stale",
+            "error": "งบรายวันใน Google ตอนนี้ ฿1,650 ไม่ใช่ ฿1,500 แบบตอนเสนอ"
+           },
+           "_mock": true,
+           "_mock_note": "ข้อมูลจำลอง (MOCK) จาก Smartboss Ads - Mock API ไม่ใช่ข้อมูลจริง",
+           "_mock_scenario": "stale"
+          },
+          "pairedItem": {
+           "item": 0
+          }
+         }
+        ]
+       ]
+      }
+     }
+    ]
+   },
+   "pinData": {
+    "Smartboss Webhook": [
+     {
+      "json": {
+       "headers": {
+        "content-type": "application/json",
+        "x-smartboss-event": "proposal.approved",
+        "x-smartboss-timestamp": "1795597988",
+        "x-smartboss-signature": "sha256=df2df7c6835c4a569a2f552ee65c6b9580e4047f30b87f0b3153186eb514c24f"
+       },
+       "query": {},
+       "body": {
+        "event": "proposal.approved",
+        "org_id": "MOCK-ORG",
+        "sent_at": "2026-11-25T09:13:08.000Z",
+        "_mock": true,
+        "data": {
+         "id": "MOCK-P-0003",
+         "code": "MOCK-2569-0001",
+         "type": "set_campaign_budget",
+         "customer_id": "0000000000"
+        }
+       }
+      },
+      "pairedItem": {
+       "item": 0
+      }
+     }
+    ]
+   },
+   "lastNodeExecuted": "Report Result To Smartboss"
+  }
+ }
+}

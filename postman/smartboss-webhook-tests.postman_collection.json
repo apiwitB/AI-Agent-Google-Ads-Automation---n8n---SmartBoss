@@ -1,0 +1,311 @@
+{
+  "info": {
+    "name": "Smartboss Ads Agent v2 - Webhook tests (MOCK)",
+    "description": "ส่ง webhook แบบ SmartBoss เข้า workflow Smartboss Ads Agent v2 ทุก request เซ็นลายเซ็นอัตโนมัติใน pre-request script\n\nก่อนส่ง: ใน n8n เปิด node Smartboss Webhook แล้วกด Listen for test event (test URL รับได้ทีละ 1 request)",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "event": [
+    {
+      "listen": "prerequest",
+      "script": {
+        "type": "text/javascript",
+        "exec": [
+          "// เซ็นลายเซ็นแบบเดียวกับ SmartBoss: hex(HMAC_SHA256(secret, \"<timestamp>.<raw body>\"))",
+          "const secret = pm.environment.get('webhook_secret') || pm.collectionVariables.get('webhook_secret');",
+          "if (!secret) { throw new Error('ใส่ webhook_secret ก่อน (ค่า SMARTBOSS_WEBHOOK_SECRET ใน D:\\\\n8n\\\\.env)'); }",
+          "const raw = pm.variables.replaceIn(pm.request.body && pm.request.body.raw ? pm.request.body.raw : '');",
+          "const mode = (pm.request.headers.get('X-Test-Sign') || 'valid').toLowerCase();",
+          "let ts = Math.floor(Date.now() / 1000);",
+          "if (mode === 'old') { ts -= 600; }",
+          "let sig = 'sha256=' + CryptoJS.HmacSHA256(ts + '.' + raw, secret).toString(CryptoJS.enc.Hex);",
+          "if (mode === 'forged') { sig = 'sha256=' + '0'.repeat(64); }",
+          "let event = '';",
+          "try { event = JSON.parse(raw).event || ''; } catch (e) {}",
+          "pm.request.headers.upsert({ key: 'X-Smartboss-Event', value: event });",
+          "pm.request.headers.upsert({ key: 'X-Smartboss-Timestamp', value: String(ts) });",
+          "pm.request.headers.upsert({ key: 'X-Smartboss-Signature', value: sig });",
+          "pm.request.headers.remove('X-Test-Sign');"
+        ]
+      }
+    },
+    {
+      "listen": "test",
+      "script": {
+        "type": "text/javascript",
+        "exec": [
+          "pm.test('n8n รับ webhook แล้ว (HTTP 200)', function () {",
+          "  pm.expect(pm.response.code, 'ถ้าได้ 404 แปลว่ายังไม่ได้กด Listen for test event ใน n8n').to.eql(200);",
+          "});"
+        ]
+      }
+    }
+  ],
+  "variable": [
+    {
+      "key": "base_url",
+      "value": "http://localhost:5678"
+    },
+    {
+      "key": "webhook_path",
+      "value": "webhook-test/smartboss-ads-agent-v2"
+    }
+  ],
+  "item": [
+    {
+      "name": "1 Approve ตามที่เสนอ",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"event\": \"proposal.approved\",\n  \"org_id\": \"MOCK-ORG\",\n  \"sent_at\": \"2026-11-25T09:00:00.000Z\",\n  \"_mock\": true,\n  \"data\": {\n    \"id\": \"MOCK-P-0001\",\n    \"code\": \"MOCK-2569-0001\",\n    \"type\": \"set_campaign_budget\",\n    \"customer_id\": \"0000000000\"\n  }\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        },
+        "url": {
+          "raw": "{{base_url}}/{{webhook_path}}",
+          "host": [
+            "{{base_url}}"
+          ],
+          "path": [
+            "{{webhook_path}}"
+          ]
+        },
+        "description": "ตั้ง mock_scenario = human ก่อน\nคาดหวัง: Claim → ฿1,500 → ฿2,400 → applied · Report Result status applied · Audit Log source human"
+      }
+    },
+    {
+      "name": "2 Approve แต่คนแก้ตัวเลขเป็น 2,000",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"event\": \"proposal.approved\",\n  \"org_id\": \"MOCK-ORG\",\n  \"sent_at\": \"2026-11-25T09:00:00.000Z\",\n  \"_mock\": true,\n  \"data\": {\n    \"id\": \"MOCK-P-EDIT-0002\",\n    \"code\": \"MOCK-2569-0002\",\n    \"type\": \"set_campaign_budget\",\n    \"customer_id\": \"0000000000\"\n  }\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        },
+        "url": {
+          "raw": "{{base_url}}/{{webhook_path}}",
+          "host": [
+            "{{base_url}}"
+          ],
+          "path": [
+            "{{webhook_path}}"
+          ]
+        },
+        "description": "ตั้ง mock_scenario = human\nid มีคำว่า EDIT → mock ตอบ approved.amount = 2000\nคาดหวัง: Prepare Approved Change ใช้ new_amount 2000 (ไม่ใช่ 2400) → applied ฿2,000"
+      }
+    },
+    {
+      "name": "3 Approve แต่ค่าใน Google เปลี่ยนแล้ว",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"event\": \"proposal.approved\",\n  \"org_id\": \"MOCK-ORG\",\n  \"sent_at\": \"2026-11-25T09:00:00.000Z\",\n  \"_mock\": true,\n  \"data\": {\n    \"id\": \"MOCK-P-0003\",\n    \"code\": \"MOCK-2569-0003\",\n    \"type\": \"set_campaign_budget\",\n    \"customer_id\": \"0000000000\"\n  }\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        },
+        "url": {
+          "raw": "{{base_url}}/{{webhook_path}}",
+          "host": [
+            "{{base_url}}"
+          ],
+          "path": [
+            "{{webhook_path}}"
+          ]
+        },
+        "description": "ตั้ง mock_scenario = stale\nคาดหวัง: ค่าจริง ฿1,650 ไม่ตรง ฿1,500 → ไม่ปรับ → Result: Stale → Report Result status stale"
+      }
+    },
+    {
+      "name": "4 Approve แต่จอง (claim) ไม่ได้",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"event\": \"proposal.approved\",\n  \"org_id\": \"MOCK-ORG\",\n  \"sent_at\": \"2026-11-25T09:00:00.000Z\",\n  \"_mock\": true,\n  \"data\": {\n    \"id\": \"MOCK-P-409-0004\",\n    \"code\": \"MOCK-2569-0004\",\n    \"type\": \"set_campaign_budget\",\n    \"customer_id\": \"0000000000\"\n  }\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        },
+        "url": {
+          "raw": "{{base_url}}/{{webhook_path}}",
+          "host": [
+            "{{base_url}}"
+          ],
+          "path": [
+            "{{webhook_path}}"
+          ]
+        },
+        "description": "mock_scenario อะไรก็ได้\nid มี 409 → mock ตอบ HTTP 409\nคาดหวัง: Claim Proposal ออกทาง error → Log Claim Refused · ไม่มี node แตะงบทำงาน"
+      }
+    },
+    {
+      "name": "5 Reject",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"event\": \"proposal.rejected\",\n  \"org_id\": \"MOCK-ORG\",\n  \"sent_at\": \"2026-11-25T09:00:00.000Z\",\n  \"_mock\": true,\n  \"data\": {\n    \"id\": \"MOCK-P-0005\",\n    \"code\": \"MOCK-2569-0005\",\n    \"type\": \"set_campaign_budget\",\n    \"customer_id\": \"0000000000\",\n    \"reason\": \"[MOCK] เพิ่มทีเดียว 60% มากไป ขอดูผลที่ +20% ก่อน\"\n  }\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        },
+        "url": {
+          "raw": "{{base_url}}/{{webhook_path}}",
+          "host": [
+            "{{base_url}}"
+          ],
+          "path": [
+            "{{webhook_path}}"
+          ]
+        },
+        "description": "mock_scenario อะไรก็ได้\nคาดหวัง: Route Trigger → rejected → Close Rejected Proposal บันทึกเหตุผล ไม่แตะ Google Ads"
+      }
+    },
+    {
+      "name": "6 Ping (ปุ่มทดสอบในหน้าการเชื่อมต่อ)",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"event\": \"ping\",\n  \"org_id\": \"MOCK-ORG\",\n  \"sent_at\": \"2026-11-25T09:00:00.000Z\",\n  \"_mock\": true,\n  \"data\": {\n    \"message\": \"[MOCK] ทดสอบการเชื่อมต่อ\"\n  }\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        },
+        "url": {
+          "raw": "{{base_url}}/{{webhook_path}}",
+          "host": [
+            "{{base_url}}"
+          ],
+          "path": [
+            "{{webhook_path}}"
+          ]
+        },
+        "description": "คาดหวัง: ผ่าน Verify Signature แล้ว Route Trigger ไม่ออกทางไหน (จบเงียบ)"
+      }
+    },
+    {
+      "name": "7 ลายเซ็นปลอม",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          },
+          {
+            "key": "X-Test-Sign",
+            "value": "forged"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"event\": \"proposal.approved\",\n  \"org_id\": \"MOCK-ORG\",\n  \"sent_at\": \"2026-11-25T09:00:00.000Z\",\n  \"_mock\": true,\n  \"data\": {\n    \"id\": \"MOCK-P-FORGED\",\n    \"code\": \"MOCK-2569-0007\",\n    \"type\": \"set_campaign_budget\",\n    \"customer_id\": \"0000000000\"\n  }\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        },
+        "url": {
+          "raw": "{{base_url}}/{{webhook_path}}",
+          "host": [
+            "{{base_url}}"
+          ],
+          "path": [
+            "{{webhook_path}}"
+          ]
+        },
+        "description": "header X-Test-Sign = forged ทำให้ส่งลายเซ็นผิด\nคาดหวัง: Verify Signature แดง 'ลายเซ็น webhook ไม่ถูกต้องหรือเก่าเกิน 5 นาที'"
+      }
+    },
+    {
+      "name": "8 Timestamp เก่าเกิน 5 นาที",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          },
+          {
+            "key": "X-Test-Sign",
+            "value": "old"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"event\": \"proposal.approved\",\n  \"org_id\": \"MOCK-ORG\",\n  \"sent_at\": \"2026-11-25T09:00:00.000Z\",\n  \"_mock\": true,\n  \"data\": {\n    \"id\": \"MOCK-P-OLD\",\n    \"code\": \"MOCK-2569-0008\",\n    \"type\": \"set_campaign_budget\",\n    \"customer_id\": \"0000000000\"\n  }\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        },
+        "url": {
+          "raw": "{{base_url}}/{{webhook_path}}",
+          "host": [
+            "{{base_url}}"
+          ],
+          "path": [
+            "{{webhook_path}}"
+          ]
+        },
+        "description": "header X-Test-Sign = old ทำให้ timestamp ย้อนหลัง 10 นาที (ลายเซ็นถูกต้อง)\nคาดหวัง: Verify Signature แดง (กันยิงซ้ำด้วย request เก่า)"
+      }
+    }
+  ]
+}

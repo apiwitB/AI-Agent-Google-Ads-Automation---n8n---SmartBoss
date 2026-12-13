@@ -1,0 +1,796 @@
+openapi: 3.1.0
+info:
+  title: Smartboss Ads API (n8n ↔ Smartboss)
+  version: "1.0"
+  description: |
+    API ทั้งหมดที่ n8n ใช้คุยกับโมดูล Google Ads ของ Smartboss (อัปเดต 17 พ.ย. 2569)
+    สร้างจาก `docs/smartboss-ads-api.md` ฟิลด์ที่เอกสารไม่ได้ระบุรูปแบบ response จะเป็น object ทั่วไป
+    และมีหมายเหตุกำกับ ต้องเทียบกับของจริงเมื่อได้ token
+
+    - Smartboss **ไม่เรียก Google Ads เอง** และไม่ถือ token ของ Google
+    - n8n → Smartboss: `Authorization: Bearer sbads_…`
+    - Smartboss → n8n: webhook เซ็น HMAC-SHA256 (ดูหัวข้อ webhooks ท้ายไฟล์)
+    - ทุกคำขอที่ใช้ token นับเป็นสัญญาณว่า n8n ออนไลน์ (เงียบเกิน 15 นาที แดชบอร์ดขึ้น "ออฟไลน์")
+    - ข้อผิดพลาดตอบ `{ "ok": false, "error": "ข้อความภาษาไทย" }`
+servers:
+  - url: https://YOUR-SMARTBOSS-DOMAIN
+    description: โดเมนของ Smartboss (ดูที่หน้า Google Ads › การเชื่อมต่อ n8n)
+security:
+  - bearerAuth: []
+tags:
+  - name: Status
+    description: สถานะการเชื่อมต่อ
+  - name: Ingest
+    description: ส่งข้อมูลโฆษณาเข้า Smartboss (ย้อนหลัง 30 วันทุกรอบ upsert ทับ ส่งซ้ำได้)
+  - name: Read
+    description: ข้อมูลให้ AI อ่าน (ตัวเลขคิดโดย Rule Engine ของ Smartboss แล้ว)
+  - name: Summaries
+    description: บทสรุปจาก AI
+  - name: Proposals
+    description: คำขอปรับ pending → approved → executing → applied | failed | stale
+  - name: Group chat
+    description: กลุ่มแชท "Ads Agent" (กลุ่มเดียวต่อบริษัท)
+paths:
+  /api/agent/ads/heartbeat:
+    post:
+      tags: [Status]
+      summary: บอกว่า n8n ยังออนไลน์
+      description: แนะนำ Schedule Trigger ทุก 5 นาที ข้อมูลที่ส่งโชว์ที่หน้าการเชื่อมต่อ
+      operationId: heartbeat
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                version: { type: string, example: "1.0" }
+                workflow: { type: string, example: ads-daily }
+      responses:
+        "200": { $ref: "#/components/responses/Ok" }
+        "401": { $ref: "#/components/responses/Error" }
+  /api/agent/ads/accounts:
+    get:
+      tags: [Ingest]
+      summary: รายชื่อบัญชี
+      operationId: listAccounts
+      description: เอกสารระบุว่า GET = รายชื่อบัญชี (รูปแบบ response ไม่ได้ระบุ)
+      responses:
+        "200": { $ref: "#/components/responses/Generic" }
+        "401": { $ref: "#/components/responses/Error" }
+    post:
+      tags: [Ingest]
+      summary: ส่งรายชื่อบัญชี (ขั้นแรกของรอบ ingest)
+      operationId: upsertAccounts
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [accounts]
+              properties:
+                accounts:
+                  type: array
+                  items: { $ref: "#/components/schemas/Account" }
+      responses:
+        "200": { $ref: "#/components/responses/Generic" }
+        "400": { $ref: "#/components/responses/Error" }
+        "401": { $ref: "#/components/responses/Error" }
+  /api/agent/ads/ingest/campaigns:
+    post:
+      tags: [Ingest]
+      summary: ส่งข้อมูลแคมเปญรายวัน
+      operationId: ingestCampaigns
+      description: |
+        GAQL ที่ได้ฟิลด์ครบ: `campaign` + `campaign_budget.amount_micros` + `segments.date` + metrics
+        (impressions, clicks, cost_micros, conversions, conversions_value, search_impression_share,
+        search_budget_lost_impression_share, search_rank_lost_impression_share,
+        top_impression_percentage, absolute_top_impression_percentage) `WHERE segments.date DURING LAST_30_DAYS`
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/IngestCampaigns" }
+      responses:
+        "200": { $ref: "#/components/responses/Generic" }
+        "400": { $ref: "#/components/responses/Error" }
+        "401": { $ref: "#/components/responses/Error" }
+  /api/agent/ads/ingest/ad-groups:
+    post:
+      tags: [Ingest]
+      summary: ส่งข้อมูลกลุ่มโฆษณารายวัน
+      operationId: ingestAdGroups
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/IngestAdGroups" }
+      responses:
+        "200": { $ref: "#/components/responses/Generic" }
+        "400": { $ref: "#/components/responses/Error" }
+        "401": { $ref: "#/components/responses/Error" }
+  /api/agent/ads/ingest/keywords:
+    post:
+      tags: [Ingest]
+      summary: ส่งข้อมูลคีย์เวิร์ดรายวัน (จาก keyword_view)
+      operationId: ingestKeywords
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/IngestKeywords" }
+      responses:
+        "200": { $ref: "#/components/responses/Generic" }
+        "400": { $ref: "#/components/responses/Error" }
+        "401": { $ref: "#/components/responses/Error" }
+  /api/agent/ads/ingest/search-terms:
+    post:
+      tags: [Ingest]
+      summary: ส่งข้อมูลคำค้นหารายวัน (จาก search_term_view)
+      description: แถวซ้ำ Smartboss รวมให้เอง
+      operationId: ingestSearchTerms
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/IngestSearchTerms" }
+      responses:
+        "200": { $ref: "#/components/responses/Generic" }
+        "400": { $ref: "#/components/responses/Error" }
+        "401": { $ref: "#/components/responses/Error" }
+  /api/agent/ads/ingest/complete:
+    post:
+      tags: [Ingest]
+      summary: ปิดรอบ ingest
+      description: สำเร็จแล้ว "ข้อมูลล่าสุดจาก n8n" บนทุกหน้าจะเปลี่ยน
+      operationId: ingestComplete
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/IngestComplete" }
+      responses:
+        "200": { $ref: "#/components/responses/Generic" }
+        "400": { $ref: "#/components/responses/Error" }
+        "401": { $ref: "#/components/responses/Error" }
+  /api/agent/ads/report:
+    get:
+      tags: [Read]
+      summary: รายงานรวมที่ Rule Engine คิดแล้ว
+      description: |
+        คืน: account, period, compare, goal, benchmarks, rules, totals (+% เปลี่ยน), daily, campaigns,
+        ad_groups, keywords, wasted_search_terms, rule_findings ใช้ `*_status` และ `rule_findings` ได้เลย
+        (โครงสร้างละเอียดไม่ได้ระบุในเอกสาร)
+      operationId: getReport
+      parameters:
+        - { name: customer_id, in: query, schema: { type: string } }
+        - { name: from, in: query, description: "ไม่ส่ง = 7 วันล่าสุดถึงเมื่อวาน", schema: { type: string, format: date } }
+        - { name: to, in: query, schema: { type: string, format: date } }
+        - name: compare
+          in: query
+          description: "`previous` (ค่าเริ่มต้น) | `none` | `YYYY-MM-DD,YYYY-MM-DD`"
+          schema: { type: string, default: previous }
+      responses:
+        "200": { $ref: "#/components/responses/Generic" }
+        "401": { $ref: "#/components/responses/Error" }
+  /api/agent/ads/search-terms:
+    get:
+      tags: [Read]
+      summary: คำค้นหา (กรองได้)
+      description: 'ตัวอย่าง "ใช้เงินแต่ไม่มี conversion": `?min_clicks=10&max_conversions=0&sort=cost`'
+      operationId: getSearchTerms
+      parameters:
+        - { name: customer_id, in: query, schema: { type: string } }
+        - { name: from, in: query, schema: { type: string, format: date } }
+        - { name: to, in: query, schema: { type: string, format: date } }
+        - { name: campaign_id, in: query, schema: { type: string } }
+        - { name: ad_group_id, in: query, schema: { type: string } }
+        - { name: min_clicks, in: query, schema: { type: integer } }
+        - { name: max_conversions, in: query, schema: { type: number } }
+        - { name: contains, in: query, schema: { type: string } }
+        - name: sort
+          in: query
+          schema: { type: string, enum: [cost, clicks, impressions, conversions] }
+        - { name: limit, in: query, schema: { type: integer, maximum: 500 } }
+      responses:
+        "200": { $ref: "#/components/responses/Generic" }
+        "401": { $ref: "#/components/responses/Error" }
+  /api/agent/ads/settings:
+    get:
+      tags: [Read]
+      summary: เกณฑ์ KPI กฎ เป้าหมาย และนโยบายคำขอปรับ
+      description: |
+        เกณฑ์ KPI · กฎ · เป้าหมายธุรกิจ (target CPA, บริบทธุรกิจ) ·
+        **นโยบายคำขอปรับ** (allowed_types, max_change_pct, proposal_expiry_hours, self_approve)
+        AI ควรอ่านก่อนเสนอทุกครั้ง
+      operationId: getSettings
+      responses:
+        "200": { $ref: "#/components/responses/Generic" }
+        "401": { $ref: "#/components/responses/Error" }
+  /api/agent/ads/summaries:
+    post:
+      tags: [Summaries]
+      summary: ส่งบทสรุปจาก AI ขึ้นแดชบอร์ด
+      description: "`notify: true` = ส่งเข้ากลุ่ม Ads Agent ด้วย"
+      operationId: postSummary
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/Summary" }
+      responses:
+        "200":
+          description: สำเร็จ
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  ok: { type: boolean }
+                  id: { type: string }
+                  chat_message_id: { type: string }
+        "400": { $ref: "#/components/responses/Error" }
+        "401": { $ref: "#/components/responses/Error" }
+  /api/agent/ads/proposals:
+    get:
+      tags: [Proposals]
+      summary: รายการคำขอ
+      description: |
+        ใช้ 2 แบบ: ประวัติให้ AI เรียนรู้ (`status=applied,rejected` มี `decision_note` = เหตุผลที่คนปฏิเสธ
+        และ `measurement` = ผลหลังปรับ) และตามเก็บงานค้าง (`status=approved`)
+        (key ของรายการใน response ไม่ได้ระบุในเอกสาร workflow ปัจจุบันเดาว่าเป็น `proposals`)
+      operationId: listProposals
+      parameters:
+        - name: status
+          in: query
+          description: คั่นด้วยจุลภาค
+          schema: { type: string, example: "applied,rejected" }
+        - { name: since, in: query, schema: { type: string, format: date-time } }
+        - { name: customer_id, in: query, schema: { type: string } }
+        - { name: limit, in: query, schema: { type: integer, maximum: 200 } }
+      responses:
+        "200": { $ref: "#/components/responses/Generic" }
+        "401": { $ref: "#/components/responses/Error" }
+    post:
+      tags: [Proposals]
+      summary: สร้างคำขอปรับ (การ์ดเข้ากลุ่มแชท)
+      description: |
+        การ์ดใบเดียวเข้ากลุ่ม (`group_members = 0` แปลว่ายังไม่มีใครในกลุ่ม)
+        งบ/bid ต้องส่ง **ค่าเดิม** (`before`) เสมอ ใช้ตรวจเพดาน % ของบริษัท (ค่าเริ่มต้น 30%)
+        คนพิมพ์สั่งบอท: `source: command` + `requested_by_user_id`
+      operationId: createProposal
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/ProposalCreate" }
+            examples:
+              budget:
+                summary: ปรับงบรายวัน
+                value:
+                  customer_id: "8969288097"
+                  type: set_campaign_budget
+                  campaign_id: "2214"
+                  campaign_name: Pattaya Pool Villa
+                  before: { amount: 1500 }
+                  proposed: { amount: 1800 }
+                  reason: เสีย impression share เพราะงบ 18.4% เกินเกณฑ์ 10% และ CPA ฿58 ดีกว่าเป้า
+                  evidence:
+                    - { label: budget lost IS, value: 18.4% }
+                    - { label: CPA 7 วัน, value: ฿58 }
+                  risk: medium
+                  expected_impact: conversion เพิ่ม ~10%
+                  source: ai
+      responses:
+        "200":
+          description: สร้างสำเร็จ
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  ok: { type: boolean }
+                  id: { type: string }
+                  code: { type: string, example: ADS-2569-0001 }
+                  status: { type: string, example: pending }
+                  group_members: { type: integer }
+        "400":
+          description: ผิดนโยบาย (ชนิดไม่เปิด / เกินเพดาน / ข้อมูลไม่ครบ)
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Error" }
+        "409":
+          description: มีคำขอแบบเดียวกันค้างอยู่
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: "#/components/schemas/Error"
+                  - type: object
+                    properties:
+                      existing_id: { type: string }
+        "401": { $ref: "#/components/responses/Error" }
+  /api/agent/ads/proposals/{id}:
+    get:
+      tags: [Proposals]
+      summary: สถานะปัจจุบันเต็มของคำขอ
+      operationId: getProposal
+      parameters:
+        - { $ref: "#/components/parameters/ProposalId" }
+      responses:
+        "200": { $ref: "#/components/responses/Generic" }
+        "404": { $ref: "#/components/responses/Error" }
+        "401": { $ref: "#/components/responses/Error" }
+  /api/agent/ads/proposals/{id}/claim:
+    post:
+      tags: [Proposals]
+      summary: จองสิทธิ์ยิง (approved → executing)
+      description: |
+        **ต้องเรียกก่อนแตะ Google Ads ทุกครั้ง** ใช้ `proposal.approved` เสมอ ไม่ใช่ `proposed`
+        (คนอาจแก้ตัวเลขหรือติ๊กคำออก) 409 = ยังไม่อนุมัติ / มีรอบอื่นจองแล้ว / ถูกปฏิเสธ / หมดอายุ → **ห้ามยิง**
+      operationId: claimProposal
+      parameters:
+        - { $ref: "#/components/parameters/ProposalId" }
+      responses:
+        "200":
+          description: จองสำเร็จ
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  ok: { type: boolean }
+                  proposal:
+                    type: object
+                    description: คำขอเต็ม ใช้ฟิลด์ `approved` (โครงสร้างละเอียดไม่ได้ระบุในเอกสาร)
+                    additionalProperties: true
+        "409":
+          description: ห้ามยิง
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Error" }
+        "401": { $ref: "#/components/responses/Error" }
+  /api/agent/ads/proposals/{id}/result:
+    post:
+      tags: [Proposals]
+      summary: รายงานผลการยิง
+      description: |
+        `stale` = ค่าจริงใน Google ไม่ตรง `before` (ไม่ยิง) ล้มเหลว/stale บอทโพสต์ในกลุ่มและแท็กคนที่อนุมัติ
+      operationId: reportResult
+      parameters:
+        - { $ref: "#/components/parameters/ProposalId" }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/ProposalResult" }
+            examples:
+              applied:
+                value: { status: applied, result: { resource_names: ["customers/…/adGroupCriteria/…"] } }
+              stale:
+                value: { status: stale, error: "งบรายวันใน Google ตอนนี้ ฿2,000 ไม่ใช่ ฿1,500 แบบตอนเสนอ" }
+              failed:
+                value: { status: failed, error: ข้อความ error จาก Google }
+      responses:
+        "200": { $ref: "#/components/responses/Generic" }
+        "400": { $ref: "#/components/responses/Error" }
+        "401": { $ref: "#/components/responses/Error" }
+  /api/agent/ads/proposals/{id}/measurement:
+    post:
+      tags: [Proposals]
+      summary: ส่งผลวัด 7 / 14 วันหลังปรับ
+      description: เฉพาะคำขอที่ applied ขึ้นในการ์ดเดิม ส่งซ้ำวันเดียวกันได้ ทับของเดิม
+      operationId: postMeasurement
+      parameters:
+        - { $ref: "#/components/parameters/ProposalId" }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/Measurement" }
+      responses:
+        "200": { $ref: "#/components/responses/Generic" }
+        "400": { $ref: "#/components/responses/Error" }
+        "401": { $ref: "#/components/responses/Error" }
+  /api/agent/ads/group:
+    get:
+      tags: [Group chat]
+      summary: สมาชิกกลุ่มตอนนี้ (= คนที่อนุมัติได้)
+      operationId: getGroup
+      responses:
+        "200":
+          description: สำเร็จ
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  channel_id: { type: string, example: "adsbot-<org_id>" }
+                  members:
+                    type: array
+                    items:
+                      type: object
+                      properties:
+                        user_id: { type: string }
+                        name: { type: string }
+        "401": { $ref: "#/components/responses/Error" }
+  /api/agent/ads/messages:
+    post:
+      tags: [Group chat]
+      summary: โพสต์ข้อความเข้ากลุ่ม
+      description: |
+        `reply_to_message_id` = ตอบกลับข้อความนั้น · `mention_user_ids` = แท็ก (เด้งหาคนนั้นแม้ปิดเสียงกลุ่ม
+        แท็กได้เฉพาะสมาชิก) · ไม่เกิน 4,000 ตัวอักษร
+      operationId: postMessage
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [text]
+              properties:
+                text: { type: string, maxLength: 4000 }
+                reply_to_message_id: { type: string }
+                mention_user_ids:
+                  type: array
+                  items: { type: string }
+      responses:
+        "200":
+          description: สำเร็จ
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  ok: { type: boolean }
+                  message_id: { type: string }
+                  members: { type: integer }
+        "400": { $ref: "#/components/responses/Error" }
+        "401": { $ref: "#/components/responses/Error" }
+  /api/agent/ads/typing:
+    post:
+      tags: [Group chat]
+      summary: ขึ้น "Ads Agent กำลังพิมพ์…" ไม่กี่วินาที
+      description: ไม่ต้องมี body ส่งซ้ำระหว่าง AI คิดได้
+      operationId: typing
+      responses:
+        "200": { $ref: "#/components/responses/Ok" }
+        "401": { $ref: "#/components/responses/Error" }
+
+webhooks:
+  smartbossEvent:
+    post:
+      summary: Smartboss → n8n (ปลายทางคือ Webhook URL ที่ตั้งในหน้าการเชื่อมต่อ)
+      description: |
+        Smartboss ส่ง **ครั้งเดียว ไม่ลองซ้ำ** (เครื่อง n8n อาจปิดอยู่) จึงต้องมีงานตามเก็บ
+        `GET /proposals?status=approved` ตอนเริ่ม + ทุก 5 นาที ถ้าส่ง `bot.message` ไม่ถึง
+        บอทตอบในกลุ่มเองว่า "ตอนนี้ติดต่อ n8n ไม่ได้"
+
+        **ตรวจลายเซ็นก่อนทำอะไร:** `hex(HMAC_SHA256(secret, "<timestamp>.<raw body>"))` ต้องตรงกับหลัง `sha256=`
+        และ timestamp ไม่เก่าเกิน 5 นาที
+      operationId: smartbossWebhook
+      security: []
+      parameters:
+        - name: X-Smartboss-Event
+          in: header
+          required: true
+          schema: { type: string, enum: [bot.message, proposal.approved, proposal.rejected, ping] }
+        - name: X-Smartboss-Timestamp
+          in: header
+          required: true
+          description: Unix timestamp (วินาที)
+          schema: { type: string, example: "1763362800" }
+        - name: X-Smartboss-Signature
+          in: header
+          required: true
+          schema: { type: string, example: "sha256=<hex>" }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/WebhookEnvelope" }
+            examples:
+              approved:
+                value:
+                  event: proposal.approved
+                  org_id: org-1
+                  sent_at: "2026-11-17T06:00:00Z"
+                  data: { id: prop-1, code: ADS-2569-0001, type: add_negative_keywords, customer_id: "896-928-8097" }
+              message:
+                value:
+                  event: bot.message
+                  org_id: org-1
+                  sent_at: "2026-11-17T06:00:00Z"
+                  data: { user_id: u1, user_name: คุณกฤษ, message_id: m1, text: สรุปยอดเมื่อวาน, can_approve: true }
+      responses:
+        "200":
+          description: ตอบ 200 ทันที (รวมถึง ping จากปุ่มทดสอบ)
+
+components:
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+      description: "`sbads_…` ออกที่หน้า Google Ads › การเชื่อมต่อ n8n (ผู้ดูแลระบบ) ผูกกับบริษัทเดียว ตัวเต็มแสดงครั้งเดียว ยกเลิกได้ทันที ใน n8n ใช้ credential แบบ Header Auth (Name `Authorization`, Value `Bearer sbads_…`)"
+  parameters:
+    ProposalId:
+      name: id
+      in: path
+      required: true
+      schema: { type: string }
+  responses:
+    Ok:
+      description: สำเร็จ
+      content:
+        application/json:
+          schema:
+            type: object
+            properties:
+              ok: { type: boolean }
+    Generic:
+      description: สำเร็จ (เอกสารไม่ได้ระบุรูปแบบ response ละเอียด)
+      content:
+        application/json:
+          schema:
+            type: object
+            additionalProperties: true
+    Error:
+      description: ผิดพลาด HTTP 400 / 401 / 403 / 404 / 409
+      content:
+        application/json:
+          schema: { $ref: "#/components/schemas/Error" }
+  schemas:
+    Error:
+      type: object
+      properties:
+        ok: { type: boolean, example: false }
+        error: { type: string, description: ข้อความภาษาไทย }
+    Account:
+      type: object
+      required: [customer_id]
+      properties:
+        customer_id: { type: string, example: "896-928-8097" }
+        name: { type: string }
+        currency_code: { type: string, example: THB }
+        time_zone: { type: string, example: Asia/Bangkok }
+    Metrics:
+      type: object
+      description: |
+        เงิน: ส่ง `cost` เป็นหน่วยเงิน หรือ `cost_micros` ตามที่ Google ส่งมาก็ได้ (หารล้านให้)
+      properties:
+        impressions: { type: integer }
+        clicks: { type: integer }
+        cost: { type: number, description: หน่วยเงิน }
+        cost_micros: { type: integer, format: int64 }
+        conversions: { type: number }
+        conversions_value: { type: number }
+    CampaignRow:
+      allOf:
+        - $ref: "#/components/schemas/Metrics"
+        - type: object
+          required: [campaign_id, date]
+          properties:
+            campaign_id: { type: string }
+            name: { type: string }
+            status: { type: string, example: ENABLED }
+            channel_type: { type: string, example: SEARCH }
+            daily_budget: { type: number }
+            daily_budget_micros: { type: integer, format: int64 }
+            date: { type: string, format: date }
+            search_impr_share: { type: number, minimum: 0, maximum: 1 }
+            search_budget_lost_is: { type: number, minimum: 0, maximum: 1 }
+            search_rank_lost_is: { type: number, minimum: 0, maximum: 1 }
+            top_impr_pct: { type: number, minimum: 0, maximum: 1 }
+            abs_top_impr_pct: { type: number, minimum: 0, maximum: 1 }
+    AdGroupRow:
+      allOf:
+        - $ref: "#/components/schemas/Metrics"
+        - type: object
+          required: [ad_group_id, campaign_id, date]
+          properties:
+            ad_group_id: { type: string }
+            campaign_id: { type: string }
+            name: { type: string }
+            status: { type: string }
+            date: { type: string, format: date }
+            top_impr_pct: { type: number }
+            abs_top_impr_pct: { type: number }
+    KeywordRow:
+      allOf:
+        - $ref: "#/components/schemas/Metrics"
+        - type: object
+          required: [criterion_id, ad_group_id, date]
+          properties:
+            criterion_id: { type: string }
+            ad_group_id: { type: string }
+            text: { type: string }
+            match_type: { type: string, enum: [EXACT, PHRASE, BROAD] }
+            date: { type: string, format: date }
+    SearchTermRow:
+      allOf:
+        - $ref: "#/components/schemas/Metrics"
+        - type: object
+          required: [search_term, ad_group_id, date]
+          properties:
+            search_term: { type: string }
+            ad_group_id: { type: string }
+            date: { type: string, format: date }
+    IngestCampaigns:
+      type: object
+      required: [customer_id, rows]
+      properties:
+        customer_id: { type: string }
+        rows:
+          type: array
+          maxItems: 5000
+          items: { $ref: "#/components/schemas/CampaignRow" }
+    IngestAdGroups:
+      type: object
+      required: [customer_id, rows]
+      properties:
+        customer_id: { type: string }
+        rows:
+          type: array
+          maxItems: 5000
+          items: { $ref: "#/components/schemas/AdGroupRow" }
+    IngestKeywords:
+      type: object
+      required: [customer_id, rows]
+      properties:
+        customer_id: { type: string }
+        rows:
+          type: array
+          maxItems: 5000
+          items: { $ref: "#/components/schemas/KeywordRow" }
+    IngestSearchTerms:
+      type: object
+      required: [customer_id, rows]
+      properties:
+        customer_id: { type: string }
+        rows:
+          type: array
+          maxItems: 5000
+          items: { $ref: "#/components/schemas/SearchTermRow" }
+    IngestComplete:
+      type: object
+      required: [customer_id, status]
+      properties:
+        customer_id: { type: string }
+        from: { type: string, format: date }
+        to: { type: string, format: date }
+        status: { type: string, enum: [success, retried, failed] }
+        error: { type: string }
+        rows_upserted: { type: integer }
+        duration_ms: { type: integer }
+    Summary:
+      type: object
+      required: [customer_id, title, body]
+      properties:
+        customer_id: { type: string }
+        period_from: { type: string, format: date }
+        period_to: { type: string, format: date }
+        title: { type: string, example: สรุป 7 วัน }
+        body: { type: string, description: ข้อความยาวได้ ขึ้นบรรทัดใหม่ได้ }
+        highlights:
+          type: array
+          items:
+            type: object
+            properties:
+              label: { type: string, example: CPA }
+              value: { type: string, example: ฿58 }
+              tone: { type: string, example: good }
+        notify: { type: boolean, description: ส่งเข้ากลุ่ม Ads Agent ด้วย }
+        chat_text: { type: string, description: ข้อความสั้นที่ส่งเข้าแชท (ไม่ส่ง = ใช้ title + body) }
+    ProposalType:
+      type: string
+      enum:
+        - add_negative_keywords
+        - pause_keyword
+        - enable_keyword
+        - pause_ad_group
+        - enable_ad_group
+        - set_campaign_budget
+        - set_keyword_bid
+    ProposalCreate:
+      type: object
+      required: [customer_id, type]
+      description: |
+        ฟิลด์ที่ต้องส่งแตกต่างตาม type:
+        - `add_negative_keywords`: `ad_group_id` (ระดับกลุ่ม) หรือ `campaign_id` (ระดับแคมเปญ) ·
+          `proposed = { level: "ad_group"|"campaign", keywords: [{ text, match_type, clicks, cost, conversions }] }` 1–200 คำ (คนติ๊กออกได้)
+        - `pause_keyword` / `enable_keyword`: `target_id` (criterion id), `ad_group_id` (ไม่ต้องส่ง proposed)
+        - `pause_ad_group` / `enable_ad_group`: `ad_group_id`
+        - `set_campaign_budget`: `campaign_id`, `before.amount`, `proposed = { amount }` หน่วยเงิน ไม่ใช่ micros (คนแก้ตัวเลขได้)
+        - `set_keyword_bid`: `target_id`, `ad_group_id`, `before.cpc_bid`, `proposed = { cpc_bid }` (คนแก้ตัวเลขได้)
+      properties:
+        customer_id: { type: string }
+        type: { $ref: "#/components/schemas/ProposalType" }
+        campaign_id: { type: string }
+        campaign_name: { type: string }
+        ad_group_id: { type: string }
+        target_id: { type: string }
+        before:
+          type: object
+          additionalProperties: true
+          example: { amount: 1500 }
+        proposed:
+          type: object
+          additionalProperties: true
+          example: { amount: 1800 }
+        reason: { type: string, description: ภาษาไทย อ้างอิงตัวเลขจริง }
+        evidence:
+          type: array
+          items:
+            type: object
+            properties:
+              label: { type: string }
+              value: { type: string }
+        risk: { type: string, enum: [low, medium, high] }
+        expected_impact: { type: string }
+        source: { type: string, enum: [ai, command] }
+        requested_by_user_id:
+          type: string
+          description: ใช้เมื่อ source = command (user_id จาก bot.message) การ์ดแท็กคนสั่ง
+    ProposalResult:
+      type: object
+      required: [status]
+      properties:
+        status: { type: string, enum: [applied, stale, failed] }
+        result:
+          type: object
+          properties:
+            resource_names:
+              type: array
+              items: { type: string }
+        error: { type: string }
+    Measurement:
+      type: object
+      required: [days, summary]
+      properties:
+        days: { type: integer, enum: [7, 14] }
+        summary: { type: string }
+        metrics:
+          type: object
+          additionalProperties: true
+          example: { cost_before: 1190, cost_after: 0 }
+    WebhookEnvelope:
+      type: object
+      required: [event, data]
+      properties:
+        event: { type: string, enum: [bot.message, proposal.approved, proposal.rejected, ping] }
+        org_id: { type: string }
+        sent_at: { type: string, format: date-time }
+        data:
+          oneOf:
+            - $ref: "#/components/schemas/BotMessageData"
+            - $ref: "#/components/schemas/ProposalEventData"
+            - $ref: "#/components/schemas/PingData"
+    BotMessageData:
+      type: object
+      description: "event = bot.message: ให้ AI อ่าน แล้วตอบด้วย /messages (reply + แท็กคนถาม) หรือสร้างคำขอด้วย source: command"
+      properties:
+        user_id: { type: string }
+        user_name: { type: string }
+        message_id: { type: string }
+        reply_to_message_id: { type: string }
+        text: { type: string }
+        sent_at: { type: string, format: date-time }
+        can_approve: { type: boolean, description: true เสมอ }
+    ProposalEventData:
+      type: object
+      description: |
+        event = proposal.approved → claim → อ่านค่าจริงจาก Google → เทียบ before → mutate → result
+        event = proposal.rejected → เก็บให้ AI เรียนรู้ (มี `reason`)
+      properties:
+        id: { type: string }
+        code: { type: string }
+        type: { $ref: "#/components/schemas/ProposalType" }
+        customer_id: { type: string }
+        reason: { type: string, description: เฉพาะ proposal.rejected }
+    PingData:
+      type: object
+      description: "event = ping: ตอบ 200 (ปุ่มทดสอบในหน้าการเชื่อมต่อ)"
+      properties:
+        message: { type: string }

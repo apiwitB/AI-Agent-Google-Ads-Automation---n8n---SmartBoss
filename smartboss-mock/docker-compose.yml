@@ -1,0 +1,26 @@
+# Smartboss mock — ต่อเข้า network เดียวกับ n8n (D:\n8n\docker-compose.yaml) เพื่อให้เรียกกันด้วยชื่อ container
+#   n8n → mock : http://smartboss-mock:8080
+#   mock → n8n : http://n8n:5678/webhook/<path>
+# เริ่มด้วย .\start-mock.ps1 (อ่าน SMARTBOSS_WEBHOOK_SECRET จาก D:\n8n\.env ให้ ไม่ต้องคัดลอก secret)
+services:
+  smartboss-mock:
+    build: .
+    container_name: smartboss-mock
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:8090:8080"   # หน้าเว็บ http://localhost:8090 เปิดเฉพาะเครื่องนี้
+    environment:
+      SMARTBOSS_WEBHOOK_SECRET: ${SMARTBOSS_WEBHOOK_SECRET:-}
+      N8N_WEBHOOK_URL: ${N8N_WEBHOOK_URL:-http://n8n:5678/webhook/smartboss-ads}
+    volumes:
+      - smartboss-mock-data:/data
+    networks:
+      - n8n
+
+volumes:
+  smartboss-mock-data:
+
+networks:
+  n8n:
+    external: true
+    name: n8n_default

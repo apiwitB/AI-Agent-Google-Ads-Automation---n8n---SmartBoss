@@ -1,0 +1,4878 @@
+{
+  "id": "TvoYkvc6ZEyBnTZU",
+  "name": "Smartboss Ads Agent v3 - Budget + Keyword",
+  "description": "v3 = v2 + เลนคีย์เวิร์ดรวมเข้าเลน AI เดียว (Analysis → Optimization → Split And Validate → Manager) ข้อเสนอ 3 ชนิด: งบ / หยุดคีย์เวิร์ด / คำเชิงลบ + เลนปรับค่าแบบทั่วไป (Apply Change จุดเดียวที่เขียน Google Ads). ต้นแบบคือ v2 (Nk4HLrDdbDySfY9Z) ที่เก็บไว้เป็น backup",
+  "active": false,
+  "nodes": [
+    {
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "triggerAtHour": 6
+            }
+          ]
+        }
+      },
+      "id": "d68c8698-89f3-447e-a2b6-c5d6062f5460",
+      "name": "Daily 06:00",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.3,
+      "position": [
+        144,
+        912
+      ]
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "c1",
+              "name": "smartboss_base_url",
+              "value": "https://YOUR-SMARTBOSS-DOMAIN",
+              "type": "string"
+            },
+            {
+              "id": "c2",
+              "name": "customer_id",
+              "value": "",
+              "type": "string"
+            },
+            {
+              "id": "c3",
+              "name": "login_customer_id",
+              "value": "",
+              "type": "string"
+            },
+            {
+              "id": "c4",
+              "name": "ads_api_version",
+              "value": "v26",
+              "type": "string"
+            },
+            {
+              "id": "c5",
+              "name": "confidence_threshold",
+              "value": 80,
+              "type": "number"
+            },
+            {
+              "id": "c6",
+              "name": "max_budget_change_pct",
+              "value": 100,
+              "type": "number"
+            },
+            {
+              "id": "c7",
+              "name": "min_days",
+              "value": 14,
+              "type": "number"
+            },
+            {
+              "id": "c8",
+              "name": "min_conversions",
+              "value": 15,
+              "type": "number"
+            },
+            {
+              "id": "c9",
+              "name": "supported_channel_types",
+              "value": "SEARCH,PERFORMANCE_MAX,SHOPPING,DISPLAY",
+              "type": "string"
+            },
+            {
+              "id": "c10",
+              "name": "kill_switch",
+              "value": false,
+              "type": "boolean"
+            },
+            {
+              "id": "c11",
+              "name": "trigger_source",
+              "value": "={{ $json.event ?? ($('Heartbeat Every 5 Min').isExecuted ? 'heartbeat' : 'daily') }}",
+              "type": "string"
+            },
+            {
+              "id": "c12",
+              "name": "debug_mode",
+              "value": true,
+              "type": "boolean"
+            },
+            {
+              "id": "c13",
+              "name": "mock_base_url",
+              "value": "http://localhost:5678/webhook/sb-mock",
+              "type": "string"
+            },
+            {
+              "id": "c14",
+              "name": "mock_scenario",
+              "value": "auto",
+              "type": "string"
+            },
+            {
+              "id": "c15",
+              "name": "kw_min_clicks",
+              "value": 30,
+              "type": "number"
+            },
+            {
+              "id": "c16",
+              "name": "kw_min_cost",
+              "value": 1500,
+              "type": "number"
+            },
+            {
+              "id": "c17",
+              "name": "st_min_clicks",
+              "value": 10,
+              "type": "number"
+            },
+            {
+              "id": "c18",
+              "name": "st_min_cost",
+              "value": 300,
+              "type": "number"
+            },
+            {
+              "id": "c19",
+              "name": "brand_terms",
+              "value": "ซีบรีซ,seabreeze",
+              "type": "string"
+            },
+            {
+              "id": "c20",
+              "name": "negative_match_type",
+              "value": "EXACT",
+              "type": "string"
+            },
+            {
+              "id": "c21",
+              "name": "max_negatives_per_proposal",
+              "value": 10,
+              "type": "number"
+            },
+            {
+              "id": "c22",
+              "name": "kw_max_pauses_per_campaign",
+              "value": 2,
+              "type": "number"
+            },
+            {
+              "id": "c23",
+              "name": "auto_apply_types",
+              "value": "set_campaign_budget,pause_keyword,add_negative_keywords",
+              "type": "string"
+            }
+          ]
+        },
+        "includeOtherFields": true,
+        "options": {}
+      },
+      "id": "99737d6b-9cbc-4068-9c77-c4f8be3c137c",
+      "name": "Workflow Config",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        464,
+        944
+      ]
+    },
+    {
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "field": "minutes"
+            }
+          ]
+        }
+      },
+      "id": "d129e7d9-bda2-4526-ad10-37b9e45745c7",
+      "name": "Heartbeat Every 5 Min",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.3,
+      "position": [
+        144,
+        1104
+      ]
+    },
+    {
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "smartboss-ads-agent-v3",
+        "options": {
+          "rawBody": true
+        }
+      },
+      "id": "a9ab519c-1183-4ce2-b69a-ba9d52e080f6",
+      "name": "Smartboss Webhook",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2.1,
+      "position": [
+        -80,
+        720
+      ],
+      "webhookId": "0f246d75-862b-4f74-b94c-51de90f152dd"
+    },
+    {
+      "parameters": {
+        "jsCode": "const crypto = require('crypto');\nconst item = $input.first();\nconst h = item.json.headers || {};\nconst ts = String(h['x-smartboss-timestamp'] || '');\nconst sig = String(h['x-smartboss-signature'] || '');\nconst raw = item.binary && item.binary.data\n  ? (await this.helpers.getBinaryDataBuffer(0, 'data')).toString('utf8')\n  : JSON.stringify(item.json.body);\nconst secret = $env.SMARTBOSS_WEBHOOK_SECRET;\nif (!secret) throw new Error('ยังไม่ได้ตั้ง SMARTBOSS_WEBHOOK_SECRET');\nconst expected = 'sha256=' + crypto.createHmac('sha256', secret).update(ts + '.' + raw).digest('hex');\nconst fresh = Math.abs(Date.now() / 1000 - Number(ts)) <= 300;\nconst a = Buffer.from(sig);\nconst b = Buffer.from(expected);\nif (!fresh || a.length !== b.length || !crypto.timingSafeEqual(a, b)) {\n  throw new Error('ลายเซ็น webhook ไม่ถูกต้องหรือเก่าเกิน 5 นาที');\n}\nconst body = JSON.parse(raw);\nreturn [{ json: { event: body.event, org_id: body.org_id, data: body.data || {} } }];"
+      },
+      "id": "6c1ed6b5-4d54-4648-8bfd-d7b451c424dd",
+      "name": "Verify Signature",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        144,
+        720
+      ],
+      "notes": "Why Code: Crypto node considered — it cannot read the raw request body from binary, and the HMAC must be computed over \"<timestamp>.<raw body>\" with a timing-safe compare."
+    },
+    {
+      "parameters": {
+        "rules": {
+          "values": [
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "strict",
+                  "version": 2
+                },
+                "conditions": [
+                  {
+                    "leftValue": "={{ $json.trigger_source }}",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals"
+                    },
+                    "rightValue": "daily",
+                    "id": "b7849562-4446-409a-8ee3-2629789fb40c"
+                  }
+                ],
+                "combinator": "and"
+              },
+              "renameOutput": true,
+              "outputKey": "daily"
+            },
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "strict",
+                  "version": 2
+                },
+                "conditions": [
+                  {
+                    "leftValue": "={{ $json.trigger_source }}",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals"
+                    },
+                    "rightValue": "heartbeat",
+                    "id": "ea368cf1-a27f-4e5a-92a0-a233cc3a8d19"
+                  }
+                ],
+                "combinator": "and"
+              },
+              "renameOutput": true,
+              "outputKey": "heartbeat"
+            },
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "strict",
+                  "version": 2
+                },
+                "conditions": [
+                  {
+                    "leftValue": "={{ $json.trigger_source }}",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals"
+                    },
+                    "rightValue": "proposal.approved",
+                    "id": "4a20354f-144a-4b9d-8219-f20b0afac98e"
+                  }
+                ],
+                "combinator": "and"
+              },
+              "renameOutput": true,
+              "outputKey": "approved"
+            },
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "strict",
+                  "version": 2
+                },
+                "conditions": [
+                  {
+                    "leftValue": "={{ $json.trigger_source }}",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals"
+                    },
+                    "rightValue": "proposal.rejected",
+                    "id": "de69bb66-9d14-4d74-a3e6-4ad823dd2850"
+                  }
+                ],
+                "combinator": "and"
+              },
+              "renameOutput": true,
+              "outputKey": "rejected"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "789ac3c8-3d1a-45ac-a7ca-3d8fe475e31d",
+      "name": "Route Trigger",
+      "type": "n8n-nodes-base.switch",
+      "typeVersion": 3.2,
+      "position": [
+        672,
+        912
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "=https://googleads.googleapis.com/{{ $('Workflow Config').first().json.ads_api_version }}/customers/{{ String($json.customer_id).replace(/-/g, '') }}/googleAds:search",
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "googleAdsOAuth2Api",
+        "sendHeaders": true,
+        "specifyHeaders": "json",
+        "jsonHeaders": "={{ JSON.stringify($('Workflow Config').first().json.login_customer_id ? { 'login-customer-id': String($('Workflow Config').first().json.login_customer_id).replace(/-/g, '') } : {}) }}",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "{ \"query\": \"SELECT campaign.id, campaign.name, campaign.status, campaign.advertising_channel_type, campaign.campaign_budget, campaign_budget.amount_micros, segments.date, metrics.impressions, metrics.clicks, metrics.cost_micros, metrics.conversions, metrics.conversions_value, metrics.search_impression_share, metrics.search_budget_lost_impression_share FROM campaign WHERE segments.date DURING LAST_30_DAYS AND campaign.status = 'ENABLED'\" }",
+        "options": {}
+      },
+      "id": "9e85167a-7ddc-40fd-aa52-b260152732c6",
+      "name": "Fetch Campaign Metrics 30 Days",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.4,
+      "position": [
+        1408,
+        656
+      ],
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 3000,
+      "notes": "Why HTTP: the built-in Google Ads node only reads campaign lists, not GAQL metrics by date."
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "={{ $('Workflow Config').first().json.debug_mode ? $('Workflow Config').first().json.mock_base_url + '/sb?scenario=' + $('Workflow Config').first().json.mock_scenario + '&ep=' : $('Workflow Config').first().json.smartboss_base_url }}/api/agent/ads/heartbeat",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "{ \"version\": \"3.0\", \"workflow\": \"ads-agent-manager-v3\" }",
+        "options": {}
+      },
+      "id": "e93405d1-e567-4771-a5c8-6e8b728946ee",
+      "name": "Send Heartbeat",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.4,
+      "position": [
+        976,
+        864
+      ],
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "QI1Lcn4IpO46zCAH",
+          "name": "Smartboss Ads API"
+        }
+      },
+      "onError": "continueRegularOutput"
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "={{ $('Workflow Config').first().json.debug_mode ? $('Workflow Config').first().json.mock_base_url + '/sb?scenario=' + $('Workflow Config').first().json.mock_scenario + '&ep=' : $('Workflow Config').first().json.smartboss_base_url }}/api/agent/ads/proposals/{{ $json.data.id }}/claim",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "options": {}
+      },
+      "id": "f4d6cac7-85a5-449d-bdc5-d2bb3394386a",
+      "name": "Claim Proposal",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.4,
+      "position": [
+        6000,
+        1280
+      ],
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "QI1Lcn4IpO46zCAH",
+          "name": "Smartboss Ads API"
+        }
+      },
+      "onError": "continueErrorOutput"
+    },
+    {
+      "parameters": {
+        "dataTableId": {
+          "__rl": true,
+          "mode": "id",
+          "value": "sPRBeIFeD9Rrb3Ig",
+          "cachedResultName": "ads_agent_audit_log"
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "event": "proposal_rejected",
+            "source": "human",
+            "proposal_id": "={{ $json.data.id }}",
+            "status": "rejected",
+            "decided_by": "ผู้อนุมัติใน SmartBoss",
+            "note": "={{ ($json.data.code ?? '') + ' · ' + ($json.data.reason ?? 'ไม่ระบุเหตุผล') + ' · ไม่มีการเปลี่ยนแปลงใน Google Ads' }}",
+            "is_mock": "={{ $('Workflow Config').first().json.debug_mode }}"
+          },
+          "schema": [
+            {
+              "id": "event",
+              "displayName": "event",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "source",
+              "displayName": "source",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "proposal_id",
+              "displayName": "proposal_id",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "campaign_id",
+              "displayName": "campaign_id",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "campaign_name",
+              "displayName": "campaign_name",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "before_amount",
+              "displayName": "before_amount",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "number",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "after_amount",
+              "displayName": "after_amount",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "number",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "confidence",
+              "displayName": "confidence",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "number",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "decided_by",
+              "displayName": "decided_by",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "status",
+              "displayName": "status",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "note",
+              "displayName": "note",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "is_mock",
+              "displayName": "is_mock",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "boolean",
+              "canBeUsedToMatch": true
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "3b5c572e-d4b6-453f-aa3a-aba874be4b25",
+      "name": "Close Rejected Proposal",
+      "type": "n8n-nodes-base.dataTable",
+      "typeVersion": 1.1,
+      "position": [
+        896,
+        1200
+      ]
+    },
+    {
+      "parameters": {
+        "fieldToSplitOut": "results",
+        "options": {}
+      },
+      "id": "df58d0d4-a96c-40c4-935c-83e729f165ed",
+      "name": "Split Daily Rows",
+      "type": "n8n-nodes-base.splitOut",
+      "typeVersion": 1,
+      "position": [
+        1648,
+        560
+      ]
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "f1",
+              "name": "campaign_id",
+              "value": "={{ $json.campaign.id }}",
+              "type": "string"
+            },
+            {
+              "id": "f2",
+              "name": "name",
+              "value": "={{ $json.campaign.name }}",
+              "type": "string"
+            },
+            {
+              "id": "f3",
+              "name": "status",
+              "value": "={{ $json.campaign.status }}",
+              "type": "string"
+            },
+            {
+              "id": "f4",
+              "name": "channel_type",
+              "value": "={{ $json.campaign.advertisingChannelType }}",
+              "type": "string"
+            },
+            {
+              "id": "f5",
+              "name": "budget_resource",
+              "value": "={{ $json.campaign.campaignBudget }}",
+              "type": "string"
+            },
+            {
+              "id": "f6",
+              "name": "daily_budget_micros",
+              "value": "={{ Number($json.campaignBudget?.amountMicros ?? 0) }}",
+              "type": "number"
+            },
+            {
+              "id": "f7",
+              "name": "date",
+              "value": "={{ $json.segments.date }}",
+              "type": "string"
+            },
+            {
+              "id": "f8",
+              "name": "impressions",
+              "value": "={{ Number($json.metrics.impressions ?? 0) }}",
+              "type": "number"
+            },
+            {
+              "id": "f9",
+              "name": "clicks",
+              "value": "={{ Number($json.metrics.clicks ?? 0) }}",
+              "type": "number"
+            },
+            {
+              "id": "f10",
+              "name": "cost_micros",
+              "value": "={{ Number($json.metrics.costMicros ?? 0) }}",
+              "type": "number"
+            },
+            {
+              "id": "f11",
+              "name": "conversions",
+              "value": "={{ Number($json.metrics.conversions ?? 0) }}",
+              "type": "number"
+            },
+            {
+              "id": "f12",
+              "name": "conversions_value",
+              "value": "={{ Number($json.metrics.conversionsValue ?? 0) }}",
+              "type": "number"
+            },
+            {
+              "id": "f13",
+              "name": "search_impr_share",
+              "value": "={{ Number($json.metrics.searchImpressionShare ?? 0) }}",
+              "type": "number"
+            },
+            {
+              "id": "f14",
+              "name": "search_budget_lost_is",
+              "value": "={{ Number($json.metrics.searchBudgetLostImpressionShare ?? 0) }}",
+              "type": "number"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "206ffbdc-3a5e-4c95-9df5-f653bf371f19",
+      "name": "Flatten Daily Rows",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        1808,
+        656
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "={{ $('Workflow Config').first().json.debug_mode ? $('Workflow Config').first().json.mock_base_url + '/sb?scenario=' + $('Workflow Config').first().json.mock_scenario + '&ep=' : $('Workflow Config').first().json.smartboss_base_url }}/api/agent/ads/ingest/campaigns",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ customer_id: String($('Workflow Config').first().json.customer_id).replace(/-/g, ''), rows: $input.all().map(i => { const r = { ...i.json }; delete r.budget_resource; return r; }) }) }}",
+        "options": {}
+      },
+      "id": "3edce586-8688-4d51-a2c7-2244b1520a66",
+      "name": "Send Rows To Smartboss",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.4,
+      "position": [
+        2016,
+        560
+      ],
+      "executeOnce": true,
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "QI1Lcn4IpO46zCAH",
+          "name": "Smartboss Ads API"
+        }
+      },
+      "onError": "continueRegularOutput"
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "={{ $('Workflow Config').first().json.debug_mode ? $('Workflow Config').first().json.mock_base_url + '/sb?scenario=' + $('Workflow Config').first().json.mock_scenario + '&ep=' : $('Workflow Config').first().json.smartboss_base_url }}/api/agent/ads/ingest/complete",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ customer_id: String($('Workflow Config').first().json.customer_id).replace(/-/g, ''), from: $today.minus(30, 'days').toISODate(), to: $today.minus(1, 'days').toISODate(), status: $json.ok === false || $json.error ? 'failed' : 'success', error: $json.error ? String($json.error.message ?? $json.error) : undefined, rows_upserted: $('Flatten Daily Rows').all().length }) }}",
+        "options": {}
+      },
+      "id": "5e1e2295-383f-4c00-b3de-f22620488c52",
+      "name": "Mark Sync Complete",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.4,
+      "position": [
+        2240,
+        560
+      ],
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "QI1Lcn4IpO46zCAH",
+          "name": "Smartboss Ads API"
+        }
+      },
+      "onError": "continueRegularOutput"
+    },
+    {
+      "parameters": {
+        "fieldsToSummarize": {
+          "values": [
+            {
+              "aggregation": "sum",
+              "field": "impressions"
+            },
+            {
+              "aggregation": "sum",
+              "field": "clicks"
+            },
+            {
+              "aggregation": "sum",
+              "field": "cost_micros"
+            },
+            {
+              "aggregation": "sum",
+              "field": "conversions"
+            },
+            {
+              "aggregation": "sum",
+              "field": "conversions_value"
+            },
+            {
+              "aggregation": "countUnique",
+              "field": "date"
+            },
+            {
+              "aggregation": "average",
+              "field": "search_budget_lost_is"
+            }
+          ]
+        },
+        "fieldsToSplitBy": "campaign_id, name, channel_type, budget_resource, daily_budget_micros",
+        "options": {}
+      },
+      "id": "84c33db8-a078-4607-99ad-890ec8888521",
+      "name": "Total Per Campaign",
+      "type": "n8n-nodes-base.summarize",
+      "typeVersion": 1.1,
+      "position": [
+        2016,
+        752
+      ]
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "k1",
+              "name": "campaign_id",
+              "value": "={{ $json.campaign_id }}",
+              "type": "string"
+            },
+            {
+              "id": "k2",
+              "name": "campaign_name",
+              "value": "={{ $json.name }}",
+              "type": "string"
+            },
+            {
+              "id": "k3",
+              "name": "channel_type",
+              "value": "={{ $json.channel_type }}",
+              "type": "string"
+            },
+            {
+              "id": "k4",
+              "name": "budget_resource",
+              "value": "={{ $json.budget_resource }}",
+              "type": "string"
+            },
+            {
+              "id": "k5",
+              "name": "budget_amount",
+              "value": "={{ Math.round($json.daily_budget_micros / 10000) / 100 }}",
+              "type": "number"
+            },
+            {
+              "id": "k6",
+              "name": "days_with_data",
+              "value": "={{ $json.unique_count_date }}",
+              "type": "number"
+            },
+            {
+              "id": "k7",
+              "name": "impressions",
+              "value": "={{ $json.sum_impressions }}",
+              "type": "number"
+            },
+            {
+              "id": "k8",
+              "name": "clicks",
+              "value": "={{ $json.sum_clicks }}",
+              "type": "number"
+            },
+            {
+              "id": "k9",
+              "name": "cost",
+              "value": "={{ Math.round($json.sum_cost_micros / 10000) / 100 }}",
+              "type": "number"
+            },
+            {
+              "id": "k10",
+              "name": "conversions",
+              "value": "={{ Math.round($json.sum_conversions * 100) / 100 }}",
+              "type": "number"
+            },
+            {
+              "id": "k11",
+              "name": "conversions_value",
+              "value": "={{ $json.sum_conversions_value }}",
+              "type": "number"
+            },
+            {
+              "id": "k12",
+              "name": "ctr_pct",
+              "value": "={{ $json.sum_impressions ? Math.round($json.sum_clicks / $json.sum_impressions * 10000) / 100 : 0 }}",
+              "type": "number"
+            },
+            {
+              "id": "k13",
+              "name": "cpc",
+              "value": "={{ $json.sum_clicks ? Math.round($json.sum_cost_micros / 1e6 / $json.sum_clicks * 100) / 100 : 0 }}",
+              "type": "number"
+            },
+            {
+              "id": "k14",
+              "name": "cpa",
+              "value": "={{ $json.sum_conversions ? Math.round($json.sum_cost_micros / 1e6 / $json.sum_conversions * 100) / 100 : null }}",
+              "type": "number"
+            },
+            {
+              "id": "k15",
+              "name": "roas",
+              "value": "={{ $json.sum_cost_micros ? Math.round($json.sum_conversions_value / ($json.sum_cost_micros / 1e6) * 100) / 100 : 0 }}",
+              "type": "number"
+            },
+            {
+              "id": "k16",
+              "name": "budget_lost_is_pct",
+              "value": "={{ Math.round(($json.average_search_budget_lost_is ?? 0) * 1000) / 10 }}",
+              "type": "number"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "e91334e0-8426-4c50-8a8a-05aad607682d",
+      "name": "Compute KPI",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        2240,
+        752
+      ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "leftValue": "={{ $json.budget_eligible || ($json.keyword.pause_candidates.length + $json.keyword.negative_candidates.length) > 0 }}",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              },
+              "rightValue": "",
+              "id": "8efa2a98-563e-4d6d-b7fb-35831a43764b"
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "ef75ee72-c3cd-4602-badb-41ccd0b72fae",
+      "name": "Enough Data?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        2688,
+        752
+      ]
+    },
+    {
+      "parameters": {
+        "promptType": "define",
+        "text": "=KPI 30 วันล่าสุดของแคมเปญนี้ (คำนวณแล้ว):\n{{ JSON.stringify((({keyword, ...k}) => k)($json), null, 2) }}\n\nคีย์เวิร์ดและคำค้นหาที่คัดกรองแล้ว (30 วัน):\n{{ JSON.stringify($json.keyword, null, 2) }}",
+        "hasOutputParser": true,
+        "options": {
+          "systemMessage": "=คุณคือนักวิเคราะห์ Google Ads ของ SmartBoss วันนี้ {{ $now.toFormat(\"yyyy-MM-dd\") }}\n- อ่าน KPI แล้วชี้ปัญหาและโอกาส พร้อมตัวเลขยืนยันจากข้อมูลที่ให้เท่านั้น ห้ามแต่งตัวเลข\n- budget_lost_is_pct คือ % การแสดงผลที่เสียเพราะงบหมด ถ้าสูงและ ROAS ดี = โอกาสเพิ่มงบ\n- budget_limited = true เมื่อ budget_lost_is_pct >= 10\n- (โหมดรวม) ดูคีย์เวิร์ด/คำค้นหาที่ระบบคัดกรองตามกฎแล้วด้วย สรุปใน keyword_findings (ว่างได้) ห้ามแต่งตัวเลข\n- budget_eligible = false แปลว่าข้อมูลไม่พอสำหรับปรับงบ\n- ตอบเป็น JSON ตาม schema เท่านั้น ห้ามห่อด้วย markdown code block",
+          "maxIterations": 5
+        }
+      },
+      "id": "125da99f-d71a-4109-8d4a-26672b0c0c90",
+      "name": "Analysis Agent",
+      "type": "@n8n/n8n-nodes-langchain.agent",
+      "typeVersion": 3.1,
+      "position": [
+        3008,
+        160
+      ]
+    },
+    {
+      "parameters": {
+        "model": {
+          "__rl": true,
+          "mode": "id",
+          "value": "gpt-6.1-sol"
+        },
+        "responsesApiEnabled": false,
+        "options": {
+          "temperature": 0.2
+        }
+      },
+      "id": "8e4dd9d3-7e6b-46ce-a9e1-24e476b8e85f",
+      "name": "GPT-6.1 Sol (Analysis)",
+      "type": "@n8n/n8n-nodes-langchain.lmChatOpenAi",
+      "typeVersion": 1.3,
+      "position": [
+        2976,
+        384
+      ],
+      "credentials": {
+        "openAiApi": {
+          "id": "11sDKfxzdK04osEV",
+          "name": "OpenAI Mock"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "schemaType": "manual",
+        "inputSchema": "{\n  \"type\": \"object\",\n  \"properties\": {\n    \"summary\": {\n      \"type\": \"string\",\n      \"description\": \"สรุป 1-2 ประโยค ภาษาไทย อ้างอิงตัวเลขจริง\"\n    },\n    \"budget_limited\": {\n      \"type\": \"boolean\"\n    },\n    \"findings\": {\n      \"type\": \"array\",\n      \"minItems\": 1,\n      \"maxItems\": 5,\n      \"items\": {\n        \"type\": \"object\",\n        \"properties\": {\n          \"kind\": {\n            \"type\": \"string\",\n            \"enum\": [\n              \"problem\",\n              \"opportunity\"\n            ]\n          },\n          \"title\": {\n            \"type\": \"string\"\n          },\n          \"metric\": {\n            \"type\": \"string\"\n          },\n          \"value\": {\n            \"type\": \"string\"\n          }\n        },\n        \"required\": [\n          \"kind\",\n          \"title\",\n          \"metric\",\n          \"value\"\n        ]\n      }\n    },\n    \"keyword_findings\": {\n      \"type\": \"array\",\n      \"maxItems\": 10,\n      \"items\": {\n        \"type\": \"object\",\n        \"properties\": {\n          \"kind\": {\n            \"type\": \"string\",\n            \"enum\": [\n              \"problem\",\n              \"opportunity\"\n            ]\n          },\n          \"title\": {\n            \"type\": \"string\"\n          },\n          \"metric\": {\n            \"type\": \"string\"\n          },\n          \"value\": {\n            \"type\": \"string\"\n          }\n        },\n        \"required\": [\n          \"kind\",\n          \"title\",\n          \"metric\",\n          \"value\"\n        ]\n      }\n    }\n  },\n  \"required\": [\n    \"summary\",\n    \"budget_limited\",\n    \"findings\",\n    \"keyword_findings\"\n  ]\n}",
+        "autoFix": true
+      },
+      "id": "6510be73-c985-42a1-8ef2-0577bf680a60",
+      "name": "Analysis JSON Schema",
+      "type": "@n8n/n8n-nodes-langchain.outputParserStructured",
+      "typeVersion": 1.3,
+      "position": [
+        3104,
+        384
+      ]
+    },
+    {
+      "parameters": {
+        "model": {
+          "__rl": true,
+          "mode": "id",
+          "value": "gpt-6.1-sol"
+        },
+        "responsesApiEnabled": false,
+        "options": {
+          "temperature": 0
+        }
+      },
+      "id": "2eb557fd-6ec9-4c91-9787-7773e945b08d",
+      "name": "JSON Fixer (Analysis)",
+      "type": "@n8n/n8n-nodes-langchain.lmChatOpenAi",
+      "typeVersion": 1.3,
+      "position": [
+        3104,
+        544
+      ],
+      "credentials": {
+        "openAiApi": {
+          "id": "11sDKfxzdK04osEV",
+          "name": "OpenAI Mock"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "={{ $('Workflow Config').first().json.debug_mode ? $('Workflow Config').first().json.mock_base_url + '/sb?scenario=' + $('Workflow Config').first().json.mock_scenario + '&ep=' : $('Workflow Config').first().json.smartboss_base_url }}/api/agent/ads/summaries",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ customer_id: String($('Workflow Config').first().json.customer_id).replace(/-/g, ''), period_from: $today.minus(30, 'days').toISODate(), period_to: $today.minus(1, 'days').toISODate(), title: 'ข้อมูลไม่เพียงพอ: ' + $json.campaign_name, body: 'มีข้อมูล ' + $json.days_with_data + ' วัน, Conversion ' + $json.conversions + ' ครั้ง (ต้องการอย่างน้อย ' + $('Workflow Config').first().json.min_days + ' วัน และ ' + $('Workflow Config').first().json.min_conversions + ' ครั้ง) จึงยังไม่ส่งให้ AI วิเคราะห์รอบนี้', highlights: [{ label: 'วันที่มีข้อมูล', value: String($json.days_with_data), tone: 'bad' }, { label: 'Conversion', value: String($json.conversions), tone: 'bad' }], notify: false }) }}",
+        "options": {}
+      },
+      "id": "405a4d79-ac3c-4846-bb31-05e9f925dac2",
+      "name": "Show Not Enough Data On Dashboard",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.4,
+      "position": [
+        2976,
+        880
+      ],
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "QI1Lcn4IpO46zCAH",
+          "name": "Smartboss Ads API"
+        }
+      },
+      "onError": "continueRegularOutput"
+    },
+    {
+      "parameters": {
+        "promptType": "define",
+        "text": "=KPI:\n{{ JSON.stringify((({keyword, ...k}) => k)($('Attach Keyword Candidates').item.json), null, 2) }}\n\nคีย์เวิร์ดและคำค้นหาที่คัดกรองแล้ว (30 วัน):\n{{ JSON.stringify($('Attach Keyword Candidates').item.json.keyword, null, 2) }}\n\nผลวิเคราะห์:\n{{ JSON.stringify($('Analysis Agent').item.json.output, null, 2) }}\n\nงบรายวันปัจจุบัน: {{ $('Attach Keyword Candidates').item.json.budget_amount }} บาท\nเพดานเปลี่ยนต่อครั้ง: {{ $('Workflow Config').first().json.max_budget_change_pct }}%\nข้อมูลพอสำหรับปรับงบ: {{ $('Attach Keyword Candidates').item.json.budget_eligible }}\n\nข้อติจาก Manager รอบก่อน (ต้องแก้ตามนี้): {{ $json.revision_notes || 'ไม่มี (รอบแรก)' }}",
+        "hasOutputParser": true,
+        "options": {
+          "systemMessage": "คุณคือผู้เชี่ยวชาญปรับ Google Ads (โหมดรวม) ร่างข้อเสนอ \"ค่าเดิม → ค่าใหม่\" ของแคมเปญเดียว ได้ 3 ชนิด: ปรับงบรายวัน (set_campaign_budget) · หยุดคีย์เวิร์ด (pause_keyword) · เพิ่มคำเชิงลบระดับแคมเปญ (add_negative_keywords)\n- งบ: เสนอได้ไม่เกิน 1 ข้อต่อแคมเปญ และเฉพาะเมื่อ budget_eligible = true เท่านั้น · proposed_amount เป็นบาท ปัดเป็นจำนวนเต็ม ไม่เปลี่ยนเกินเพดานที่ให้มา · criterion_id = '' และ search_terms = []\n- หยุดคีย์เวิร์ด: เลือกได้เฉพาะจาก pause_candidates ใช้ criterion_id ของรายการนั้น · proposed_amount = 0 และ search_terms = []\n- คำเชิงลบ: รวมเป็นข้อเสนอเดียวต่อแคมเปญ criterion_id = '' · search_terms = คำค้นที่ตรงตามตัวอักษรจาก negative_candidates · proposed_amount = 0\n- ห้ามแตะรายการใน protected และ blocked_last_enabled\n- ถ้าไม่มีอะไรควรปรับ (หรือรายการว่าง) ให้ proposals = [] ห้ามเดา\n- ถ้ามีข้อติจาก Manager (รอบแก้ไข) ให้แก้เฉพาะข้อเสนองบ ไม่ต้องเสนอคีย์เวิร์ดซ้ำ\n- reason และ evidence ต้องอ้างอิงตัวเลขจากข้อมูลที่ให้จริง ภาษาไทย สั้น กระชับ ห้ามแต่งตัวเลข\n- ตอบเป็น JSON ตาม schema เท่านั้น ห้ามห่อด้วย markdown code block",
+          "maxIterations": 5
+        }
+      },
+      "id": "282bcac9-aa6c-48a0-9be1-38143ad9cd2f",
+      "name": "Optimization Agent",
+      "type": "@n8n/n8n-nodes-langchain.agent",
+      "typeVersion": 3.1,
+      "position": [
+        3536,
+        240
+      ]
+    },
+    {
+      "parameters": {
+        "model": {
+          "__rl": true,
+          "mode": "id",
+          "value": "gpt-6.1-sol"
+        },
+        "responsesApiEnabled": false,
+        "options": {
+          "temperature": 0.2
+        }
+      },
+      "id": "4b188059-dc30-4a4b-bd9f-045530e84336",
+      "name": "GPT-6.1 Sol (Optimization)",
+      "type": "@n8n/n8n-nodes-langchain.lmChatOpenAi",
+      "typeVersion": 1.3,
+      "position": [
+        3472,
+        592
+      ],
+      "credentials": {
+        "openAiApi": {
+          "id": "11sDKfxzdK04osEV",
+          "name": "OpenAI Mock"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "schemaType": "manual",
+        "inputSchema": "{\n  \"type\": \"object\",\n  \"required\": [\n    \"proposals\"\n  ],\n  \"properties\": {\n    \"proposals\": {\n      \"type\": \"array\",\n      \"maxItems\": 6,\n      \"items\": {\n        \"type\": \"object\",\n        \"required\": [\n          \"action\",\n          \"proposed_amount\",\n          \"criterion_id\",\n          \"search_terms\",\n          \"reason\",\n          \"evidence\",\n          \"expected_impact\",\n          \"risk\"\n        ],\n        \"properties\": {\n          \"action\": {\n            \"type\": \"string\",\n            \"enum\": [\n              \"set_campaign_budget\",\n              \"pause_keyword\",\n              \"add_negative_keywords\"\n            ]\n          },\n          \"proposed_amount\": {\n            \"type\": \"number\",\n            \"minimum\": 0,\n            \"description\": \"บาท; 0 สำหรับคีย์เวิร์ด\"\n          },\n          \"criterion_id\": {\n            \"type\": \"string\"\n          },\n          \"search_terms\": {\n            \"type\": \"array\",\n            \"items\": {\n              \"type\": \"string\"\n            }\n          },\n          \"reason\": {\n            \"type\": \"string\"\n          },\n          \"evidence\": {\n            \"type\": \"array\",\n            \"items\": {\n              \"type\": \"object\",\n              \"properties\": {\n                \"label\": {\n                  \"type\": \"string\"\n                },\n                \"value\": {\n                  \"type\": \"string\"\n                }\n              },\n              \"required\": [\n                \"label\",\n                \"value\"\n              ]\n            }\n          },\n          \"expected_impact\": {\n            \"type\": \"string\"\n          },\n          \"risk\": {\n            \"type\": \"string\",\n            \"enum\": [\n              \"low\",\n              \"medium\",\n              \"high\"\n            ]\n          }\n        }\n      }\n    }\n  }\n}",
+        "autoFix": true
+      },
+      "id": "a1af1cdd-0b96-4984-af52-39d99975f46d",
+      "name": "Proposal JSON Schema",
+      "type": "@n8n/n8n-nodes-langchain.outputParserStructured",
+      "typeVersion": 1.3,
+      "position": [
+        3600,
+        592
+      ]
+    },
+    {
+      "parameters": {
+        "model": {
+          "__rl": true,
+          "mode": "id",
+          "value": "gpt-6.1-sol"
+        },
+        "responsesApiEnabled": false,
+        "options": {
+          "temperature": 0
+        }
+      },
+      "id": "94dcdbbf-67b0-4c6b-be00-25fdd451905e",
+      "name": "JSON Fixer (Optimization)",
+      "type": "@n8n/n8n-nodes-langchain.lmChatOpenAi",
+      "typeVersion": 1.3,
+      "position": [
+        3600,
+        784
+      ],
+      "credentials": {
+        "openAiApi": {
+          "id": "11sDKfxzdK04osEV",
+          "name": "OpenAI Mock"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "promptType": "define",
+        "text": "=ข้อเสนอที่ต้องตรวจ (ตัวเลขจริงจากระบบอยู่ใน kpi / metrics / negatives):\n{{ JSON.stringify($json, null, 2) }}",
+        "hasOutputParser": true,
+        "options": {
+          "systemMessage": "=คุณคือหัวหน้าทีม Google Ads (AI Manager) (โหมดรวม) ตรวจงานของ AI ก่อนเงินโฆษณาหรือคีย์เวิร์ดจะถูกเปลี่ยน วันนี้ {{ $now.toFormat(\"yyyy-MM-dd\") }}\n1. ตรวจว่าตัวเลขใน reason/evidence ตรงกับ kpi / metrics / negatives ในข้อมูลจริง และไม่ขัดกันเอง\n2. ข้อเสนองบ (set_campaign_budget): ตรวจว่าหลักฐานรองรับทิศทางและขนาดของการเปลี่ยนจริง\n3. ข้อเสนอคีย์เวิร์ด: คีย์เวิร์ดที่จะหยุดไม่ควรเป็นคำที่พาลูกค้าตัวจริงมา · คำค้นหาที่จะเป็นคำเชิงลบต้องไม่ใช่ลูกค้าเป้าหมายหรือชื่อแบรนด์\n4. เรียก get_past_proposals เพื่อเทียบข้อเสนอคล้ายกันในอดีต (ผลหลังปรับ และเหตุผลที่คนเคยปฏิเสธ)\n5. ให้คะแนน 0-100 สี่ด้าน: data_quality, evidence_support, change_risk (สูง = เสี่ยงน้อย), past_similarity (สูง = เคยทำคล้ายกันแล้วได้ผลดี)\n6. confidence = ความมั่นใจรวมว่าควรปรับตามข้อเสนอนี้ ไม่ต้องเฉลี่ยตรงๆ\n- verdict = reject เมื่อไม่ควรปรับเลย · approve เมื่อข้อเสนอถูกต้อง (ถ้าไม่มั่นใจให้ให้คะแนนต่ำแล้วคนจะตัดสินเอง) · revise เมื่อพบจุดผิด\n- revise ใช้กับ set_campaign_budget (ส่งกลับแก้ 1 รอบ เขียน revision_notes ให้ชัด) · ข้อเสนอคีย์เวิร์ดที่มีจุดผิดให้ revise แล้วระบบจะส่งให้คนตัดสิน\n- why เขียนภาษาไทย 1-2 ประโยค ถ้าไม่มั่นใจให้บอกเหตุผลที่ไม่มั่นใจ · revision_notes เว้นว่างได้\n- ตอบเป็น JSON ตาม schema เท่านั้น ห้ามห่อด้วย markdown code block",
+          "maxIterations": 8
+        }
+      },
+      "id": "4d73cfa3-65b5-4ef3-b536-00f9e658ff27",
+      "name": "Manager Agent",
+      "type": "@n8n/n8n-nodes-langchain.agent",
+      "typeVersion": 3.1,
+      "position": [
+        4480,
+        192
+      ]
+    },
+    {
+      "parameters": {
+        "model": {
+          "__rl": true,
+          "mode": "id",
+          "value": "gpt-6-astra"
+        },
+        "responsesApiEnabled": false,
+        "options": {
+          "temperature": 0
+        }
+      },
+      "id": "59a35247-5e0e-4d71-9dce-7014aa10815a",
+      "name": "GPT-6 Astra (Manager)",
+      "type": "@n8n/n8n-nodes-langchain.lmChatOpenAi",
+      "typeVersion": 1.3,
+      "position": [
+        4416,
+        416
+      ],
+      "credentials": {
+        "openAiApi": {
+          "id": "11sDKfxzdK04osEV",
+          "name": "OpenAI Mock"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "toolDescription": "ดึงประวัติข้อเสนอปรับ Google Ads ที่ผ่านมาจาก SmartBoss (สถานะ applied, rejected, failed, stale) พร้อม decision_note (เหตุผลที่คนปฏิเสธ) และ measurement (ผลหลังปรับ) ใช้เทียบว่าข้อเสนอคล้ายกันในอดีตได้ผลอย่างไร ไม่ต้องส่งพารามิเตอร์",
+        "url": "={{ $('Workflow Config').first().json.debug_mode ? $('Workflow Config').first().json.mock_base_url + '/sb?scenario=' + $('Workflow Config').first().json.mock_scenario + '&ep=' : $('Workflow Config').first().json.smartboss_base_url }}/api/agent/ads/proposals",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendQuery": true,
+        "queryParameters": {
+          "parameters": [
+            {
+              "name": "status",
+              "value": "applied,rejected,failed,stale"
+            },
+            {
+              "name": "customer_id",
+              "value": "={{ String($('Workflow Config').first().json.customer_id).replace(/-/g, '') }}"
+            },
+            {
+              "name": "limit",
+              "value": "50"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "1f446a98-cc41-4ab5-9fde-05a6403fb698",
+      "name": "get_past_proposals",
+      "type": "n8n-nodes-base.httpRequestTool",
+      "typeVersion": 4.4,
+      "position": [
+        4544,
+        416
+      ],
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "QI1Lcn4IpO46zCAH",
+          "name": "Smartboss Ads API"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "schemaType": "manual",
+        "inputSchema": "{\n  \"type\": \"object\",\n  \"properties\": {\n    \"verdict\": {\n      \"type\": \"string\",\n      \"enum\": [\n        \"approve\",\n        \"revise\",\n        \"reject\"\n      ]\n    },\n    \"confidence\": {\n      \"type\": \"integer\",\n      \"minimum\": 0,\n      \"maximum\": 100\n    },\n    \"scores\": {\n      \"type\": \"object\",\n      \"properties\": {\n        \"data_quality\": {\n          \"type\": \"integer\",\n          \"minimum\": 0,\n          \"maximum\": 100\n        },\n        \"evidence_support\": {\n          \"type\": \"integer\",\n          \"minimum\": 0,\n          \"maximum\": 100\n        },\n        \"change_risk\": {\n          \"type\": \"integer\",\n          \"minimum\": 0,\n          \"maximum\": 100\n        },\n        \"past_similarity\": {\n          \"type\": \"integer\",\n          \"minimum\": 0,\n          \"maximum\": 100\n        }\n      },\n      \"required\": [\n        \"data_quality\",\n        \"evidence_support\",\n        \"change_risk\",\n        \"past_similarity\"\n      ]\n    },\n    \"why\": {\n      \"type\": \"string\"\n    },\n    \"revision_notes\": {\n      \"type\": \"string\"\n    }\n  },\n  \"required\": [\n    \"verdict\",\n    \"confidence\",\n    \"scores\",\n    \"why\",\n    \"revision_notes\"\n  ]\n}",
+        "autoFix": true
+      },
+      "id": "5141045d-4682-4202-b9f1-edfde87b68c4",
+      "name": "Review JSON Schema",
+      "type": "@n8n/n8n-nodes-langchain.outputParserStructured",
+      "typeVersion": 1.3,
+      "position": [
+        4672,
+        416
+      ]
+    },
+    {
+      "parameters": {
+        "model": {
+          "__rl": true,
+          "mode": "id",
+          "value": "gpt-6.1-sol"
+        },
+        "responsesApiEnabled": false,
+        "options": {
+          "temperature": 0
+        }
+      },
+      "id": "1f71ea88-7af3-40d6-93b8-d3bdaf05a76e",
+      "name": "JSON Fixer (Manager)",
+      "type": "@n8n/n8n-nodes-langchain.lmChatOpenAi",
+      "typeVersion": 1.3,
+      "position": [
+        4752,
+        624
+      ],
+      "credentials": {
+        "openAiApi": {
+          "id": "11sDKfxzdK04osEV",
+          "name": "OpenAI Mock"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "mode": "raw",
+        "jsonOutput": "={{ JSON.stringify({ ...$('Proposal Valid?').item.json, ...$json.output }) }}",
+        "options": {}
+      },
+      "id": "a661767c-b348-4fb6-be9b-f29520b3a241",
+      "name": "Attach Review",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        5040,
+        192
+      ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "leftValue": "={{ $json.verdict === 'revise' && $json.change_type === 'set_campaign_budget' && $runIndex === 0 }}",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              },
+              "rightValue": "",
+              "id": "4563a038-87c4-4449-84d3-e17b28b45833"
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "635789f1-ab20-4f39-9bc8-dd65cd858b50",
+      "name": "Send Back For Revision?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        5232,
+        240
+      ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "leftValue": "={{ $json.verdict !== 'reject' && $json.valid === true && ($json.change_type === 'set_campaign_budget' ? ($json.proposed_amount > 0 && Math.abs($json.change_pct) <= $('Workflow Config').first().json.max_budget_change_pct && $('Workflow Config').first().json.supported_channel_types.split(',').map(s => s.trim()).includes($json.channel_type)) : $json.change_type === 'pause_keyword' ? (Number($json.metrics.conversions) === 0 && $json.enabled_in_ad_group >= 2 && !$json.is_brand) : $json.change_type === 'add_negative_keywords' ? ($json.negatives_count >= 1 && $json.negatives_count <= Number($('Workflow Config').first().json.max_negatives_per_proposal) && $json.negatives.every(n => Number(n.conversions) === 0 && !$('Workflow Config').first().json.brand_terms.split(',').map(s => s.trim().toLowerCase()).filter(Boolean).some(b => String(n.text).toLowerCase().includes(b)))) : false) }}",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              },
+              "rightValue": "",
+              "id": "afcf9b5a-ebba-4a18-bf8d-d389b9798fd2"
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "cb60022d-f2fd-451d-8440-4990b4b3dcc7",
+      "name": "Pass Business Rules?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        5488,
+        368
+      ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "leftValue": "={{ $json.confidence }}",
+              "operator": {
+                "type": "number",
+                "operation": "gte"
+              },
+              "rightValue": "={{ $('Workflow Config').first().json.confidence_threshold }}",
+              "id": "c6a1fdcb-3e50-440d-bb07-2e683c89e979"
+            },
+            {
+              "leftValue": "={{ $json.verdict }}",
+              "operator": {
+                "type": "string",
+                "operation": "equals"
+              },
+              "rightValue": "approve",
+              "id": "7f6eb0a6-b6ad-4c3c-b2ce-943a3e46e08c"
+            },
+            {
+              "leftValue": "={{ $('Workflow Config').first().json.auto_apply_types.split(',').map(s => s.trim()).includes($json.change_type) }}",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              },
+              "rightValue": "",
+              "id": "4682cf67-fa73-49ef-bece-d582aab067af"
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "4b8436e8-6de9-448a-8d77-ddc02ad397b1",
+      "name": "Confidence ≥ 80%?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        5712,
+        272
+      ]
+    },
+    {
+      "parameters": {
+        "dataTableId": {
+          "__rl": true,
+          "mode": "id",
+          "value": "sPRBeIFeD9Rrb3Ig",
+          "cachedResultName": "ads_agent_audit_log"
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "event": "={{ $json.change_type === 'set_campaign_budget' ? 'rule_violation' : 'keyword_rule_violation' }}",
+            "source": "ai",
+            "campaign_id": "={{ $json.campaign_id }}",
+            "campaign_name": "={{ $json.campaign_name }}",
+            "before_amount": "={{ $json.before_amount }}",
+            "after_amount": "={{ $json.proposed_amount }}",
+            "confidence": "={{ $json.confidence }}",
+            "decided_by": "={{ $json.change_type === 'set_campaign_budget' ? 'Business Rules' : 'Keyword Business Rules' }}",
+            "status": "dropped",
+            "note": "={{ $json.change_type === 'set_campaign_budget' ? 'verdict=' + $json.verdict + ', change=' + $json.change_pct + '%, channel=' + $json.channel_type + ' · ' + ($json.why ?? '') : 'verdict=' + $json.verdict + ', type=' + $json.change_type + ', target=' + ($json.target_label ?? '') + ' · ' + ($json.why ?? '') }}",
+            "is_mock": "={{ $('Workflow Config').first().json.debug_mode }}"
+          },
+          "matchingColumns": [],
+          "schema": [
+            {
+              "id": "event",
+              "displayName": "event",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "source",
+              "displayName": "source",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "proposal_id",
+              "displayName": "proposal_id",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "campaign_id",
+              "displayName": "campaign_id",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "campaign_name",
+              "displayName": "campaign_name",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "before_amount",
+              "displayName": "before_amount",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "number",
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "after_amount",
+              "displayName": "after_amount",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "number",
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "confidence",
+              "displayName": "confidence",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "number",
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "decided_by",
+              "displayName": "decided_by",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "status",
+              "displayName": "status",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "note",
+              "displayName": "note",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "is_mock",
+              "displayName": "is_mock",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "boolean",
+              "readOnly": false,
+              "removed": false
+            }
+          ],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": false
+        },
+        "options": {}
+      },
+      "id": "33613c35-cb1d-449b-b1e3-c085e6fe2c31",
+      "name": "Log Rule Violation",
+      "type": "n8n-nodes-base.dataTable",
+      "typeVersion": 1.1,
+      "position": [
+        5712,
+        592
+      ]
+    },
+    {
+      "parameters": {
+        "operation": "removeItemsSeenInPreviousExecutions",
+        "dedupeValue": "={{ ($json.change_type === 'set_campaign_budget' ? 'auto-' + $json.campaign_id : 'autokw-' + $json.entity_key) + '-' + $today.toISODate() + ($('Workflow Config').first().json.debug_mode ? '-debug-' + $execution.id : '') }}",
+        "options": {
+          "historySize": 5000
+        }
+      },
+      "id": "3a9edc52-5695-46c2-b162-fffcf00f25ac",
+      "name": "Once Per Change Per Day",
+      "type": "n8n-nodes-base.removeDuplicates",
+      "typeVersion": 2,
+      "position": [
+        5984,
+        256
+      ]
+    },
+    {
+      "parameters": {
+        "promptType": "define",
+        "text": "=(โหมดรวม) เขียนเหตุผลสั้นสำหรับการ์ดขออนุมัติในแชท ภาษาไทย ไม่เกิน 3 บรรทัด มีตัวเลข ห้ามแต่งตัวเลขเพิ่ม\nบรรทัด 1: ปัญหา/โอกาสพร้อมตัวเลขจริง · บรรทัด 2 (ใช้ข้อความนี้ตามตัวอักษร): {{ $json.change_type === 'set_campaign_budget' ? 'งบ ฿' + $json.before_amount + ' → ฿' + $json.proposed_amount + '/วัน (' + $json.change_pct + '%)' : $json.change_type === 'pause_keyword' ? 'หยุดคีย์เวิร์ด ' + $json.target_label + ' (กลับมาเปิดได้)' : 'เพิ่มคำเชิงลบระดับแคมเปญ ' + $json.negatives.map(n => n.text).join(', ') + ' (' + ($json.negatives[0]?.match_type ?? '') + ') · เอาออกต้องลบเองใน Google Ads' }} · บรรทัด 3: Manager มั่นใจ {{ $json.confidence }}% เพราะอะไรจึงต้องให้คนตัดสิน\n\nข้อมูล:\n{{ JSON.stringify({ change_type: $json.change_type, target_label: $json.target_label, before_value: $json.before_value, after_value: $json.after_value, metrics: $json.metrics, negatives: $json.negatives, confidence: $json.confidence, reason: $json.reason, evidence: $json.evidence, why_not_confident: $json.why, kpi: $json.kpi }) }}",
+        "batching": {}
+      },
+      "id": "6712d1b5-768d-4f31-a26a-bed73c256cf8",
+      "name": "Chat Summary",
+      "type": "@n8n/n8n-nodes-langchain.chainLlm",
+      "typeVersion": 1.9,
+      "position": [
+        5984,
+        592
+      ]
+    },
+    {
+      "parameters": {
+        "model": {
+          "__rl": true,
+          "mode": "id",
+          "value": "gpt-6-luna"
+        },
+        "responsesApiEnabled": false,
+        "options": {
+          "temperature": 0.3
+        }
+      },
+      "id": "da107b42-2e94-4a43-9d1e-1b1dc0480216",
+      "name": "GPT-6 Luna (Chat Summary)",
+      "type": "@n8n/n8n-nodes-langchain.lmChatOpenAi",
+      "typeVersion": 1.3,
+      "position": [
+        6064,
+        816
+      ],
+      "credentials": {
+        "openAiApi": {
+          "id": "11sDKfxzdK04osEV",
+          "name": "OpenAI Mock"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "mode": "raw",
+        "jsonOutput": "={{ JSON.stringify({ source: 'auto', proposal_id: '', customer_id: String($('Workflow Config').first().json.customer_id).replace(/-/g, ''), campaign_id: $json.campaign_id, campaign_name: $json.campaign_name, before_amount: $json.change_type === 'set_campaign_budget' ? $json.before_amount : 0, new_amount: $json.change_type === 'set_campaign_budget' ? $json.proposed_amount : 0, confidence: $json.confidence, reason: $json.reason, decided_by: 'Manager Agent (GPT-6 Astra)', change_type: $json.change_type, ad_group_id: $json.ad_group_id, criterion_id: $json.criterion_id, keyword_text: $json.keyword_text, negatives: $json.negatives, before_value: $json.before_value, after_value: $json.after_value, target_label: $json.target_label }) }}",
+        "options": {}
+      },
+      "id": "22835b17-7d68-402c-9c1a-99cd83337ce9",
+      "name": "Prepare Auto Change",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        6272,
+        256
+      ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose",
+            "version": 1
+          },
+          "conditions": [
+            {
+              "leftValue": "={{ $('Workflow Config').first().json.kill_switch }}",
+              "operator": {
+                "type": "boolean",
+                "operation": "false",
+                "singleValue": true
+              },
+              "rightValue": ""
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "aec63972-34b0-4aaf-90e7-7d15d36d39d4",
+      "name": "Kill Switch Off?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        6672,
+        496
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "={{ $('Workflow Config').first().json.debug_mode ? $('Workflow Config').first().json.mock_base_url + '/sb?scenario=' + $('Workflow Config').first().json.mock_scenario + '&ep=' : $('Workflow Config').first().json.smartboss_base_url }}/api/agent/ads/proposals",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ customer_id: String($('Workflow Config').first().json.customer_id).replace(/-/g, ''), type: $('Confidence ≥ 80%?').item.json.change_type, campaign_id: $('Confidence ≥ 80%?').item.json.campaign_id, campaign_name: $('Confidence ≥ 80%?').item.json.campaign_name, ...($('Confidence ≥ 80%?').item.json.change_type === 'set_campaign_budget' ? { before: { amount: $('Confidence ≥ 80%?').item.json.before_amount }, proposed: { amount: $('Confidence ≥ 80%?').item.json.proposed_amount } } : $('Confidence ≥ 80%?').item.json.change_type === 'pause_keyword' ? { ad_group_id: $('Confidence ≥ 80%?').item.json.ad_group_id, target_id: $('Confidence ≥ 80%?').item.json.criterion_id, target_name: $('Confidence ≥ 80%?').item.json.keyword_text, before: { status: 'ENABLED' } } : { proposed: { level: 'campaign', keywords: $('Confidence ≥ 80%?').item.json.negatives } }), reason: $json.text, evidence: [ ...($('Confidence ≥ 80%?').item.json.evidence || []), { label: 'ความมั่นใจ Manager', value: $('Confidence ≥ 80%?').item.json.confidence + '%' } ], risk: $('Confidence ≥ 80%?').item.json.risk, expected_impact: $('Confidence ≥ 80%?').item.json.expected_impact, source: 'ai' }) }}",
+        "options": {}
+      },
+      "id": "b75cc5ea-b263-4859-a53c-6e820f8db70b",
+      "name": "Create Approval Card",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.4,
+      "position": [
+        6336,
+        592
+      ],
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "QI1Lcn4IpO46zCAH",
+          "name": "Smartboss Ads API"
+        }
+      },
+      "onError": "continueRegularOutput"
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "h1",
+              "name": "source",
+              "value": "human",
+              "type": "string"
+            },
+            {
+              "id": "h2",
+              "name": "proposal_id",
+              "value": "={{ $json.proposal.id }}",
+              "type": "string"
+            },
+            {
+              "id": "h3",
+              "name": "customer_id",
+              "value": "={{ String($json.proposal.customer_id).replace(/-/g, '') }}",
+              "type": "string"
+            },
+            {
+              "id": "h4",
+              "name": "campaign_id",
+              "value": "={{ $json.proposal.campaign_id }}",
+              "type": "string"
+            },
+            {
+              "id": "h5",
+              "name": "campaign_name",
+              "value": "={{ $json.proposal.campaign_name }}",
+              "type": "string"
+            },
+            {
+              "id": "h6",
+              "name": "before_amount",
+              "value": "={{ $json.proposal.before?.amount ?? 0 }}",
+              "type": "number"
+            },
+            {
+              "id": "h7",
+              "name": "new_amount",
+              "value": "={{ $json.proposal.approved?.amount ?? $json.proposal.proposed?.amount ?? 0 }}",
+              "type": "number"
+            },
+            {
+              "id": "h8",
+              "name": "confidence",
+              "value": "={{ Number((($json.proposal.evidence || []).find(e => e.label === 'ความมั่นใจ Manager') || {}).value?.replace('%', '') ?? 0) }}",
+              "type": "number"
+            },
+            {
+              "id": "h9",
+              "name": "reason",
+              "value": "={{ $json.proposal.reason }}",
+              "type": "string"
+            },
+            {
+              "id": "h10",
+              "name": "decided_by",
+              "value": "={{ $json.proposal.decided_by_name ?? $json.proposal.approved_by_name ?? 'ผู้อนุมัติใน SmartBoss' }}",
+              "type": "string"
+            },
+            {
+              "id": "h11",
+              "name": "change_type",
+              "value": "={{ $json.proposal.type ?? 'set_campaign_budget' }}",
+              "type": "string"
+            },
+            {
+              "id": "h12",
+              "name": "ad_group_id",
+              "value": "={{ String($json.proposal.ad_group_id ?? '') }}",
+              "type": "string"
+            },
+            {
+              "id": "h13",
+              "name": "criterion_id",
+              "value": "={{ String($json.proposal.target_id ?? '') }}",
+              "type": "string"
+            },
+            {
+              "id": "h14",
+              "name": "keyword_text",
+              "value": "={{ $json.proposal.target_name ?? '' }}",
+              "type": "string"
+            },
+            {
+              "id": "h15",
+              "name": "negatives",
+              "value": "={{ ($json.proposal.approved?.keywords ?? $json.proposal.proposed?.keywords ?? []) }}",
+              "type": "array"
+            },
+            {
+              "id": "h16",
+              "name": "before_value",
+              "value": "={{ $json.proposal.type === 'set_campaign_budget' ? '' : ($json.proposal.before?.status ?? '-') }}",
+              "type": "string"
+            },
+            {
+              "id": "h17",
+              "name": "after_value",
+              "value": "={{ $json.proposal.type === 'pause_keyword' ? 'PAUSED' : $json.proposal.type === 'enable_keyword' ? 'ENABLED' : $json.proposal.type === 'add_negative_keywords' ? 'เพิ่มคำเชิงลบ ' + ($json.proposal.approved?.keywords ?? $json.proposal.proposed?.keywords ?? []).length + ' คำ' : '' }}",
+              "type": "string"
+            },
+            {
+              "id": "h18",
+              "name": "target_label",
+              "value": "={{ $json.proposal.type === 'add_negative_keywords' ? 'คำเชิงลบ ' + ($json.proposal.approved?.keywords ?? $json.proposal.proposed?.keywords ?? []).length + ' คำ' : $json.proposal.target_name ? 'คีย์เวิร์ด \"' + $json.proposal.target_name + '\"' : '' }}",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "148f4bd1-855e-4a83-9a09-a48b58aea0d2",
+      "name": "Prepare Approved Change",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        6288,
+        1184
+      ]
+    },
+    {
+      "parameters": {
+        "dataTableId": {
+          "__rl": true,
+          "mode": "id",
+          "value": "sPRBeIFeD9Rrb3Ig",
+          "cachedResultName": "ads_agent_audit_log"
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "event": "claim_refused",
+            "source": "human",
+            "proposal_id": "={{ $('Workflow Config').first().json.data.id }}",
+            "status": "not_executed",
+            "note": "={{ 'claim ไม่สำเร็จ → ไม่แตะ Google Ads: ' + JSON.stringify($json.error ?? $json) }}",
+            "is_mock": "={{ $('Workflow Config').first().json.debug_mode }}"
+          },
+          "schema": [
+            {
+              "id": "event",
+              "displayName": "event",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "source",
+              "displayName": "source",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "proposal_id",
+              "displayName": "proposal_id",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "campaign_id",
+              "displayName": "campaign_id",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "campaign_name",
+              "displayName": "campaign_name",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "before_amount",
+              "displayName": "before_amount",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "number",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "after_amount",
+              "displayName": "after_amount",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "number",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "confidence",
+              "displayName": "confidence",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "number",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "decided_by",
+              "displayName": "decided_by",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "status",
+              "displayName": "status",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "note",
+              "displayName": "note",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "is_mock",
+              "displayName": "is_mock",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "boolean",
+              "canBeUsedToMatch": true
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "28363fc3-8daa-495a-aa04-6eb6305512a3",
+      "name": "Log Claim Refused",
+      "type": "n8n-nodes-base.dataTable",
+      "typeVersion": 1.1,
+      "position": [
+        6288,
+        1376
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "=https://googleads.googleapis.com/{{ $('Workflow Config').first().json.ads_api_version }}/customers/{{ $json.customer_id }}/googleAds:search",
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "googleAdsOAuth2Api",
+        "sendHeaders": true,
+        "specifyHeaders": "json",
+        "jsonHeaders": "={{ JSON.stringify($('Workflow Config').first().json.login_customer_id ? { 'login-customer-id': String($('Workflow Config').first().json.login_customer_id).replace(/-/g, '') } : {}) }}",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ query: $json.read_query }) }}",
+        "options": {}
+      },
+      "id": "64cddeaf-d7da-406f-8409-685c534d1226",
+      "name": "Read Current Value",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.4,
+      "position": [
+        7328,
+        560
+      ],
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 2000,
+      "notes": "Why HTTP: the built-in Google Ads node cannot read budgets, keywords or negatives with GAQL."
+    },
+    {
+      "parameters": {
+        "dataTableId": {
+          "__rl": true,
+          "mode": "id",
+          "value": "sPRBeIFeD9Rrb3Ig",
+          "cachedResultName": "ads_agent_audit_log"
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "event": "kill_switch",
+            "source": "={{ $json.source }}",
+            "proposal_id": "={{ $json.proposal_id }}",
+            "campaign_id": "={{ $json.campaign_id }}",
+            "campaign_name": "={{ $json.campaign_name }}",
+            "before_amount": "={{ $json.before_amount }}",
+            "after_amount": "={{ $json.new_amount }}",
+            "confidence": "={{ $json.confidence }}",
+            "decided_by": "={{ $json.decided_by }}",
+            "status": "blocked",
+            "note": "Kill Switch เปิดอยู่ ไม่แตะ Google Ads",
+            "is_mock": "={{ $('Workflow Config').first().json.debug_mode }}"
+          },
+          "schema": [
+            {
+              "id": "event",
+              "displayName": "event",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "source",
+              "displayName": "source",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "proposal_id",
+              "displayName": "proposal_id",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "campaign_id",
+              "displayName": "campaign_id",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "campaign_name",
+              "displayName": "campaign_name",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "before_amount",
+              "displayName": "before_amount",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "number",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "after_amount",
+              "displayName": "after_amount",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "number",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "confidence",
+              "displayName": "confidence",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "number",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "decided_by",
+              "displayName": "decided_by",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "status",
+              "displayName": "status",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "note",
+              "displayName": "note",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "is_mock",
+              "displayName": "is_mock",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "boolean",
+              "canBeUsedToMatch": true
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "c81f7bc4-4840-4eae-b65a-b20ea593ed35",
+      "name": "Log Kill Switch Block",
+      "type": "n8n-nodes-base.dataTable",
+      "typeVersion": 1.1,
+      "position": [
+        7168,
+        704
+      ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose",
+            "version": 1
+          },
+          "conditions": [
+            {
+              "leftValue": "={{ $json.matches }}",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              },
+              "rightValue": ""
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "d8204d18-ebca-426b-83e3-41a4050b3405",
+      "name": "Value Still Matches?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        7840,
+        464
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "=https://googleads.googleapis.com/{{ $('Workflow Config').first().json.ads_api_version }}/customers/{{ $json.customer_id }}/{{ $json.mutate.collection }}:mutate",
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "googleAdsOAuth2Api",
+        "sendHeaders": true,
+        "specifyHeaders": "json",
+        "jsonHeaders": "={{ JSON.stringify($('Workflow Config').first().json.login_customer_id ? { 'login-customer-id': String($('Workflow Config').first().json.login_customer_id).replace(/-/g, '') } : {}) }}",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify($json.mutate.body) }}",
+        "options": {}
+      },
+      "id": "ecc6f4af-611e-49e6-829a-010afb016e6c",
+      "name": "Apply Change",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.4,
+      "position": [
+        8432,
+        432
+      ],
+      "onError": "continueErrorOutput",
+      "notes": "Why HTTP: the built-in Google Ads node has no mutate operation. The only node in this workflow that writes to Google Ads (budget, keyword status, negative keywords)."
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "r1",
+              "name": "source",
+              "value": "={{ $('Check Current Value').item.json.source }}",
+              "type": "string"
+            },
+            {
+              "id": "r2",
+              "name": "proposal_id",
+              "value": "={{ $('Check Current Value').item.json.proposal_id }}",
+              "type": "string"
+            },
+            {
+              "id": "r3",
+              "name": "customer_id",
+              "value": "={{ $('Check Current Value').item.json.customer_id }}",
+              "type": "string"
+            },
+            {
+              "id": "r4",
+              "name": "campaign_id",
+              "value": "={{ $('Check Current Value').item.json.campaign_id }}",
+              "type": "string"
+            },
+            {
+              "id": "r5",
+              "name": "campaign_name",
+              "value": "={{ $('Check Current Value').item.json.campaign_name }}",
+              "type": "string"
+            },
+            {
+              "id": "r6",
+              "name": "before_amount",
+              "value": "={{ $('Check Current Value').item.json.before_amount }}",
+              "type": "number"
+            },
+            {
+              "id": "r7",
+              "name": "new_amount",
+              "value": "={{ $('Check Current Value').item.json.new_amount }}",
+              "type": "number"
+            },
+            {
+              "id": "r8",
+              "name": "confidence",
+              "value": "={{ $('Check Current Value').item.json.confidence }}",
+              "type": "number"
+            },
+            {
+              "id": "r9",
+              "name": "decided_by",
+              "value": "={{ $('Check Current Value').item.json.decided_by }}",
+              "type": "string"
+            },
+            {
+              "id": "r10",
+              "name": "change_type",
+              "value": "={{ $('Check Current Value').item.json.change_type }}",
+              "type": "string"
+            },
+            {
+              "id": "r11",
+              "name": "ad_group_id",
+              "value": "={{ $('Check Current Value').item.json.ad_group_id ?? '' }}",
+              "type": "string"
+            },
+            {
+              "id": "r12",
+              "name": "criterion_id",
+              "value": "={{ $('Check Current Value').item.json.criterion_id ?? '' }}",
+              "type": "string"
+            },
+            {
+              "id": "r13",
+              "name": "keyword_text",
+              "value": "={{ $('Check Current Value').item.json.keyword_text ?? '' }}",
+              "type": "string"
+            },
+            {
+              "id": "r14",
+              "name": "before_value",
+              "value": "={{ $('Check Current Value').item.json.before_value ?? '' }}",
+              "type": "string"
+            },
+            {
+              "id": "r15",
+              "name": "target_label",
+              "value": "={{ $('Check Current Value').item.json.target_label ?? '' }}",
+              "type": "string"
+            },
+            {
+              "id": "r16",
+              "name": "negatives",
+              "value": "={{ $('Check Current Value').item.json.negatives ?? [] }}",
+              "type": "array"
+            },
+            {
+              "id": "r17",
+              "name": "current_amount",
+              "value": "={{ $('Check Current Value').item.json.current_amount ?? 0 }}",
+              "type": "number"
+            },
+            {
+              "id": "r18",
+              "name": "after_amount",
+              "value": "={{ $('Check Current Value').item.json.current_amount ?? 0 }}",
+              "type": "number"
+            },
+            {
+              "id": "r19",
+              "name": "after_value",
+              "value": "={{ $('Check Current Value').item.json.current_value ?? '' }}",
+              "type": "string"
+            },
+            {
+              "id": "r20",
+              "name": "status",
+              "value": "stale",
+              "type": "string"
+            },
+            {
+              "id": "r21",
+              "name": "error",
+              "value": "={{ $('Check Current Value').item.json.stale_error }}",
+              "type": "string"
+            },
+            {
+              "id": "r22",
+              "name": "resource_name",
+              "value": "",
+              "type": "string"
+            },
+            {
+              "id": "r23",
+              "name": "resource_names",
+              "value": "={{ [] }}",
+              "type": "array"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "d260e596-cee7-43b7-8b77-7b7c4f93f2c7",
+      "name": "Result: Stale",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        9280,
+        784
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "=https://googleads.googleapis.com/{{ $('Workflow Config').first().json.ads_api_version }}/customers/{{ $('Check Current Value').item.json.customer_id }}/googleAds:search",
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "googleAdsOAuth2Api",
+        "sendHeaders": true,
+        "specifyHeaders": "json",
+        "jsonHeaders": "={{ JSON.stringify($('Workflow Config').first().json.login_customer_id ? { 'login-customer-id': String($('Workflow Config').first().json.login_customer_id).replace(/-/g, '') } : {}) }}",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ query: $('Check Current Value').item.json.read_back_query }) }}",
+        "options": {}
+      },
+      "id": "04c57c9c-f7b4-4d3d-bee1-9843c5c337a8",
+      "name": "Read Back Value",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.4,
+      "position": [
+        9056,
+        368
+      ],
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 2000
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "r1",
+              "name": "source",
+              "value": "={{ $('Check Current Value').item.json.source }}",
+              "type": "string"
+            },
+            {
+              "id": "r2",
+              "name": "proposal_id",
+              "value": "={{ $('Check Current Value').item.json.proposal_id }}",
+              "type": "string"
+            },
+            {
+              "id": "r3",
+              "name": "customer_id",
+              "value": "={{ $('Check Current Value').item.json.customer_id }}",
+              "type": "string"
+            },
+            {
+              "id": "r4",
+              "name": "campaign_id",
+              "value": "={{ $('Check Current Value').item.json.campaign_id }}",
+              "type": "string"
+            },
+            {
+              "id": "r5",
+              "name": "campaign_name",
+              "value": "={{ $('Check Current Value').item.json.campaign_name }}",
+              "type": "string"
+            },
+            {
+              "id": "r6",
+              "name": "before_amount",
+              "value": "={{ $('Check Current Value').item.json.before_amount }}",
+              "type": "number"
+            },
+            {
+              "id": "r7",
+              "name": "new_amount",
+              "value": "={{ $('Check Current Value').item.json.new_amount }}",
+              "type": "number"
+            },
+            {
+              "id": "r8",
+              "name": "confidence",
+              "value": "={{ $('Check Current Value').item.json.confidence }}",
+              "type": "number"
+            },
+            {
+              "id": "r9",
+              "name": "decided_by",
+              "value": "={{ $('Check Current Value').item.json.decided_by }}",
+              "type": "string"
+            },
+            {
+              "id": "r10",
+              "name": "change_type",
+              "value": "={{ $('Check Current Value').item.json.change_type }}",
+              "type": "string"
+            },
+            {
+              "id": "r11",
+              "name": "ad_group_id",
+              "value": "={{ $('Check Current Value').item.json.ad_group_id ?? '' }}",
+              "type": "string"
+            },
+            {
+              "id": "r12",
+              "name": "criterion_id",
+              "value": "={{ $('Check Current Value').item.json.criterion_id ?? '' }}",
+              "type": "string"
+            },
+            {
+              "id": "r13",
+              "name": "keyword_text",
+              "value": "={{ $('Check Current Value').item.json.keyword_text ?? '' }}",
+              "type": "string"
+            },
+            {
+              "id": "r14",
+              "name": "before_value",
+              "value": "={{ $('Check Current Value').item.json.before_value ?? '' }}",
+              "type": "string"
+            },
+            {
+              "id": "r15",
+              "name": "target_label",
+              "value": "={{ $('Check Current Value').item.json.target_label ?? '' }}",
+              "type": "string"
+            },
+            {
+              "id": "r16",
+              "name": "negatives",
+              "value": "={{ $('Check Current Value').item.json.negatives ?? [] }}",
+              "type": "array"
+            },
+            {
+              "id": "r17",
+              "name": "current_amount",
+              "value": "={{ $('Check Current Value').item.json.current_amount ?? 0 }}",
+              "type": "number"
+            },
+            {
+              "id": "r18",
+              "name": "after_amount",
+              "value": "={{ $('Check Current Value').item.json.before_amount }}",
+              "type": "number"
+            },
+            {
+              "id": "r19",
+              "name": "after_value",
+              "value": "={{ $('Check Current Value').item.json.before_value ?? '' }}",
+              "type": "string"
+            },
+            {
+              "id": "r20",
+              "name": "status",
+              "value": "failed",
+              "type": "string"
+            },
+            {
+              "id": "r21",
+              "name": "error",
+              "value": "={{ $json.error?.message ?? JSON.stringify($json.error ?? $json) }}",
+              "type": "string"
+            },
+            {
+              "id": "r22",
+              "name": "resource_name",
+              "value": "",
+              "type": "string"
+            },
+            {
+              "id": "r23",
+              "name": "resource_names",
+              "value": "={{ [] }}",
+              "type": "array"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "6355cdab-9ad3-4f3e-92d6-cc56930c96f5",
+      "name": "Result: Failed",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        9280,
+        528
+      ]
+    },
+    {
+      "parameters": {
+        "dataTableId": {
+          "__rl": true,
+          "mode": "id",
+          "value": "sPRBeIFeD9Rrb3Ig",
+          "cachedResultName": "ads_agent_audit_log"
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "event": "={{ $json.change_type === 'set_campaign_budget' ? 'budget_change' : 'keyword_change' }}",
+            "source": "={{ $json.source }}",
+            "proposal_id": "={{ $json.proposal_id }}",
+            "campaign_id": "={{ $json.campaign_id }}",
+            "campaign_name": "={{ $json.campaign_name }}",
+            "before_amount": "={{ $json.before_amount }}",
+            "after_amount": "={{ $json.after_amount }}",
+            "confidence": "={{ $json.confidence }}",
+            "decided_by": "={{ $json.decided_by }}",
+            "status": "={{ $json.status }}",
+            "note": "={{ $json.change_type === 'set_campaign_budget' ? ($json.error || $json.resource_name) : [$json.change_type, $json.target_label, $json.before_value + ' → ' + $json.after_value, $json.error || ($json.resource_names || []).join(', ')].join(' · ') }}",
+            "is_mock": "={{ $('Workflow Config').first().json.debug_mode }}"
+          },
+          "schema": [
+            {
+              "id": "event",
+              "displayName": "event",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "source",
+              "displayName": "source",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "proposal_id",
+              "displayName": "proposal_id",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "campaign_id",
+              "displayName": "campaign_id",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "campaign_name",
+              "displayName": "campaign_name",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "before_amount",
+              "displayName": "before_amount",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "number",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "after_amount",
+              "displayName": "after_amount",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "number",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "confidence",
+              "displayName": "confidence",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "number",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "decided_by",
+              "displayName": "decided_by",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "status",
+              "displayName": "status",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "note",
+              "displayName": "note",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "is_mock",
+              "displayName": "is_mock",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "boolean",
+              "canBeUsedToMatch": true
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "259206df-587e-4a07-b87f-4668d27b0eea",
+      "name": "Write Audit Log",
+      "type": "n8n-nodes-base.dataTable",
+      "typeVersion": 1.1,
+      "position": [
+        9712,
+        288
+      ],
+      "onError": "continueRegularOutput"
+    },
+    {
+      "parameters": {
+        "rules": {
+          "values": [
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "strict",
+                  "version": 2
+                },
+                "conditions": [
+                  {
+                    "leftValue": "={{ $json.source }}",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals"
+                    },
+                    "rightValue": "human",
+                    "id": "1aeb80ba-0880-4e89-a603-d6a54061d1b9"
+                  }
+                ],
+                "combinator": "and"
+              },
+              "renameOutput": true,
+              "outputKey": "human"
+            },
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "strict",
+                  "version": 2
+                },
+                "conditions": [
+                  {
+                    "leftValue": "={{ $json.source + ':' + $json.status }}",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals"
+                    },
+                    "rightValue": "auto:applied",
+                    "id": "04b29b7b-1159-4bdd-89c5-a324940d25e5"
+                  }
+                ],
+                "combinator": "and"
+              },
+              "renameOutput": true,
+              "outputKey": "auto applied"
+            },
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "strict",
+                  "version": 2
+                },
+                "conditions": [
+                  {
+                    "leftValue": "={{ $json.source + ':' + $json.status }}",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals"
+                    },
+                    "rightValue": "auto:stale",
+                    "id": "41e83527-24c8-4427-8287-ccf2ccccfc44"
+                  },
+                  {
+                    "leftValue": "={{ $json.change_type }}",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals"
+                    },
+                    "rightValue": "set_campaign_budget",
+                    "id": "0eb1e685-13a0-42ea-89da-e871398ad03e"
+                  }
+                ],
+                "combinator": "and"
+              },
+              "renameOutput": true,
+              "outputKey": "auto stale budget"
+            },
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "strict",
+                  "version": 2
+                },
+                "conditions": [
+                  {
+                    "leftValue": "={{ $json.source + ':' + $json.status }}",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals"
+                    },
+                    "rightValue": "auto:failed",
+                    "id": "f2910fc2-daf3-4967-ae1b-5d42ac8c4f4c"
+                  }
+                ],
+                "combinator": "and"
+              },
+              "renameOutput": true,
+              "outputKey": "auto failed"
+            },
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "strict",
+                  "version": 2
+                },
+                "conditions": [
+                  {
+                    "leftValue": "={{ $json.source + ':' + $json.status }}",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals"
+                    },
+                    "rightValue": "auto:stale",
+                    "id": "a2579b2c-95fe-41b1-ba17-175410187e22"
+                  },
+                  {
+                    "leftValue": "={{ $json.change_type }}",
+                    "operator": {
+                      "type": "string",
+                      "operation": "notEquals"
+                    },
+                    "rightValue": "set_campaign_budget",
+                    "id": "eaf6463f-05c3-4617-bdd1-c0f7ceeae39e"
+                  }
+                ],
+                "combinator": "and"
+              },
+              "renameOutput": true,
+              "outputKey": "auto stale keyword"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "dadd398c-f792-4c80-96f6-b58664ee0f74",
+      "name": "Route Outcome",
+      "type": "n8n-nodes-base.switch",
+      "typeVersion": 3.2,
+      "position": [
+        9712,
+        608
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "={{ $('Workflow Config').first().json.debug_mode ? $('Workflow Config').first().json.mock_base_url + '/sb?scenario=' + $('Workflow Config').first().json.mock_scenario + '&ep=' : $('Workflow Config').first().json.smartboss_base_url }}/api/agent/ads/proposals/{{ $json.proposal_id }}/result",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify($json.status === 'applied' ? { status: 'applied', result: $json.change_type === 'set_campaign_budget' ? { resource_names: [$json.resource_name], before: $json.before_amount, after: $json.after_amount } : { resource_names: $json.resource_names, before: $json.before_value, after: $json.after_value } } : { status: $json.status, error: $json.error }) }}",
+        "options": {}
+      },
+      "id": "c9224bca-6594-4eaa-9585-4e965d67a820",
+      "name": "Report Result To Smartboss",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.4,
+      "position": [
+        10176,
+        368
+      ],
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 2000,
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "QI1Lcn4IpO46zCAH",
+          "name": "Smartboss Ads API"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "={{ $('Workflow Config').first().json.debug_mode ? $('Workflow Config').first().json.mock_base_url + '/sb?scenario=' + $('Workflow Config').first().json.mock_scenario + '&ep=' : $('Workflow Config').first().json.smartboss_base_url }}/api/agent/ads/messages",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ text: $json.change_type === 'set_campaign_budget' ? '✅ ปรับอัตโนมัติแล้ว (Manager มั่นใจ ' + $json.confidence + '%)\\nแคมเปญ ' + $json.campaign_name + '\\nงบรายวัน ฿' + $json.before_amount.toLocaleString('en-US') + ' → ฿' + $json.after_amount.toLocaleString('en-US') + '\\nถ้าต้องการย้อนกลับ กดอนุมัติการ์ด \"ย้อนกลับ\" ที่ส่งตามมา' : $json.change_type === 'pause_keyword' ? '✅ หยุดคีย์เวิร์ดอัตโนมัติแล้ว (Manager มั่นใจ ' + $json.confidence + '%)\\nแคมเปญ ' + $json.campaign_name + '\\n' + $json.target_label + '\\nถ้าต้องการย้อนกลับ กดอนุมัติการ์ด \"ย้อนกลับ\" ที่ส่งตามมา' : '✅ เพิ่มคำเชิงลบอัตโนมัติแล้ว (Manager มั่นใจ ' + $json.confidence + '%)\\nแคมเปญ ' + $json.campaign_name + '\\n' + ($json.negatives || []).map(n => n.text).join(', ') + ' (' + ($json.negatives?.[0]?.match_type ?? '') + ')\\nย้อนกลับอัตโนมัติไม่ได้ ถ้าต้องการเอาออกให้ลบเองใน Google Ads (คำเชิงลบของแคมเปญ)' }) }}",
+        "options": {}
+      },
+      "id": "47d51c1c-1197-444b-aa80-e0d4a313c102",
+      "name": "Post Auto Change In Chat",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.4,
+      "position": [
+        10176,
+        560
+      ],
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "QI1Lcn4IpO46zCAH",
+          "name": "Smartboss Ads API"
+        }
+      },
+      "onError": "continueRegularOutput"
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "={{ $('Workflow Config').first().json.debug_mode ? $('Workflow Config').first().json.mock_base_url + '/sb?scenario=' + $('Workflow Config').first().json.mock_scenario + '&ep=' : $('Workflow Config').first().json.smartboss_base_url }}/api/agent/ads/proposals",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify($('Route Outcome').item.json.change_type === 'set_campaign_budget' ? { customer_id: $('Route Outcome').item.json.customer_id, type: 'set_campaign_budget', campaign_id: $('Route Outcome').item.json.campaign_id, campaign_name: $('Route Outcome').item.json.campaign_name, before: { amount: $('Route Outcome').item.json.after_amount }, proposed: { amount: $('Route Outcome').item.json.before_amount }, reason: 'ย้อนกลับ: ระบบเพิ่งปรับงบอัตโนมัติจาก ฿' + $('Route Outcome').item.json.before_amount + ' เป็น ฿' + $('Route Outcome').item.json.after_amount + ' (Manager มั่นใจ ' + $('Route Outcome').item.json.confidence + '%) อนุมัติการ์ดนี้ถ้าต้องการกลับไปค่าเดิม', evidence: [{ label: 'ปรับโดย', value: 'Manager Agent (GPT-6 Astra)' }], risk: 'low', expected_impact: 'กลับไปค่าเดิมก่อนปรับอัตโนมัติ', source: 'ai' } : { customer_id: $('Route Outcome').item.json.customer_id, type: 'enable_keyword', campaign_id: $('Route Outcome').item.json.campaign_id, campaign_name: $('Route Outcome').item.json.campaign_name, ad_group_id: $('Route Outcome').item.json.ad_group_id, target_id: $('Route Outcome').item.json.criterion_id, target_name: $('Route Outcome').item.json.keyword_text, before: { status: 'PAUSED' }, reason: 'ย้อนกลับ: ระบบเพิ่งหยุดคีย์เวิร์ด \"' + $('Route Outcome').item.json.keyword_text + '\" อัตโนมัติ (Manager มั่นใจ ' + $('Route Outcome').item.json.confidence + '%) อนุมัติการ์ดนี้ถ้าต้องการเปิดกลับ', evidence: [{ label: 'ปรับโดย', value: 'Manager Agent (GPT-6 Astra)' }], risk: 'low', expected_impact: 'กลับไปเปิดคีย์เวิร์ดเหมือนก่อนปรับอัตโนมัติ', source: 'ai' }) }}",
+        "options": {}
+      },
+      "id": "2f50a7d9-cc52-4056-867d-26779fdd8f82",
+      "name": "Offer Undo Card",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.4,
+      "position": [
+        10624,
+        544
+      ],
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "QI1Lcn4IpO46zCAH",
+          "name": "Smartboss Ads API"
+        }
+      },
+      "onError": "continueRegularOutput"
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "={{ $('Workflow Config').first().json.debug_mode ? $('Workflow Config').first().json.mock_base_url + '/sb?scenario=' + $('Workflow Config').first().json.mock_scenario + '&ep=' : $('Workflow Config').first().json.smartboss_base_url }}/api/agent/ads/proposals",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ customer_id: $json.customer_id, type: 'set_campaign_budget', campaign_id: $json.campaign_id, campaign_name: $json.campaign_name, before: { amount: $json.current_amount }, proposed: { amount: $json.new_amount }, reason: 'ค่าใน Google เปลี่ยนระหว่างทาง: ' + $json.error + ' ระบบจึงไม่ปรับอัตโนมัติ กรุณาตรวจอีกครั้ง', evidence: [{ label: 'ค่าเดิมตอน AI วิเคราะห์', value: '฿' + $json.before_amount }, { label: 'ค่าจริงตอนนี้', value: '฿' + $json.current_amount }, { label: 'ความมั่นใจ Manager (ก่อนค่าเปลี่ยน)', value: $json.confidence + '%' }], risk: 'medium', expected_impact: 'ให้คนตัดสินใหม่ด้วยข้อมูลล่าสุด', source: 'ai' }) }}",
+        "options": {}
+      },
+      "id": "9580da4d-037b-4e3e-bd3e-46027c27b84f",
+      "name": "Ask Human With New Value",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.4,
+      "position": [
+        10176,
+        752
+      ],
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "QI1Lcn4IpO46zCAH",
+          "name": "Smartboss Ads API"
+        }
+      },
+      "onError": "continueRegularOutput"
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "={{ $('Workflow Config').first().json.debug_mode ? $('Workflow Config').first().json.mock_base_url + '/sb?scenario=' + $('Workflow Config').first().json.mock_scenario + '&ep=' : $('Workflow Config').first().json.smartboss_base_url }}/api/agent/ads/messages",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ text: $json.change_type === 'set_campaign_budget' ? '⚠️ ปรับงบอัตโนมัติไม่สำเร็จ\\nแคมเปญ ' + $json.campaign_name + ' (฿' + $json.before_amount + ' → ฿' + $json.new_amount + ')\\nสาเหตุ: ' + $json.error : '⚠️ ปรับคีย์เวิร์ดอัตโนมัติไม่สำเร็จ\\nแคมเปญ ' + $json.campaign_name + '\\n' + $json.target_label + ' (' + $json.before_value + ' → ' + $json.after_value + ')\\nสาเหตุ: ' + $json.error }) }}",
+        "options": {}
+      },
+      "id": "200a3d11-9384-4767-aa26-c8894f506fb4",
+      "name": "Post Auto Failure In Chat",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.4,
+      "position": [
+        10176,
+        944
+      ],
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "QI1Lcn4IpO46zCAH",
+          "name": "Smartboss Ads API"
+        }
+      },
+      "onError": "continueRegularOutput"
+    },
+    {
+      "parameters": {
+        "content": "## ⚙️ ตั้งค่าก่อนใช้\n1. แก้ค่าใน **Workflow Config**: `smartboss_base_url`, `customer_id` (ใช้ test account ก่อน), `login_customer_id` (ถ้าเข้าผ่าน MCC)\n2. สร้าง credential: **Google Ads account** (googleAdsOAuth2Api), **Smartboss Ads API** (Header Auth: `Authorization` = `Bearer sbads_…`), **OpenAI**\n3. ตั้ง env `SMARTBOSS_WEBHOOK_SECRET` และ `NODE_FUNCTION_ALLOW_BUILTIN=crypto`\n4. `kill_switch = true` หยุดการแก้ Google Ads ทันที (ทั้งทางอัตโนมัติและทางคน)\n5. เลนคีย์เวิร์ด: `kw_min_clicks`/`kw_min_cost`/`st_min_clicks`/`st_min_cost` (เกณฑ์คัด), `brand_terms` (คำแบรนด์ ห้ามแตะ), `negative_match_type`, `max_negatives_per_proposal`, `kw_max_pauses_per_campaign`, `auto_apply_types` (ชนิดที่ปรับเองได้)",
+        "height": 360,
+        "width": 960,
+        "color": 4
+      },
+      "id": "c528c726-c2db-49c4-a133-1c4dba0d8110",
+      "name": "Sticky Note 5616f96d",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        128,
+        272
+      ]
+    },
+    {
+      "parameters": {
+        "content": "## 🟦 ด่าน 1: ดึงข้อมูล + ตรวจว่าพอ\nดึง 30 วันจาก Google Ads → ส่งเข้า Dashboard SmartBoss → คิด KPI ต่อแคมเปญ → ข้อมูลไม่พอ (วัน/Conversion น้อย) หยุดก่อนเสียค่า AI",
+        "height": 144,
+        "width": 1504,
+        "color": 5
+      },
+      "id": "39afb22e-97dc-4e29-9e2c-a3227edfd5dc",
+      "name": "Sticky Note 34a3144a",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        1184,
+        176
+      ]
+    },
+    {
+      "parameters": {
+        "content": "## 🟪 ด่าน 2: AI สองชั้นตรวจงานกันเอง (เลนเดียว งบ + คีย์เวิร์ด)\nSol วิเคราะห์ KPI + คีย์เวิร์ด → Sol ร่างข้อเสนอหลายชนิด → Split And Validate เทียบข้อมูลจริง → Astra ตรวจ ตีกลับเฉพาะงบ 1 รอบ\nAI ทุกตัวตอบ JSON ตาม schema เท่านั้น และไม่มีเครื่องมือที่แก้ Google Ads",
+        "height": 176,
+        "width": 2416,
+        "color": 6
+      },
+      "id": "fba10055-3444-43ea-a7a2-b931069c5bcd",
+      "name": "Sticky Note 230a8554",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        2976,
+        -32
+      ]
+    },
+    {
+      "parameters": {
+        "content": "## 🟧 ด่าน 3–4: กฎธุรกิจต่อชนิด + แยกทางด้วยคะแนน\nงบ: เพดาน % + ประเภทแคมเปญ · หยุดคีย์เวิร์ด: conversion = 0, เหลือคีย์เวิร์ดเปิด ≥ 2, ไม่ใช่แบรนด์ · คำเชิงลบ: ไม่มี conversion, ไม่ใช่แบรนด์, ไม่เกินจำนวนสูงสุด\n≥ 80% และชนิดอยู่ใน `auto_apply_types` → ปรับเอง · ต่ำกว่า → Luna สรุปแล้วส่งการ์ดให้คนตัดสิน",
+        "height": 176,
+        "width": 960,
+        "color": 2
+      },
+      "id": "ac3c0169-1447-4b43-a1fe-34abbaa8c551",
+      "name": "Sticky Note 02e0e948",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        5456,
+        -176
+      ]
+    },
+    {
+      "parameters": {
+        "content": "## 🟥 ด่าน 5: เช็คซ้ำ + ย้อนกลับได้ (จุดเดียวที่เขียน Google Ads)\nKill Switch → Build Read Request → อ่านค่าจริง → **Check Current Value** เทียบกับค่าเดิม → **Apply Change** (งบ / สถานะคีย์เวิร์ด / คำเชิงลบ) → อ่านยืนยัน → Audit Log\nค่าเปลี่ยนระหว่างทาง: ทางอัตโนมัติ งบส่งให้คนตัดสินใหม่ / คีย์เวิร์ดแจ้งในแชท · ทางคนรายงาน stale\nทางอัตโนมัติส่งการ์ด \"ย้อนกลับ\" ให้กดได้ (ยกเว้นคำเชิงลบ ย้อนไม่ได้)",
+        "height": 192,
+        "width": 4100,
+        "color": 3
+      },
+      "id": "a9cf9b1b-4352-4994-83b0-2c2867cc2b06",
+      "name": "Sticky Note 553e06b3",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        6624,
+        -240
+      ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "leftValue": "={{ $('Workflow Config').first().json.debug_mode }}",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              },
+              "rightValue": "",
+              "id": "d50fe11d-d149-4b31-acc0-5c08fd59c430"
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "d3f3ed72-39af-417b-b080-139323672afa",
+      "name": "Debug Mode? (Fetch)",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        1232,
+        480
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "={{ $('Workflow Config').first().json.mock_base_url }}/gads?scenario={{ $('Workflow Config').first().json.mock_scenario }}&op=search",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "{ \"query\": \"SELECT campaign.id, campaign.name, campaign.status, campaign.advertising_channel_type, campaign.campaign_budget, campaign_budget.amount_micros, segments.date, metrics.impressions, metrics.clicks, metrics.cost_micros, metrics.conversions, metrics.conversions_value, metrics.search_impression_share, metrics.search_budget_lost_impression_share FROM campaign WHERE segments.date DURING LAST_30_DAYS AND campaign.status = 'ENABLED'\" }",
+        "options": {}
+      },
+      "id": "641f3582-cb35-41eb-8a1c-f4dc610ac78a",
+      "name": "MOCK · Fetch Campaign Metrics",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.4,
+      "position": [
+        1456,
+        480
+      ],
+      "notes": "MOCK: no OAuth. Calls Smartboss Ads - Mock API instead of Google Ads."
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose",
+            "version": 1
+          },
+          "conditions": [
+            {
+              "leftValue": "={{ $('Workflow Config').first().json.debug_mode }}",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              },
+              "rightValue": ""
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "1726ba8a-7e2c-41b9-b81d-d65431b1f39c",
+      "name": "Debug Mode? (Read Current)",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        7088,
+        400
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "={{ $('Workflow Config').first().json.mock_base_url }}/gads?scenario={{ $('Workflow Config').first().json.mock_scenario }}&op=search",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ query: $json.read_query }) }}",
+        "options": {}
+      },
+      "id": "5e24be76-202f-4fc1-996a-4dac0c32331d",
+      "name": "MOCK · Read Current Value",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.4,
+      "position": [
+        7328,
+        384
+      ],
+      "notes": "MOCK: no OAuth. Scenario stale returns ฿1,650 instead of ฿1,500; kw_* scenarios return keyword / negative fixtures."
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose",
+            "version": 1
+          },
+          "conditions": [
+            {
+              "leftValue": "={{ $('Workflow Config').first().json.debug_mode }}",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              },
+              "rightValue": ""
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "40b5f544-d01e-41e1-8ea7-bf10843350fe",
+      "name": "Debug Mode? (Apply)",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        8048,
+        304
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "={{ $('Workflow Config').first().json.mock_base_url }}/gads?scenario={{ $('Workflow Config').first().json.mock_scenario }}&op=mutate&collection={{ $json.mutate.collection }}",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify($json.mutate.body) }}",
+        "options": {}
+      },
+      "id": "31e4d333-2822-4bd0-97aa-9dcf3d3ac52d",
+      "name": "MOCK · Apply Change",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.4,
+      "position": [
+        8432,
+        192
+      ],
+      "onError": "continueErrorOutput",
+      "notes": "MOCK: no OAuth. Never touches Google Ads. Remembers the change so the mock read-back can confirm it."
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose",
+            "version": 1
+          },
+          "conditions": [
+            {
+              "leftValue": "={{ $('Workflow Config').first().json.debug_mode }}",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              },
+              "rightValue": ""
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "dadd9da0-2a21-403b-b90e-7d8617ee2964",
+      "name": "Debug Mode? (Read Back)",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        8800,
+        192
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "={{ $('Workflow Config').first().json.mock_base_url }}/gads?scenario={{ $('Workflow Config').first().json.mock_scenario }}&op=search",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ query: $('Check Current Value').item.json.read_back_query }) }}",
+        "options": {}
+      },
+      "id": "26be8d2c-750a-4d97-9f28-cbeeab545350",
+      "name": "MOCK · Read Back Value",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.4,
+      "position": [
+        9072,
+        176
+      ],
+      "notes": "MOCK: no OAuth. Returns what the mock mutate stored."
+    },
+    {
+      "parameters": {
+        "content": "## 🧪 โหมด debug (ข้อมูล MOCK)\n`debug_mode = true` ใน **Workflow Config** (ค่าเริ่มต้นตอนนี้)\n- SmartBoss ทุกจุด → Mock API (`mock_base_url`)\n- Google Ads → node `MOCK · …` ไม่ใช้ OAuth ไม่แตะบัญชีจริง\n- AI → สลับ credential ของ model 7 ตัวเป็น **OpenAI Mock**\n- Audit Log ติด `is_mock = true` · กันซ้ำรายวันถูกข้าม\n`mock_scenario`: auto · human · reject · stale · nodata · revise · kw_auto · kw_human · kw_stale · kw_undo\n⚠️ ก่อนใช้จริง: ตั้ง `debug_mode = false` และสลับ credential AI กลับ",
+        "height": 340,
+        "width": 520,
+        "color": 5
+      },
+      "id": "918e676c-5cba-4476-8b04-44fc24c33048",
+      "name": "Debug Mode Note",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        160,
+        1280
+      ]
+    },
+    {
+      "parameters": {
+        "content": "## daily\n### mock_scenario\n** auto มั่นใจ 92% ปรับ auto\n** human มั่นใจ 67% ส่งให้คน\n** stale ค่า google ads เปลียนระหว่าทาง\n** revise  AI manager ตีให้แก้\n** nodata ข้อมูล KPI ไม่พอ\n** kw_auto คีย์เวิร์ด/คำเชิงลบ มั่นใจ 92% ปรับ auto\n** kw_human มั่นใจ 67% ส่งให้คน\n** kw_stale ค่าคีย์เวิร์ดเปลี่ยนระหว่างทาง\n** kw_undo ทดสอบการ์ดย้อนกลับ",
+        "height": 320,
+        "width": 304,
+        "color": 3
+      },
+      "type": "n8n-nodes-base.stickyNote",
+      "position": [
+        848,
+        1440
+      ],
+      "typeVersion": 1,
+      "id": "e0a7f869-de5e-4913-8c14-4bc32533490b",
+      "name": "Sticky Note"
+    },
+    {
+      "parameters": {
+        "content": "## webhook\n** approve คนกด Approve ตามที่เสนอ\n** approve_edit  คนกด Approve  แต่คนแก้ตัวเลข 2,000\n** approve_stale แต่ค่าใน google ads เปลี่ยน\n** claim_409 approve แต่ claim ไม่ได้\n** reject กด reject\n** ping ping การเชื่อมต่อ\n** forged ลายเซ็นปลอม\n** old Timestamp เก่าเกิน 5 นาที",
+        "height": 224,
+        "width": 384,
+        "color": 4
+      },
+      "type": "n8n-nodes-base.stickyNote",
+      "position": [
+        1184,
+        1440
+      ],
+      "typeVersion": 1,
+      "id": "4b5f1caf-25fb-4c07-ac35-605d725e66dd",
+      "name": "Sticky Note1"
+    },
+    {
+      "parameters": {
+        "content": "# mock_scenario",
+        "height": 416,
+        "width": 800
+      },
+      "type": "n8n-nodes-base.stickyNote",
+      "position": [
+        800,
+        1360
+      ],
+      "typeVersion": 1,
+      "id": "156577b9-3695-45d9-bc7b-b0f24ae4d2f9",
+      "name": "Sticky Note2"
+    },
+    {
+      "parameters": {
+        "mode": "runOnceForEachItem",
+        "jsCode": "// Builds the read query for the current change type (one query per item).\n// Only numeric ids are allowed into GAQL strings.\nconst j = $json;\nconst type = j.change_type || 'set_campaign_budget';\nconst isId = (v) => /^\\d+$/.test(String(v ?? ''));\nif (!isId(j.campaign_id)) throw new Error('campaign_id ไม่ใช่ตัวเลข: ' + j.campaign_id);\nlet read_query;\nif (type === 'set_campaign_budget') {\n  read_query = 'SELECT campaign.id, campaign.campaign_budget, campaign_budget.amount_micros FROM campaign WHERE campaign.id = ' + j.campaign_id;\n} else if (type === 'pause_keyword' || type === 'enable_keyword') {\n  if (!isId(j.ad_group_id) || !isId(j.criterion_id)) throw new Error('ad_group_id / criterion_id ไม่ถูกต้อง');\n  read_query = \"SELECT ad_group.id, ad_group_criterion.criterion_id, ad_group_criterion.status, ad_group_criterion.keyword.text FROM ad_group_criterion WHERE ad_group.id = \" + j.ad_group_id + \" AND ad_group_criterion.type = 'KEYWORD' AND ad_group_criterion.negative = FALSE AND ad_group_criterion.status != 'REMOVED'\";\n} else if (type === 'add_negative_keywords') {\n  read_query = \"SELECT campaign.id, campaign_criterion.criterion_id, campaign_criterion.keyword.text, campaign_criterion.keyword.match_type FROM campaign_criterion WHERE campaign.id = \" + j.campaign_id + \" AND campaign_criterion.negative = TRUE AND campaign_criterion.type = 'KEYWORD'\";\n} else {\n  throw new Error('ไม่รองรับชนิดคำขอ: ' + type);\n}\nreturn { json: { ...j, change_type: type, read_query } };"
+      },
+      "id": "cd93622a-54d6-4927-8fff-677eb3924ab2",
+      "name": "Build Read Request",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        6864,
+        400
+      ],
+      "notes": "Why Code: เลือก GAQL ตามชนิดคำขอ (งบ / คีย์เวิร์ด / คำเชิงลบ) และกันค่าที่ไม่ใช่ตัวเลขเข้า query"
+    },
+    {
+      "parameters": {
+        "mode": "runOnceForEachItem",
+        "jsCode": "// Compare live value with the proposal's \"before\" and build the mutate body for the single write node.\nconst req = $('Build Read Request').item.json;\nconst res = $json;\nconst cfg = $('Workflow Config').first().json;\nconst type = req.change_type;\nconst rows = res.results ?? [];\nconst cid = String(req.customer_id).replace(/-/g, '');\nconst fmt = (n) => Number(n).toLocaleString('en-US');\nconst esc = (s) => String(s).replace(/\\\\/g, '\\\\\\\\').replace(/'/g, \"\\\\'\");\n\nconst out = { ...req };\ndelete out.read_query;\nlet matches = false;\nlet stale_error = '';\nlet current_amount = 0;\nlet current_value = '';\nlet resource_name = '';\nlet mutate = null;\nlet read_back_query = '';\nlet ops_count = 1;\n\nif (type === 'set_campaign_budget') {\n  current_amount = Number(rows[0]?.campaignBudget?.amountMicros ?? -1e12) / 1e6;\n  matches = Math.abs(current_amount - Number(req.before_amount)) < 0.01;\n  stale_error = 'งบรายวันใน Google ตอนนี้ ฿' + fmt(Number(rows[0]?.campaignBudget?.amountMicros ?? 0) / 1e6) + ' ไม่ใช่ ฿' + fmt(Number(req.before_amount)) + ' แบบตอนเสนอ';\n  if (!matches) current_amount = Number(rows[0]?.campaignBudget?.amountMicros ?? 0) / 1e6;\n  resource_name = rows[0]?.campaign?.campaignBudget ?? '';\n  if (matches) {\n    mutate = { collection: 'campaignBudgets', body: { operations: [{ update: { resourceName: resource_name, amountMicros: String(Math.round(Number(req.new_amount) * 1e6)) }, updateMask: 'amount_micros' }], validateOnly: false } };\n  }\n  read_back_query = 'SELECT campaign.id, campaign_budget.amount_micros FROM campaign WHERE campaign.id = ' + req.campaign_id;\n} else if (type === 'pause_keyword' || type === 'enable_keyword') {\n  const want = type === 'pause_keyword' ? 'PAUSED' : 'ENABLED';\n  const from = type === 'pause_keyword' ? 'ENABLED' : 'PAUSED';\n  const enabledCount = rows.filter((r) => r.adGroupCriterion?.status === 'ENABLED').length;\n  const row = rows.find((r) => String(r.adGroupCriterion?.criterionId) === String(req.criterion_id));\n  current_value = row?.adGroupCriterion?.status ?? '';\n  if (!row) stale_error = 'ไม่พบคีย์เวิร์ดนี้แล้ว';\n  else if (current_value !== from) stale_error = 'คีย์เวิร์ดนี้สถานะ ' + current_value + ' อยู่แล้ว ไม่ใช่ ' + from + ' แบบตอนเสนอ';\n  else if (type === 'pause_keyword' && enabledCount < 2) stale_error = 'ถ้าหยุดคำนี้ กลุ่มโฆษณาจะไม่เหลือคีย์เวิร์ดที่เปิดอยู่';\n  matches = stale_error === '';\n  resource_name = 'customers/' + cid + '/adGroupCriteria/' + req.ad_group_id + '~' + req.criterion_id;\n  if (matches) {\n    mutate = { collection: 'adGroupCriteria', body: { operations: [{ update: { resourceName: resource_name, status: want }, updateMask: 'status' }], validateOnly: false } };\n  }\n  read_back_query = 'SELECT ad_group.id, ad_group_criterion.criterion_id, ad_group_criterion.status, ad_group_criterion.keyword.text FROM ad_group_criterion WHERE ad_group.id = ' + req.ad_group_id + ' AND ad_group_criterion.criterion_id = ' + req.criterion_id;\n  out.expected_status = want;\n} else if (type === 'add_negative_keywords') {\n  const defMt = String(cfg.negative_match_type || 'EXACT').toUpperCase();\n  const MT = ['EXACT', 'PHRASE', 'BROAD'];\n  const want = [];\n  const seen = new Set();\n  for (const k of (req.negatives || [])) {\n    const text = String(typeof k === 'string' ? k : (k.text ?? '')).trim();\n    const mt0 = String((typeof k === 'object' && k.match_type) || defMt).toUpperCase();\n    const mt = MT.includes(mt0) ? mt0 : defMt;\n    const key = text.toLowerCase() + '|' + mt;\n    if (!text || seen.has(key)) continue;\n    seen.add(key);\n    want.push({ text, matchType: mt });\n  }\n  const have = new Set(rows.map((r) => String(r.campaignCriterion?.keyword?.text ?? '').toLowerCase() + '|' + String(r.campaignCriterion?.keyword?.matchType ?? '').toUpperCase()));\n  const toAdd = want.filter((x) => !have.has(x.text.toLowerCase() + '|' + x.matchType));\n  matches = toAdd.length > 0;\n  ops_count = toAdd.length;\n  if (!matches) stale_error = want.length ? 'คำเชิงลบทั้งหมดมีอยู่แล้วในแคมเปญ' : 'ไม่มีคำเชิงลบให้เพิ่ม';\n  resource_name = '';\n  if (matches) {\n    mutate = { collection: 'campaignCriteria', body: { operations: toAdd.map((x) => ({ create: { campaign: 'customers/' + cid + '/campaigns/' + req.campaign_id, negative: true, keyword: { text: x.text, matchType: x.matchType } } })), validateOnly: false } };\n    out.after_value = 'เพิ่มคำเชิงลบ ' + toAdd.length + ' คำ';\n    out.negatives = toAdd.map((x) => ({ text: x.text, match_type: x.matchType }));\n  }\n  read_back_query = \"SELECT campaign.id, campaign_criterion.criterion_id, campaign_criterion.keyword.text, campaign_criterion.keyword.match_type FROM campaign_criterion WHERE campaign.id = \" + req.campaign_id + \" AND campaign_criterion.negative = TRUE AND campaign_criterion.type = 'KEYWORD' AND campaign_criterion.keyword.text IN (\" + want.map((x) => \"'\" + esc(x.text) + \"'\").join(',') + ')';\n} else {\n  throw new Error('ไม่รองรับชนิดคำขอ: ' + type);\n}\n\n// Guard rails: the write node may only touch these collections and never \"remove\".\nif (mutate) {\n  if (!['campaignBudgets', 'adGroupCriteria', 'campaignCriteria'].includes(mutate.collection)) throw new Error('collection ไม่อยู่ในรายการที่อนุญาต: ' + mutate.collection);\n  if (mutate.body.operations.some((o) => Object.prototype.hasOwnProperty.call(o, 'remove'))) throw new Error('ห้ามลบ (remove) ใน Google Ads ให้ใช้ pause แทน');\n}\nreturn { json: { ...out, matches, stale_error, current_amount, current_value, resource_name, ops_count, mutate, read_back_query } };"
+      },
+      "id": "6286540e-0501-4c5d-87ad-a1d0e5bf2346",
+      "name": "Check Current Value",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        7552,
+        560
+      ],
+      "notes": "Why Code: เทียบค่าจริงกับค่าเดิมตามชนิดคำขอ แล้วสร้าง body สำหรับ Apply Change · ปฏิเสธ collection นอกรายการและ remove"
+    },
+    {
+      "parameters": {
+        "mode": "runOnceForEachItem",
+        "jsCode": "// Read-back check -> status. Same output fields for every change type.\nconst c = $('Check Current Value').item.json;\nconst res = $json;\nconst rows = res.results ?? [];\nlet ap = {};\nfor (const n of ['Apply Change', 'MOCK · Apply Change']) {\n  try { if ($(n).isExecuted) { ap = $(n).item.json; break; } } catch (e) { /* not on this path */ }\n}\nconst type = c.change_type;\nconst names = (ap.results ?? []).map((r) => r.resourceName).filter(Boolean);\nlet ok = false;\nlet error = '';\nlet after_amount = 0;\nlet after_value = c.after_value ?? '';\nif (type === 'set_campaign_budget') {\n  after_amount = Number(rows[0]?.campaignBudget?.amountMicros ?? 0) / 1e6;\n  ok = Math.abs(after_amount - Number(c.new_amount)) < 0.01;\n  if (!ok) error = 'อ่านค่ากลับมาไม่ตรงกับค่าที่ตั้ง';\n} else if (type === 'pause_keyword' || type === 'enable_keyword') {\n  const st = rows[0]?.adGroupCriterion?.status ?? '';\n  after_value = st;\n  ok = st === c.expected_status;\n  if (!ok) error = 'อ่านค่ากลับมาไม่ตรงกับค่าที่ตั้ง (สถานะ ' + (st || 'ไม่พบ') + ')';\n} else if (type === 'add_negative_keywords') {\n  const have = new Set(rows.map((r) => String(r.campaignCriterion?.keyword?.text ?? '').toLowerCase() + '|' + String(r.campaignCriterion?.keyword?.matchType ?? '').toUpperCase()));\n  const missing = (c.negatives || []).filter((x) => !have.has(String(x.text).toLowerCase() + '|' + String(x.match_type).toUpperCase()));\n  ok = (c.negatives || []).length > 0 && missing.length === 0;\n  if (!ok) error = 'อ่านค่ากลับแล้วไม่พบคำเชิงลบ ' + missing.length + ' คำ';\n}\nconst resource_names = names.length ? names : (c.resource_name ? [c.resource_name] : []);\nreturn { json: {\n  source: c.source, proposal_id: c.proposal_id, customer_id: c.customer_id,\n  campaign_id: c.campaign_id, campaign_name: c.campaign_name,\n  before_amount: c.before_amount, new_amount: c.new_amount, confidence: c.confidence, decided_by: c.decided_by,\n  change_type: type, ad_group_id: c.ad_group_id, criterion_id: c.criterion_id, keyword_text: c.keyword_text,\n  negatives: c.negatives, before_value: c.before_value, after_value, target_label: c.target_label,\n  current_amount: c.current_amount, after_amount,\n  status: ok ? 'applied' : 'failed', error,\n  resource_name: resource_names[0] ?? '', resource_names,\n} };"
+      },
+      "id": "f7020a78-c50a-4bb7-b5f3-524be6fcd868",
+      "name": "Result: Applied",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        9296,
+        256
+      ],
+      "notes": "Why Code: ตรวจค่าที่อ่านกลับตามชนิดคำขอ (งบ / สถานะคีย์เวิร์ด / คำเชิงลบ) แล้วสรุป applied หรือ failed"
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose",
+            "version": 1
+          },
+          "conditions": [
+            {
+              "leftValue": "={{ $('Route Outcome').item.json.change_type !== 'add_negative_keywords' }}",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              },
+              "rightValue": "",
+              "id": "b6e35491-f74a-41c8-8eea-e95138d344f5"
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "4c95c26e-9301-4ec8-887f-52daa7e496cd",
+      "name": "Can Undo?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        10400,
+        560
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "={{ $('Workflow Config').first().json.debug_mode ? $('Workflow Config').first().json.mock_base_url + '/sb?scenario=' + $('Workflow Config').first().json.mock_scenario + '&ep=' : $('Workflow Config').first().json.smartboss_base_url }}/api/agent/ads/messages",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ text: '⚠️ ไม่ได้ปรับคีย์เวิร์ดอัตโนมัติ เพราะค่าใน Google เปลี่ยนไปแล้ว\\nแคมเปญ ' + $json.campaign_name + '\\n' + $json.target_label + '\\nสาเหตุ: ' + $json.error + '\\nระบบไม่ได้เปลี่ยนอะไรใน Google Ads' }) }}",
+        "options": {}
+      },
+      "id": "35d7881c-46ea-4633-a4cc-d7e26f0f2142",
+      "name": "Post Auto Stale In Chat",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.4,
+      "position": [
+        10176,
+        1136
+      ],
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "QI1Lcn4IpO46zCAH",
+          "name": "Smartboss Ads API"
+        }
+      },
+      "onError": "continueRegularOutput"
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "leftValue": "={{ $('Workflow Config').first().json.debug_mode }}",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              },
+              "rightValue": "",
+              "id": "a37f1429-ec29-4c16-929f-d3d418e781a3"
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "3a3cd89f-49b5-437a-866c-43f895d979dd",
+      "name": "Debug Mode? (Fetch Keywords)",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        1360,
+        -992
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "={{ $('Workflow Config').first().json.mock_base_url }}/gads?scenario={{ $('Workflow Config').first().json.mock_scenario }}&op=search",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ query: \"SELECT campaign.id, campaign.name, campaign.advertising_channel_type, campaign.bidding_strategy_type, ad_group.id, ad_group.name, ad_group.status, ad_group_criterion.criterion_id, ad_group_criterion.keyword.text, ad_group_criterion.keyword.match_type, ad_group_criterion.status, metrics.impressions, metrics.clicks, metrics.cost_micros, metrics.conversions, metrics.conversions_value FROM keyword_view WHERE segments.date DURING LAST_30_DAYS AND campaign.status = 'ENABLED' AND ad_group.status = 'ENABLED' AND ad_group_criterion.status IN ('ENABLED','PAUSED')\" }) }}",
+        "options": {}
+      },
+      "id": "b1ddf68b-f688-4a05-adcb-7e36c71470dd",
+      "name": "MOCK · Fetch Keywords",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.4,
+      "position": [
+        1584,
+        -1152
+      ],
+      "notes": "MOCK: no OAuth. Keyword rows (30 days) from the Smartboss Ads - Mock API."
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "=https://googleads.googleapis.com/{{ $('Workflow Config').first().json.ads_api_version }}/customers/{{ String($('Workflow Config').first().json.customer_id).replace(/-/g, '') }}/googleAds:search",
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "googleAdsOAuth2Api",
+        "sendHeaders": true,
+        "specifyHeaders": "json",
+        "jsonHeaders": "={{ JSON.stringify($('Workflow Config').first().json.login_customer_id ? { 'login-customer-id': String($('Workflow Config').first().json.login_customer_id).replace(/-/g, '') } : {}) }}",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ query: \"SELECT campaign.id, campaign.name, campaign.advertising_channel_type, campaign.bidding_strategy_type, ad_group.id, ad_group.name, ad_group.status, ad_group_criterion.criterion_id, ad_group_criterion.keyword.text, ad_group_criterion.keyword.match_type, ad_group_criterion.status, metrics.impressions, metrics.clicks, metrics.cost_micros, metrics.conversions, metrics.conversions_value FROM keyword_view WHERE segments.date DURING LAST_30_DAYS AND campaign.status = 'ENABLED' AND ad_group.status = 'ENABLED' AND ad_group_criterion.status IN ('ENABLED','PAUSED')\" }) }}",
+        "options": {}
+      },
+      "id": "c2a27ac9-bc81-4120-807d-aa774647c965",
+      "name": "Fetch Keywords 30 Days",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.4,
+      "position": [
+        1584,
+        -992
+      ],
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 3000,
+      "notes": "Why HTTP: the built-in Google Ads node cannot run GAQL on keyword_view / search_term_view."
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "leftValue": "={{ $('Workflow Config').first().json.debug_mode }}",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              },
+              "rightValue": "",
+              "id": "03c0c866-c762-4d02-87ba-01a123b14c9e"
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "6c63170a-e969-4f84-951d-a446cb8ebde4",
+      "name": "Debug Mode? (Fetch Search Terms)",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        1808,
+        -1072
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "={{ $('Workflow Config').first().json.mock_base_url }}/gads?scenario={{ $('Workflow Config').first().json.mock_scenario }}&op=search",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ query: \"SELECT campaign.id, campaign.name, ad_group.id, search_term_view.search_term, search_term_view.status, metrics.impressions, metrics.clicks, metrics.cost_micros, metrics.conversions FROM search_term_view WHERE segments.date DURING LAST_30_DAYS AND campaign.status = 'ENABLED' AND metrics.cost_micros > 0 ORDER BY metrics.cost_micros DESC LIMIT 1000\" }) }}",
+        "options": {}
+      },
+      "id": "2c760ede-329f-4a87-b301-2b1553e71819",
+      "name": "MOCK · Fetch Search Terms",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.4,
+      "position": [
+        2032,
+        -1152
+      ],
+      "notes": "MOCK: no OAuth. Search-term rows (30 days) from the Smartboss Ads - Mock API."
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "=https://googleads.googleapis.com/{{ $('Workflow Config').first().json.ads_api_version }}/customers/{{ String($('Workflow Config').first().json.customer_id).replace(/-/g, '') }}/googleAds:search",
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "googleAdsOAuth2Api",
+        "sendHeaders": true,
+        "specifyHeaders": "json",
+        "jsonHeaders": "={{ JSON.stringify($('Workflow Config').first().json.login_customer_id ? { 'login-customer-id': String($('Workflow Config').first().json.login_customer_id).replace(/-/g, '') } : {}) }}",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ query: \"SELECT campaign.id, campaign.name, ad_group.id, search_term_view.search_term, search_term_view.status, metrics.impressions, metrics.clicks, metrics.cost_micros, metrics.conversions FROM search_term_view WHERE segments.date DURING LAST_30_DAYS AND campaign.status = 'ENABLED' AND metrics.cost_micros > 0 ORDER BY metrics.cost_micros DESC LIMIT 1000\" }) }}",
+        "options": {}
+      },
+      "id": "c0acd02a-a4fc-4ff1-862b-6e6431550d8c",
+      "name": "Fetch Search Terms 30 Days",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.4,
+      "position": [
+        2032,
+        -992
+      ],
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 3000,
+      "notes": "Why HTTP: the built-in Google Ads node cannot run GAQL on keyword_view / search_term_view."
+    },
+    {
+      "parameters": {
+        "jsCode": "// Screens keywords + search terms with fixed rules; the AI only chooses among these candidates.\nconst cfg = $('Workflow Config').first().json;\nconst num = (v) => Number(v ?? 0) || 0;\nconst r2 = (v) => Math.round(num(v) * 100) / 100;\nlet kwItems = [];\nfor (const n of ['MOCK · Fetch Keywords', 'Fetch Keywords 30 Days']) {\n  try { if ($(n).isExecuted) { kwItems = $(n).all(); break; } } catch (e) { /* not on this path */ }\n}\nconst kwRows = kwItems.flatMap((i) => i.json.results ?? []);\nconst stRows = $input.all().flatMap((i) => i.json.results ?? []);\n\nconst kwMinClicks = num(cfg.kw_min_clicks), kwMinCost = num(cfg.kw_min_cost);\nconst stMinClicks = num(cfg.st_min_clicks), stMinCost = num(cfg.st_min_cost);\nconst maxNeg = num(cfg.max_negatives_per_proposal), maxPause = num(cfg.kw_max_pauses_per_campaign);\nconst brandTerms = String(cfg.brand_terms ?? '').split(',').map((s) => s.trim().toLowerCase()).filter(Boolean);\nconst isBrand = (t) => { const x = String(t ?? '').toLowerCase(); return brandTerms.some((b) => x.includes(b)); };\n\nconst camps = new Map();\nconst getC = (id, name) => {\n  const k = String(id);\n  if (!camps.has(k)) camps.set(k, { campaign_id: k, campaign_name: name ?? '', channel_type: '', kws: [], terms: new Map() });\n  const c = camps.get(k);\n  if (name && !c.campaign_name) c.campaign_name = name;\n  return c;\n};\nfor (const r of kwRows) {\n  const c = getC(r.campaign?.id, r.campaign?.name);\n  c.channel_type = r.campaign?.advertisingChannelType ?? c.channel_type;\n  c.kws.push({\n    criterion_id: String(r.adGroupCriterion?.criterionId ?? ''), ad_group_id: String(r.adGroup?.id ?? ''), ad_group_name: r.adGroup?.name ?? '',\n    text: r.adGroupCriterion?.keyword?.text ?? '', match_type: r.adGroupCriterion?.keyword?.matchType ?? '', status: r.adGroupCriterion?.status ?? '',\n    impressions: num(r.metrics?.impressions), clicks: num(r.metrics?.clicks), cost: r2(num(r.metrics?.costMicros) / 1e6), conversions: r2(r.metrics?.conversions),\n  });\n}\nfor (const r of stRows) {\n  const c = getC(r.campaign?.id, r.campaign?.name);\n  const term = String(r.searchTermView?.searchTerm ?? '').trim();\n  if (!term) continue;\n  const key = term.toLowerCase();\n  const t = c.terms.get(key) ?? { search_term: term, impressions: 0, clicks: 0, cost: 0, conversions: 0, excluded: false };\n  t.impressions += num(r.metrics?.impressions); t.clicks += num(r.metrics?.clicks);\n  t.cost += num(r.metrics?.costMicros) / 1e6; t.conversions += num(r.metrics?.conversions);\n  if (['ADDED', 'EXCLUDED', 'ADDED_EXCLUDED'].includes(r.searchTermView?.status)) t.excluded = true;\n  c.terms.set(key, t);\n}\n\nconst out = [];\nfor (const c of camps.values()) {\n  const remaining = {};\n  for (const k of c.kws) if (k.status === 'ENABLED') remaining[k.ad_group_id] = (remaining[k.ad_group_id] ?? 0) + 1;\n  const protectedList = [];\n  const pool = [];\n  for (const k of c.kws) {\n    if (k.status !== 'ENABLED' || k.clicks < kwMinClicks || k.cost < kwMinCost) continue;\n    if (isBrand(k.text)) protectedList.push({ kind: 'brand', text: k.text });\n    else if (k.conversions > 0) protectedList.push({ kind: 'has_conversions', text: k.text });\n    else pool.push(k);\n  }\n  pool.sort((a, b) => b.cost - a.cost);\n  const pauses = [];\n  const blocked = [];\n  for (const k of pool) {\n    if (pauses.length >= maxPause) break;\n    const left = remaining[k.ad_group_id] ?? 0;\n    if (left >= 2) {\n      pauses.push({ criterion_id: k.criterion_id, ad_group_id: k.ad_group_id, ad_group_name: k.ad_group_name, text: k.text, match_type: k.match_type,\n        impressions: k.impressions, clicks: k.clicks, cost: k.cost, conversions: k.conversions, enabled_in_ad_group: left });\n      remaining[k.ad_group_id] = left - 1;\n    } else {\n      blocked.push({ criterion_id: k.criterion_id, ad_group_id: k.ad_group_id, ad_group_name: k.ad_group_name, text: k.text, match_type: k.match_type,\n        clicks: k.clicks, cost: k.cost, conversions: k.conversions, enabled_in_ad_group: left });\n    }\n  }\n  const existing = new Set(c.kws.map((k) => String(k.text).toLowerCase()));\n  const negs = [];\n  if (c.channel_type === 'SEARCH') {\n    const terms = [...c.terms.values()].sort((a, b) => b.cost - a.cost);\n    for (const t of terms) {\n      if (t.excluded || t.clicks < stMinClicks || t.cost < stMinCost) continue;\n      if (isBrand(t.search_term)) { protectedList.push({ kind: 'brand', text: t.search_term }); continue; }\n      if (t.conversions > 0) { protectedList.push({ kind: 'has_conversions', text: t.search_term }); continue; }\n      if (existing.has(t.search_term.toLowerCase())) continue;\n      if (negs.length < maxNeg) negs.push({ search_term: t.search_term, impressions: t.impressions, clicks: t.clicks, cost: r2(t.cost), conversions: r2(t.conversions) });\n    }\n  }\n  if (!pauses.length && !negs.length) continue;\n  out.push({ json: {\n    campaign_id: c.campaign_id, campaign_name: c.campaign_name, channel_type: c.channel_type,\n    pause_candidates: pauses, negative_candidates: negs, protected: protectedList.slice(0, 20), blocked_last_enabled: blocked,\n    pause_candidates_count: pauses.length, negative_candidates_count: negs.length,\n    thresholds: { kw_min_clicks: kwMinClicks, kw_min_cost: kwMinCost, st_min_clicks: stMinClicks, st_min_cost: stMinCost, period: 'LAST_30_DAYS' },\n  }, pairedItem: { item: 0 } });\n}\nreturn out;"
+      },
+      "id": "434a72a2-330a-4464-b35c-c715fc927d10",
+      "name": "Build Keyword Candidates",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        2256,
+        -1072
+      ],
+      "notes": "Why Code: จัดกลุ่มคีย์เวิร์ด/คำค้นหาต่อแคมเปญและคัดตามกฎ (ขั้นต่ำคลิก/ค่าใช้จ่าย, conversion = 0, ไม่ใช่แบรนด์, ไม่หยุดคำสุดท้ายของกลุ่ม) หลาย item พร้อมกัน"
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose",
+            "version": 1
+          },
+          "conditions": [
+            {
+              "leftValue": "={{ $json.valid }}",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              },
+              "rightValue": "",
+              "id": "cae91c0e-4aa6-430e-b7ec-0494202cb872"
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "c8388f24-c159-4890-9101-a415f3067583",
+      "name": "Proposal Valid?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        4192,
+        192
+      ]
+    },
+    {
+      "parameters": {
+        "dataTableId": {
+          "__rl": true,
+          "mode": "id",
+          "value": "sPRBeIFeD9Rrb3Ig",
+          "cachedResultName": "ads_agent_audit_log"
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "event": "={{ $json.change_type === 'set_campaign_budget' ? 'proposal_invalid' : 'keyword_invalid' }}",
+            "source": "ai",
+            "campaign_id": "={{ $json.campaign_id }}",
+            "campaign_name": "={{ $json.campaign_name }}",
+            "before_amount": 0,
+            "after_amount": 0,
+            "confidence": 0,
+            "decided_by": "Proposal Validator",
+            "status": "dropped",
+            "note": "={{ ($json.invalid_reason ?? '') + ' · ' + ($json.target_label ?? '') }}",
+            "is_mock": "={{ $('Workflow Config').first().json.debug_mode }}"
+          },
+          "matchingColumns": [],
+          "schema": [
+            {
+              "id": "event",
+              "displayName": "event",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "source",
+              "displayName": "source",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "proposal_id",
+              "displayName": "proposal_id",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "campaign_id",
+              "displayName": "campaign_id",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "campaign_name",
+              "displayName": "campaign_name",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "before_amount",
+              "displayName": "before_amount",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "number",
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "after_amount",
+              "displayName": "after_amount",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "number",
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "confidence",
+              "displayName": "confidence",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "number",
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "decided_by",
+              "displayName": "decided_by",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "status",
+              "displayName": "status",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "note",
+              "displayName": "note",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "is_mock",
+              "displayName": "is_mock",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "boolean",
+              "readOnly": false,
+              "removed": false
+            }
+          ],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": false
+        },
+        "options": {}
+      },
+      "id": "d0372ce0-3561-4c63-9bd2-cedf4d3aa000",
+      "name": "Log Invalid Proposal",
+      "type": "n8n-nodes-base.dataTable",
+      "typeVersion": 1.1,
+      "position": [
+        4304,
+        640
+      ]
+    },
+    {
+      "parameters": {
+        "content": "## 🟦 เลนคีย์เวิร์ด (อ่านอย่างเดียว ไม่มี AI)\nดึง keyword/search term 30 วัน → คัดกรองตามกฎ → แถวงบอ่านผ่าน Attach Keyword Candidates · ต้องอยู่สูงกว่าแถวงบ (execution order v1)",
+        "height": 144,
+        "width": 1200,
+        "color": 5
+      },
+      "id": "c76a9db4-e97d-4a8f-a2e9-299432b15e9f",
+      "name": "Sticky Keyword Lane",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        1312,
+        -1568
+      ]
+    },
+    {
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "jsCode": "// Joins the screened keyword candidates (per campaign) onto each KPI item and decides whether the budget lane has enough data.\n// Order matters (execution order v1): the keyword row sits ABOVE the budget row on the canvas so it runs first.\nif (!$('Build Keyword Candidates').isExecuted) {\n  throw new Error('Build Keyword Candidates ยังไม่ทำงาน: เลนคีย์เวิร์ดต้องอยู่สูงกว่าเลนงบบนผัง (execution order v1)');\n}\nconst cfg = $('Workflow Config').first().json;\nlet cands = [];\ntry { cands = $('Build Keyword Candidates').all(); } catch (e) { cands = []; }\nconst byId = new Map(cands.map((c) => [String(c.json.campaign_id), c.json]));\nconst minDays = Number(cfg.min_days);\nconst minConv = Number(cfg.min_conversions);\nreturn $input.all().map((it, i) => {\n  const k = it.json;\n  const c = byId.get(String(k.campaign_id)) ?? {};\n  const budget_eligible = Number(k.days_with_data) >= minDays && Number(k.conversions) >= minConv && Number(k.cost) > 0;\n  return {\n    json: {\n      ...k,\n      budget_eligible,\n      keyword: {\n        pause_candidates: c.pause_candidates ?? [],\n        negative_candidates: c.negative_candidates ?? [],\n        protected: c.protected ?? [],\n        blocked_last_enabled: c.blocked_last_enabled ?? [],\n      },\n    },\n    pairedItem: { item: i },\n  };\n});"
+      },
+      "id": "6c1ae767-2c6f-4864-b530-d175548293da",
+      "name": "Attach Keyword Candidates",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        2464,
+        752
+      ],
+      "notes": "Why Code: join รายการคัดกรองคีย์เวิร์ด (ต่อแคมเปญ) เข้ากับ KPI และคำนวณ budget_eligible · ต้องอ่านผล Build Keyword Candidates ที่ทำงานก่อนแล้ว"
+    },
+    {
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "jsCode": "// One item per proposal. Never trust the AI's numbers: metrics, ids and terms come from the screened candidates / KPI.\nconst cfg = $('Workflow Config').first().json;\nconst num = (v) => Number(v ?? 0) || 0;\nconst r2 = (v) => Math.round(num(v) * 100) / 100;\nconst fmt = (n) => Number(n).toLocaleString('en-US');\nconst brandTerms = String(cfg.brand_terms ?? '').split(',').map((s) => s.trim().toLowerCase()).filter(Boolean);\nconst isBrand = (t) => { const x = String(t ?? '').toLowerCase(); return brandTerms.some((b) => x.includes(b)); };\nconst maxNeg = num(cfg.max_negatives_per_proposal);\nconst matchType = String(cfg.negative_match_type || 'EXACT').toUpperCase();\nconst out = [];\nconst usedKeys = new Set();\n$input.all().forEach((it, k) => {\n  const a = $('Attach Keyword Candidates').itemMatching(k).json;\n  const analysis = $('Analysis Agent').itemMatching(k).json.output;\n  const { keyword: kw, budget_eligible, ...kpi } = a;\n  const c = kw ?? {};\n  const o = it.json.output ?? {};\n  for (const p of (o.proposals ?? [])) {\n    const budget = p.action === 'set_campaign_budget';\n    const common = {\n      change_type: p.action, valid: false, invalid_reason: '', entity_key: '',\n      ad_group_id: '', ad_group_name: '', criterion_id: '', keyword_text: '', match_type: '', is_brand: false, enabled_in_ad_group: 0,\n      metrics: { clicks: 0, cost: 0, conversions: 0, impressions: 0 }, negatives: [], negatives_count: 0,\n      before_value: budget ? '' : '-', after_value: '', target_label: '',\n    };\n    let item;\n    if (budget) {\n      const before = kpi.budget_amount;\n      item = {\n        campaign_id: kpi.campaign_id, campaign_name: kpi.campaign_name, channel_type: kpi.channel_type, budget_resource: kpi.budget_resource,\n        before_amount: before, proposed_amount: Math.round(p.proposed_amount),\n        change_pct: before ? Math.round((p.proposed_amount - before) / before * 1000) / 10 : 0,\n        reason: p.reason, evidence: p.evidence, expected_impact: p.expected_impact, risk: p.risk, kpi, analysis, ...common,\n      };\n      item.entity_key = 'budget-' + kpi.campaign_id;\n      if (!budget_eligible) item.invalid_reason = 'ข้อมูลไม่พอสำหรับปรับงบ';\n      else if (!(item.proposed_amount > 0)) item.invalid_reason = 'proposed_amount ต้องมากกว่า 0';\n      else if (usedKeys.has(item.entity_key)) item.invalid_reason = 'ซ้ำกับข้อเสนอก่อนหน้า';\n      else { usedKeys.add(item.entity_key); item.valid = true; }\n      out.push({ json: item, pairedItem: { item: k } });\n      continue;\n    }\n    item = {\n      campaign_id: kpi.campaign_id, campaign_name: kpi.campaign_name, channel_type: kpi.channel_type, budget_resource: '',\n      before_amount: 0, proposed_amount: 0, change_pct: 0,\n      reason: p.reason, evidence: [], expected_impact: p.expected_impact, risk: p.risk, kpi, analysis, ...common,\n    };\n    const ai = Array.isArray(p.evidence) ? p.evidence : [];\n    if (p.action === 'pause_keyword' || p.action === 'add_negative_keywords') {\n      if ($runIndex > 0) {\n        item.invalid_reason = 'รอบแก้ไขรับเฉพาะข้อเสนองบ';\n        out.push({ json: item, pairedItem: { item: k } });\n        continue;\n      }\n    }\n    if (p.action === 'pause_keyword') {\n      const cand = (c.pause_candidates || []).find((x) => String(x.criterion_id) === String(p.criterion_id));\n      if (!cand) { item.invalid_reason = 'criterion_id ไม่อยู่ในรายการคัดกรอง: ' + p.criterion_id; out.push({ json: item, pairedItem: { item: k } }); continue; }\n      const key = 'kw-' + cand.ad_group_id + '~' + cand.criterion_id;\n      Object.assign(item, {\n        ad_group_id: cand.ad_group_id, ad_group_name: cand.ad_group_name, criterion_id: cand.criterion_id, keyword_text: cand.text,\n        match_type: cand.match_type, is_brand: isBrand(cand.text), enabled_in_ad_group: cand.enabled_in_ad_group,\n        metrics: { clicks: cand.clicks, cost: cand.cost, conversions: cand.conversions, impressions: cand.impressions },\n        before_value: 'ENABLED', after_value: 'PAUSED', target_label: 'คีย์เวิร์ด \"' + cand.text + '\" [' + cand.match_type + '] · ' + cand.ad_group_name,\n        entity_key: key,\n        evidence: [\n          { label: 'คลิก 30 วัน', value: fmt(cand.clicks) }, { label: 'ค่าใช้จ่าย 30 วัน', value: '฿' + fmt(cand.cost) },\n          { label: 'Conversion 30 วัน', value: String(cand.conversions) }, { label: 'คีย์เวิร์ดที่เปิดในกลุ่ม', value: String(cand.enabled_in_ad_group) },\n          ...ai],\n      });\n      if (usedKeys.has(key)) item.invalid_reason = 'ซ้ำกับข้อเสนอก่อนหน้า';\n      else { usedKeys.add(key); item.valid = true; }\n    } else if (p.action === 'add_negative_keywords') {\n      const key = 'neg-' + kpi.campaign_id;\n      const byText = new Map((c.negative_candidates || []).map((x) => [x.search_term, x]));\n      const picked = [];\n      for (const t of (p.search_terms || [])) {\n        const cand = byText.get(t);\n        if (cand && !picked.includes(cand)) picked.push(cand);\n      }\n      const chosen = picked.slice(0, maxNeg);\n      if (!chosen.length) item.invalid_reason = 'ไม่มีคำค้นที่ตรงกับรายการคัดกรอง';\n      else if (usedKeys.has(key)) item.invalid_reason = 'มีข้อเสนอคำเชิงลบของแคมเปญนี้แล้ว';\n      else {\n        usedKeys.add(key);\n        const sum = (f) => chosen.reduce((s, x) => s + num(x[f]), 0);\n        Object.assign(item, {\n          match_type: matchType, is_brand: chosen.some((x) => isBrand(x.search_term)),\n          metrics: { clicks: sum('clicks'), cost: r2(sum('cost')), conversions: r2(sum('conversions')), impressions: sum('impressions') },\n          negatives: chosen.map((x) => ({ text: x.search_term, match_type: matchType, clicks: x.clicks, cost: x.cost, conversions: x.conversions })),\n          negatives_count: chosen.length, before_value: '-', after_value: 'เพิ่มคำเชิงลบ ' + chosen.length + ' คำ',\n          target_label: 'คำเชิงลบ ' + chosen.length + ' คำ · ' + kpi.campaign_name, entity_key: key,\n          evidence: [\n            { label: 'คำค้นหา', value: chosen.map((x) => x.search_term).join(', ') },\n            { label: 'คลิก 30 วัน (รวม)', value: fmt(sum('clicks')) }, { label: 'ค่าใช้จ่าย 30 วัน (รวม)', value: '฿' + fmt(r2(sum('cost'))) },\n            { label: 'Conversion 30 วัน (รวม)', value: String(r2(sum('conversions'))) }, ...ai],\n        });\n        item.valid = true;\n      }\n    } else {\n      item.invalid_reason = 'action ไม่รองรับ: ' + p.action;\n    }\n    out.push({ json: item, pairedItem: { item: k } });\n  }\n});\nreturn out;"
+      },
+      "id": "cbfacfc8-5a75-4500-a94d-bb5dda8ec8cb",
+      "name": "Split And Validate Proposals",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        3968,
+        192
+      ],
+      "notes": "Why Code: แยกข้อเสนอหลายชนิดเป็น 1 item ต่อข้อเสนอ และเทียบกับ KPI / รายการคัดกรองจริง (หลาย item) ตัวเลข/ id/ คำค้นหาไม่เชื่อจาก AI"
+    }
+  ],
+  "connections": {
+    "Daily 06:00": {
+      "main": [
+        [
+          {
+            "node": "Workflow Config",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Workflow Config": {
+      "main": [
+        [
+          {
+            "node": "Route Trigger",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Heartbeat Every 5 Min": {
+      "main": [
+        [
+          {
+            "node": "Workflow Config",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Smartboss Webhook": {
+      "main": [
+        [
+          {
+            "node": "Verify Signature",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Verify Signature": {
+      "main": [
+        [
+          {
+            "node": "Workflow Config",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Route Trigger": {
+      "main": [
+        [
+          {
+            "node": "Debug Mode? (Fetch)",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "Debug Mode? (Fetch Keywords)",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Send Heartbeat",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Claim Proposal",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Close Rejected Proposal",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Fetch Campaign Metrics 30 Days": {
+      "main": [
+        [
+          {
+            "node": "Split Daily Rows",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Claim Proposal": {
+      "main": [
+        [
+          {
+            "node": "Prepare Approved Change",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Log Claim Refused",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Split Daily Rows": {
+      "main": [
+        [
+          {
+            "node": "Flatten Daily Rows",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Flatten Daily Rows": {
+      "main": [
+        [
+          {
+            "node": "Send Rows To Smartboss",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "Total Per Campaign",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Send Rows To Smartboss": {
+      "main": [
+        [
+          {
+            "node": "Mark Sync Complete",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Total Per Campaign": {
+      "main": [
+        [
+          {
+            "node": "Compute KPI",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Compute KPI": {
+      "main": [
+        [
+          {
+            "node": "Attach Keyword Candidates",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Enough Data?": {
+      "main": [
+        [
+          {
+            "node": "Analysis Agent",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Show Not Enough Data On Dashboard",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Analysis Agent": {
+      "main": [
+        [
+          {
+            "node": "Optimization Agent",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "GPT-6.1 Sol (Analysis)": {
+      "ai_languageModel": [
+        [
+          {
+            "node": "Analysis Agent",
+            "type": "ai_languageModel",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Analysis JSON Schema": {
+      "ai_outputParser": [
+        [
+          {
+            "node": "Analysis Agent",
+            "type": "ai_outputParser",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "JSON Fixer (Analysis)": {
+      "ai_languageModel": [
+        [
+          {
+            "node": "Analysis JSON Schema",
+            "type": "ai_languageModel",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Optimization Agent": {
+      "main": [
+        [
+          {
+            "node": "Split And Validate Proposals",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "GPT-6.1 Sol (Optimization)": {
+      "ai_languageModel": [
+        [
+          {
+            "node": "Optimization Agent",
+            "type": "ai_languageModel",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Proposal JSON Schema": {
+      "ai_outputParser": [
+        [
+          {
+            "node": "Optimization Agent",
+            "type": "ai_outputParser",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "JSON Fixer (Optimization)": {
+      "ai_languageModel": [
+        [
+          {
+            "node": "Proposal JSON Schema",
+            "type": "ai_languageModel",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Manager Agent": {
+      "main": [
+        [
+          {
+            "node": "Attach Review",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "GPT-6 Astra (Manager)": {
+      "ai_languageModel": [
+        [
+          {
+            "node": "Manager Agent",
+            "type": "ai_languageModel",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "get_past_proposals": {
+      "ai_tool": [
+        [
+          {
+            "node": "Manager Agent",
+            "type": "ai_tool",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Review JSON Schema": {
+      "ai_outputParser": [
+        [
+          {
+            "node": "Manager Agent",
+            "type": "ai_outputParser",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "JSON Fixer (Manager)": {
+      "ai_languageModel": [
+        [
+          {
+            "node": "Review JSON Schema",
+            "type": "ai_languageModel",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Attach Review": {
+      "main": [
+        [
+          {
+            "node": "Send Back For Revision?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Send Back For Revision?": {
+      "main": [
+        [
+          {
+            "node": "Optimization Agent",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Pass Business Rules?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Pass Business Rules?": {
+      "main": [
+        [
+          {
+            "node": "Confidence ≥ 80%?",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Log Rule Violation",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Confidence ≥ 80%?": {
+      "main": [
+        [
+          {
+            "node": "Once Per Change Per Day",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Chat Summary",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Once Per Change Per Day": {
+      "main": [
+        [
+          {
+            "node": "Prepare Auto Change",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Chat Summary": {
+      "main": [
+        [
+          {
+            "node": "Create Approval Card",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "GPT-6 Luna (Chat Summary)": {
+      "ai_languageModel": [
+        [
+          {
+            "node": "Chat Summary",
+            "type": "ai_languageModel",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Prepare Auto Change": {
+      "main": [
+        [
+          {
+            "node": "Kill Switch Off?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Kill Switch Off?": {
+      "main": [
+        [
+          {
+            "node": "Build Read Request",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Log Kill Switch Block",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Prepare Approved Change": {
+      "main": [
+        [
+          {
+            "node": "Kill Switch Off?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Read Current Value": {
+      "main": [
+        [
+          {
+            "node": "Check Current Value",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Value Still Matches?": {
+      "main": [
+        [
+          {
+            "node": "Debug Mode? (Apply)",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Result: Stale",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Apply Change": {
+      "main": [
+        [
+          {
+            "node": "Debug Mode? (Read Back)",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Result: Failed",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Result: Stale": {
+      "main": [
+        [
+          {
+            "node": "Write Audit Log",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "Route Outcome",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Read Back Value": {
+      "main": [
+        [
+          {
+            "node": "Result: Applied",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Result: Applied": {
+      "main": [
+        [
+          {
+            "node": "Write Audit Log",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "Route Outcome",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Result: Failed": {
+      "main": [
+        [
+          {
+            "node": "Write Audit Log",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "Route Outcome",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Route Outcome": {
+      "main": [
+        [
+          {
+            "node": "Report Result To Smartboss",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Post Auto Change In Chat",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Ask Human With New Value",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Post Auto Failure In Chat",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Post Auto Stale In Chat",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Post Auto Change In Chat": {
+      "main": [
+        [
+          {
+            "node": "Can Undo?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Debug Mode? (Fetch)": {
+      "main": [
+        [
+          {
+            "node": "MOCK · Fetch Campaign Metrics",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Fetch Campaign Metrics 30 Days",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "MOCK · Fetch Campaign Metrics": {
+      "main": [
+        [
+          {
+            "node": "Split Daily Rows",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Debug Mode? (Read Current)": {
+      "main": [
+        [
+          {
+            "node": "MOCK · Read Current Value",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Read Current Value",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "MOCK · Read Current Value": {
+      "main": [
+        [
+          {
+            "node": "Check Current Value",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Debug Mode? (Apply)": {
+      "main": [
+        [
+          {
+            "node": "MOCK · Apply Change",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Apply Change",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "MOCK · Apply Change": {
+      "main": [
+        [
+          {
+            "node": "Debug Mode? (Read Back)",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Result: Failed",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Debug Mode? (Read Back)": {
+      "main": [
+        [
+          {
+            "node": "MOCK · Read Back Value",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Read Back Value",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "MOCK · Read Back Value": {
+      "main": [
+        [
+          {
+            "node": "Result: Applied",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Build Read Request": {
+      "main": [
+        [
+          {
+            "node": "Debug Mode? (Read Current)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Check Current Value": {
+      "main": [
+        [
+          {
+            "node": "Value Still Matches?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Can Undo?": {
+      "main": [
+        [
+          {
+            "node": "Offer Undo Card",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Debug Mode? (Fetch Keywords)": {
+      "main": [
+        [
+          {
+            "node": "MOCK · Fetch Keywords",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Fetch Keywords 30 Days",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "MOCK · Fetch Keywords": {
+      "main": [
+        [
+          {
+            "node": "Debug Mode? (Fetch Search Terms)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Fetch Keywords 30 Days": {
+      "main": [
+        [
+          {
+            "node": "Debug Mode? (Fetch Search Terms)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Debug Mode? (Fetch Search Terms)": {
+      "main": [
+        [
+          {
+            "node": "MOCK · Fetch Search Terms",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Fetch Search Terms 30 Days",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "MOCK · Fetch Search Terms": {
+      "main": [
+        [
+          {
+            "node": "Build Keyword Candidates",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Fetch Search Terms 30 Days": {
+      "main": [
+        [
+          {
+            "node": "Build Keyword Candidates",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Proposal Valid?": {
+      "main": [
+        [
+          {
+            "node": "Manager Agent",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Log Invalid Proposal",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Attach Keyword Candidates": {
+      "main": [
+        [
+          {
+            "node": "Enough Data?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Split And Validate Proposals": {
+      "main": [
+        [
+          {
+            "node": "Proposal Valid?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1",
+    "availableInMCP": true,
+    "binaryMode": "separate"
+  },
+  "staticData": null,
+  "meta": {
+    "aiBuilderAssisted": true,
+    "builderVariant": "mcp"
+  },
+  "nodeGroups": [
+    {
+      "id": "9b0b6294-6d31-468a-8c72-19a2699ad22f",
+      "name": "0 · ตั้งค่า + แยกงานตาม trigger",
+      "nodeIds": [
+        "99737d6b-9cbc-4068-9c77-c4f8be3c137c",
+        "789ac3c8-3d1a-45ac-a7ca-3d8fe475e31d"
+      ],
+      "description": "ค่ากลาง (URL, customer, เกณฑ์ 80%, เพดานงบ, kill switch, debug_mode) แล้วแยกไป daily / heartbeat / approved / rejected"
+    },
+    {
+      "id": "e29254dc-035b-43b7-ae0d-e1dda7c4c4c0",
+      "name": "1 · ดึงข้อมูล 30 วัน + ตรวจว่าพอ",
+      "nodeIds": [
+        "d3f3ed72-39af-417b-b080-139323672afa",
+        "641f3582-cb35-41eb-8a1c-f4dc610ac78a",
+        "9e85167a-7ddc-40fd-aa52-b260152732c6",
+        "df58d0d4-a96c-40c4-935c-83e729f165ed",
+        "206ffbdc-3a5e-4c95-9df5-f653bf371f19",
+        "3edce586-8688-4d51-a2c7-2244b1520a66",
+        "5e1e2295-383f-4c00-b3de-f22620488c52",
+        "84c33db8-a078-4607-99ad-890ec8888521",
+        "e91334e0-8426-4c50-8a8a-05aad607682d",
+        "ef75ee72-c3cd-4602-badb-41ccd0b72fae",
+        "6c1ae767-2c6f-4864-b530-d175548293da"
+      ],
+      "description": "Google Ads (หรือ MOCK ตอน debug) → ส่งแถวเข้า Dashboard → KPI ต่อแคมเปญ → ข้อมูลไม่พอหยุดก่อนเสียค่า AI"
+    },
+    {
+      "id": "91be497c-fc8a-409a-9dce-61737670edbe",
+      "name": "3 · กฎธุรกิจ + แยกทางด้วยคะแนน",
+      "nodeIds": [
+        "cb60022d-f2fd-451d-8440-4990b4b3dcc7",
+        "33613c35-cb1d-449b-b1e3-c085e6fe2c31",
+        "4b8436e8-6de9-448a-8d77-ddc02ad397b1",
+        "cbfacfc8-5a75-4500-a94d-bb5dda8ec8cb",
+        "c8388f24-c159-4890-9101-a415f3067583",
+        "d0372ce0-3561-4c63-9bd2-cedf4d3aa000"
+      ],
+      "description": "กฎธุรกิจใช้กับทุกข้อเสนอ แล้วแยก: มั่นใจ ≥ 80% ปรับเอง / ต่ำกว่าส่งให้คนตัดสิน"
+    },
+    {
+      "id": "e1d8287c-49de-4cce-94c9-9be48281c2e6",
+      "name": "4a · ทางอัตโนมัติ (≥ 80%)",
+      "nodeIds": [
+        "3a9edc52-5695-46c2-b162-fffcf00f25ac",
+        "22835b17-7d68-402c-9c1a-99cd83337ce9"
+      ],
+      "description": "กันปรับซ้ำแคมเปญเดิมในวันเดียวกัน (ข้ามตอน debug) แล้วเตรียมคำสั่งปรับ"
+    },
+    {
+      "id": "77435294-0120-4262-a414-8cb770794a25",
+      "name": "4b · การ์ดขออนุมัติในแชท (< 80%)",
+      "nodeIds": [
+        "6712d1b5-768d-4f31-a26a-bed73c256cf8",
+        "da107b42-2e94-4a43-9d1e-1b1dc0480216",
+        "b75cc5ea-b263-4859-a53c-6e820f8db70b"
+      ],
+      "description": "Luna สรุปเหตุผลสั้นๆ แล้วสร้างการ์ดในกลุ่ม 🤖 Ads Agent"
+    },
+    {
+      "id": "4476c6c8-5a57-496c-99f7-9ec11b189ca0",
+      "name": "4c · คนกด Approve",
+      "nodeIds": [
+        "f4d6cac7-85a5-449d-bdc5-d2bb3394386a",
+        "28363fc3-8daa-495a-aa04-6eb6305512a3",
+        "148f4bd1-855e-4a83-9a09-a48b58aea0d2"
+      ],
+      "description": "จองคำขอ (claim) กันรันซ้ำ ถ้าจองไม่ได้ห้ามแตะ Google Ads"
+    },
+    {
+      "id": "20f38478-bd40-45e2-83b9-e2ec97f4e07b",
+      "name": "5 · เช็คซ้ำ + ปรับ + แจ้งผล",
+      "nodeIds": [
+        "aec63972-34b0-4aaf-90e7-7d15d36d39d4",
+        "c81f7bc4-4840-4eae-b65a-b20ea593ed35",
+        "1726ba8a-7e2c-41b9-b81d-d65431b1f39c",
+        "5e24be76-202f-4fc1-996a-4dac0c32331d",
+        "64cddeaf-d7da-406f-8409-685c534d1226",
+        "d8204d18-ebca-426b-83e3-41a4050b3405",
+        "40b5f544-d01e-41e1-8ea7-bf10843350fe",
+        "31e4d333-2822-4bd0-97aa-9dcf3d3ac52d",
+        "ecc6f4af-611e-49e6-829a-010afb016e6c",
+        "dadd9da0-2a21-403b-b90e-7d8617ee2964",
+        "26be8d2c-750a-4d97-9f28-cbeeab545350",
+        "04c57c9c-f7b4-4d3d-bee1-9843c5c337a8",
+        "6355cdab-9ad3-4f3e-92d6-cc56930c96f5",
+        "d260e596-cee7-43b7-8b77-7b7c4f93f2c7",
+        "259206df-587e-4a07-b87f-4668d27b0eea",
+        "dadd398c-f792-4c80-96f6-b58664ee0f74",
+        "c9224bca-6594-4eaa-9585-4e965d67a820",
+        "47d51c1c-1197-444b-aa80-e0d4a313c102",
+        "2f50a7d9-cc52-4056-867d-26779fdd8f82",
+        "9580da4d-037b-4e3e-bd3e-46027c27b84f",
+        "200a3d11-9384-4767-aa26-c8894f506fb4",
+        "cd93622a-54d6-4927-8fff-677eb3924ab2",
+        "6286540e-0501-4c5d-87ad-a1d0e5bf2346",
+        "4c95c26e-9301-4ec8-887f-52daa7e496cd",
+        "35d7881c-46ea-4633-a4cc-d7e26f0f2142",
+        "f7020a78-c50a-4bb7-b5f3-524be6fcd868"
+      ],
+      "description": "Kill switch → อ่านค่าจริง (หรือ MOCK) → ตรงค่าเดิมจึงปรับ → อ่านยืนยัน → Audit Log → แจ้งผล / ย้อนกลับ / ให้คนตัดสินใหม่"
+    },
+    {
+      "id": "18226ad3-f9bd-4376-a3e6-5cf78f8c1511",
+      "name": "K · เลนคีย์เวิร์ด (อ่านอย่างเดียว)",
+      "nodeIds": [
+        "3a3cd89f-49b5-437a-866c-43f895d979dd",
+        "b1ddf68b-f688-4a05-adcb-7e36c71470dd",
+        "c2a27ac9-bc81-4120-807d-aa774647c965",
+        "6c63170a-e969-4f84-951d-a446cb8ebde4",
+        "2c760ede-329f-4a87-b301-2b1553e71819",
+        "c0acd02a-a4fc-4ff1-862b-6e6431550d8c",
+        "434a72a2-330a-4464-b35c-c715fc927d10"
+      ],
+      "description": "ดึงคีย์เวิร์ด + คำค้นหา 30 วัน → คัดตามกฎ (ไม่มี AI) แล้วส่งให้ Attach Keyword Candidates"
+    }
+  ],
+  "pinData": {},
+  "tags": [],
+  "versionId": "baf15c37-e7f3-4390-816a-00decabd25e2"
+}

@@ -1,0 +1,3324 @@
+[
+  {
+    "id": "SbAdsAiMgrFlow01",
+    "name": "Smartboss Ads - AI Manager Flow",
+    "description": "AI Agent Google Ads: ดึง 30 วัน → KPI → ด่านข้อมูล → Analysis → Optimization → Manager ให้คะแนน → กฎธุรกิจ → ≥ 80% อนุมัติอัตโนมัติ / ต่ำกว่าการ์ดให้คน → claim → เช็คค่าจริง → mutate → แจ้งผล + ย้อนกลับ",
+    "active": false,
+    "isArchived": false,
+    "nodes": [
+      {
+        "id": "85826f10-16c5-4b93-9dbb-d43ea5b537ef",
+        "name": "Sync 06:00 Trigger",
+        "type": "n8n-nodes-base.scheduleTrigger",
+        "typeVersion": 1.4,
+        "position": [
+          -480,
+          200
+        ],
+        "parameters": {
+          "rule": {
+            "interval": [
+              {
+                "triggerAtHour": 6
+              }
+            ]
+          }
+        }
+      },
+      {
+        "id": "363f94b8-61ae-47ce-b637-b22e34b3dc03",
+        "name": "Heartbeat Every 5 Min",
+        "type": "n8n-nodes-base.scheduleTrigger",
+        "typeVersion": 1.4,
+        "position": [
+          -480,
+          760
+        ],
+        "parameters": {
+          "rule": {
+            "interval": [
+              {
+                "field": "minutes"
+              }
+            ]
+          }
+        }
+      },
+      {
+        "id": "f5405e84-11ac-4a8f-963d-6e50b6033b2d",
+        "name": "Smartboss Webhook",
+        "type": "n8n-nodes-base.webhook",
+        "typeVersion": 2.2,
+        "position": [
+          -720,
+          1120
+        ],
+        "parameters": {
+          "httpMethod": "POST",
+          "path": "smartboss-ads",
+          "options": {
+            "rawBody": true
+          }
+        },
+        "webhookId": "c307c83c-cd5e-4264-ae04-121c3a030ec7"
+      },
+      {
+        "id": "59647bcc-0592-44fd-80a0-c72f29e8a352",
+        "name": "Verify Signature",
+        "type": "n8n-nodes-base.code",
+        "typeVersion": 2,
+        "position": [
+          -480,
+          1120
+        ],
+        "parameters": {
+          "jsCode": "// ตรวจลายเซ็น HMAC-SHA256 ของ Smartboss ก่อนทำอะไรทั้งสิ้น\n// secret อ่านจาก n8n Variables ($vars) ก่อน ถ้าไม่มีค่อยอ่านจาก env SMARTBOSS_WEBHOOK_SECRET (ทางหลักบนเครื่อง Windows ของบริษัท)\n// self-host ต้องตั้ง NODE_FUNCTION_ALLOW_BUILTIN=crypto (ตั้งแล้วใน docker-compose)\nconst crypto = require('crypto');\n\nlet secret = '';\ntry { secret = ($vars && $vars.SMARTBOSS_WEBHOOK_SECRET) || ''; } catch (e) { secret = ''; }\nif (!secret) { try { secret = $env.SMARTBOSS_WEBHOOK_SECRET || ''; } catch (e) { secret = ''; } }\nif (!secret) {\n  throw new Error('ไม่พบ SMARTBOSS_WEBHOOK_SECRET — ตั้งเป็น env ใน docker-compose (หรือ n8n Variable)');\n}\n\nconst item = $input.first();\nconst headers = item.json.headers || {};\nconst ts = headers['x-smartboss-timestamp'];\nconst sig = headers['x-smartboss-signature'];\nif (!ts || !sig) {\n  throw new Error('webhook ไม่มี header x-smartboss-timestamp หรือ x-smartboss-signature');\n}\n\n// rawBody เปิดไว้ที่ webhook node ลายเซ็นต้องคิดจาก body ดิบ ไม่ใช่ JSON ที่ parse แล้ว\nconst raw = item.binary && item.binary.data\n  ? Buffer.from(item.binary.data.data, 'base64').toString('utf8')\n  : JSON.stringify(item.json.body);\n\nconst expected = 'sha256=' + crypto.createHmac('sha256', secret).update(ts + '.' + raw).digest('hex');\nif (sig !== expected) {\n  throw new Error('ลายเซ็นไม่ถูกต้อง (secret ไม่ตรง หรือ body ถูกแก้ระหว่างทาง)');\n}\n\n// timestamp จาก Smartboss เป็นวินาที (ตัวอย่างในเอกสาร 1763362800) ไม่ใช่ ms\nif (Math.abs(Date.now() / 1000 - Number(ts)) > 300) {\n  throw new Error('timestamp เก่าเกิน 5 นาที — กัน replay attack');\n}\n\nreturn [{ json: JSON.parse(raw) }];"
+        }
+      },
+      {
+        "id": "0e98553c-337c-44f9-9c8a-50ed30c7fc46",
+        "name": "Called By Self (Execute)",
+        "type": "n8n-nodes-base.executeWorkflowTrigger",
+        "typeVersion": 1.3,
+        "position": [
+          -480,
+          1920
+        ],
+        "parameters": {
+          "inputSource": "passthrough"
+        }
+      },
+      {
+        "id": "b3ad4d87-f86b-4182-8230-4f5d4479ec1a",
+        "name": "Workflow Config",
+        "type": "n8n-nodes-base.set",
+        "typeVersion": 3.4,
+        "position": [
+          -120,
+          1120
+        ],
+        "parameters": {
+          "assignments": {
+            "assignments": [
+              {
+                "id": "4c238b8e-2119-4f69-8eec-06d317d625ef",
+                "name": "smartboss_base_url",
+                "value": "https://YOUR-SMARTBOSS-DOMAIN",
+                "type": "string"
+              },
+              {
+                "id": "fe22b2e7-2020-4106-8dff-3765e50b5161",
+                "name": "customer_id",
+                "value": "",
+                "type": "string"
+              },
+              {
+                "id": "f3a5f1d8-52f1-490a-8636-36c164a80741",
+                "name": "login_customer_id",
+                "value": "",
+                "type": "string"
+              },
+              {
+                "id": "be9ea068-2d7b-4a03-b450-3df4e03585cd",
+                "name": "api_version",
+                "value": "v26",
+                "type": "string"
+              },
+              {
+                "id": "0f1aa96c-6c69-4de7-bf0a-e57a1932d8cd",
+                "name": "demo_mode",
+                "value": true,
+                "type": "boolean"
+              },
+              {
+                "id": "60388885-0d4f-433c-9f76-26d57bed4acc",
+                "name": "kill_switch",
+                "value": false,
+                "type": "boolean"
+              },
+              {
+                "id": "5ae49fe2-5d60-41c7-9dc1-33962cbbe81f",
+                "name": "enable_sync",
+                "value": true,
+                "type": "boolean"
+              },
+              {
+                "id": "68e4fbff-1bc4-47ef-ba7e-8b2d2d680949",
+                "name": "enable_heartbeat",
+                "value": true,
+                "type": "boolean"
+              }
+            ]
+          },
+          "includeOtherFields": true,
+          "options": {}
+        }
+      },
+      {
+        "id": "6d02cbe3-74bd-45f8-b7ec-c0387b8fe695",
+        "name": "Route sync",
+        "type": "n8n-nodes-base.switch",
+        "typeVersion": 3.2,
+        "position": [
+          200,
+          480
+        ],
+        "parameters": {
+          "rules": {
+            "values": [
+              {
+                "conditions": {
+                  "options": {
+                    "caseSensitive": true,
+                    "leftValue": "",
+                    "typeValidation": "strict",
+                    "version": 2
+                  },
+                  "conditions": [
+                    {
+                      "id": "746c7eb2-503a-43e0-8f7e-9962d6a4ec29",
+                      "leftValue": "={{ $(\"Sync 06:00 Trigger\").isExecuted && $json.enable_sync === true }}",
+                      "rightValue": "",
+                      "operator": {
+                        "type": "boolean",
+                        "operation": "true",
+                        "singleValue": true
+                      }
+                    }
+                  ],
+                  "combinator": "and"
+                },
+                "renameOutput": true,
+                "outputKey": "Sync"
+              },
+              {
+                "conditions": {
+                  "options": {
+                    "caseSensitive": true,
+                    "leftValue": "",
+                    "typeValidation": "strict",
+                    "version": 2
+                  },
+                  "conditions": [
+                    {
+                      "id": "ce723ff1-c5a5-49e7-b9ff-b67d7a149f8b",
+                      "leftValue": "={{ $(\"Heartbeat Every 5 Min\").isExecuted && $json.enable_heartbeat === true }}",
+                      "rightValue": "",
+                      "operator": {
+                        "type": "boolean",
+                        "operation": "true",
+                        "singleValue": true
+                      }
+                    }
+                  ],
+                  "combinator": "and"
+                },
+                "renameOutput": true,
+                "outputKey": "Heartbeat"
+              }
+            ]
+          },
+          "options": {}
+        }
+      },
+      {
+        "id": "c1560122-a538-47b5-b403-98c1e72c1dd2",
+        "name": "Route approvals",
+        "type": "n8n-nodes-base.switch",
+        "typeVersion": 3.2,
+        "position": [
+          200,
+          1120
+        ],
+        "parameters": {
+          "rules": {
+            "values": [
+              {
+                "conditions": {
+                  "options": {
+                    "caseSensitive": true,
+                    "leftValue": "",
+                    "typeValidation": "strict",
+                    "version": 2
+                  },
+                  "conditions": [
+                    {
+                      "id": "231af99c-13e1-453a-a238-c44356ef8a06",
+                      "leftValue": "={{ $(\"Smartboss Webhook\").isExecuted && $json.event === \"proposal.rejected\" }}",
+                      "rightValue": "",
+                      "operator": {
+                        "type": "boolean",
+                        "operation": "true",
+                        "singleValue": true
+                      }
+                    }
+                  ],
+                  "combinator": "and"
+                },
+                "renameOutput": true,
+                "outputKey": "Rejected"
+              }
+            ]
+          },
+          "options": {}
+        }
+      },
+      {
+        "id": "d5545b24-ffb3-4841-813d-3b4f9d752ace",
+        "name": "Route google ads",
+        "type": "n8n-nodes-base.switch",
+        "typeVersion": 3.2,
+        "position": [
+          200,
+          1760
+        ],
+        "parameters": {
+          "rules": {
+            "values": [
+              {
+                "conditions": {
+                  "options": {
+                    "caseSensitive": true,
+                    "leftValue": "",
+                    "typeValidation": "strict",
+                    "version": 2
+                  },
+                  "conditions": [
+                    {
+                      "id": "b898b3cd-5deb-4ac5-8825-29455ae36587",
+                      "leftValue": "={{ ($(\"Smartboss Webhook\").isExecuted || $(\"Called By Self (Execute)\").isExecuted) && $json.event === \"proposal.approved\" }}",
+                      "rightValue": "",
+                      "operator": {
+                        "type": "boolean",
+                        "operation": "true",
+                        "singleValue": true
+                      }
+                    }
+                  ],
+                  "combinator": "and"
+                },
+                "renameOutput": true,
+                "outputKey": "Execute"
+              }
+            ]
+          },
+          "options": {}
+        }
+      },
+      {
+        "id": "651129c6-2bf8-4322-9778-483aed15b611",
+        "name": "Sync Settings",
+        "type": "n8n-nodes-base.set",
+        "typeVersion": 3.4,
+        "position": [
+          600,
+          200
+        ],
+        "parameters": {
+          "assignments": {
+            "assignments": [
+              {
+                "id": "c5c286ae-1e8f-4ce0-b626-98d769510f14",
+                "name": "account_name",
+                "value": "Demo Account",
+                "type": "string"
+              },
+              {
+                "id": "aaa37e5b-35f2-4eb3-8a66-640d451dd75b",
+                "name": "from_date",
+                "value": "={{ $today.minus({ days: 30 }).toFormat(\"yyyy-LL-dd\") }}",
+                "type": "string"
+              },
+              {
+                "id": "4f2bf6ea-784c-4e6f-8184-4e055b2c9bd9",
+                "name": "to_date",
+                "value": "={{ $today.minus({ days: 1 }).toFormat(\"yyyy-LL-dd\") }}",
+                "type": "string"
+              },
+              {
+                "id": "f1fcb207-beee-4ce8-8b22-2e682140efda",
+                "name": "run_started",
+                "value": "={{ $now.toMillis() }}",
+                "type": "number"
+              }
+            ]
+          },
+          "includeOtherFields": true,
+          "options": {}
+        }
+      },
+      {
+        "id": "98453a87-796a-420d-9465-aeb03d9e4361",
+        "name": "Sync: Demo Mode?",
+        "type": "n8n-nodes-base.if",
+        "typeVersion": 2.4,
+        "position": [
+          840,
+          200
+        ],
+        "parameters": {
+          "conditions": {
+            "options": {
+              "caseSensitive": true,
+              "leftValue": "",
+              "typeValidation": "strict",
+              "version": 2
+            },
+            "conditions": [
+              {
+                "id": "9b385de4-a8d8-411f-8de7-50557ce3630c",
+                "leftValue": "={{ $(\"Workflow Config\").first().json.demo_mode === true }}",
+                "rightValue": "",
+                "operator": {
+                  "type": "boolean",
+                  "operation": "true",
+                  "singleValue": true
+                }
+              }
+            ],
+            "combinator": "and"
+          },
+          "options": {}
+        }
+      },
+      {
+        "id": "b90cb01e-24d6-40fe-922e-fa8680b6d7c4",
+        "name": "Generate Mock Daily Rows",
+        "type": "n8n-nodes-base.code",
+        "typeVersion": 2,
+        "position": [
+          1080,
+          60
+        ],
+        "parameters": {
+          "jsCode": "const cfg = $('Sync Settings').first().json;\nconst days = [];\nconst end = new Date(cfg.to_date + 'T00:00:00Z');\nfor (let i = 29; i >= 0; i--) { days.push(new Date(end.getTime() - i * 86400000).toISOString().slice(0, 10)); }\nconst wave = (i, salt) => 0.8 + ((i * 7 + salt * 3) % 11) / 27;\nconst part = (total, i, salt) => Math.round((total / 30) * wave(i, salt));\nconst partF = (total, i, salt) => Math.round((total / 30) * wave(i, salt) * 100) / 100;\nconst M = 1000000;\n\nconst campaigns = [\n  { id: '2214', name: 'Pool Villa Pattaya - Search', budget: 500, impr: 31200, clicks: 1310, cost: 14820, conv: 46, share: 0.58, lostBudget: 0.34, lostRank: 0.08 },\n  { id: '2215', name: 'Pool Villa Hua Hin - Search', budget: 400, impr: 24100, clicks: 980, cost: 11900, conv: 3, share: 0.71, lostBudget: 0.02, lostRank: 0.27 },\n  { id: '2216', name: 'Brand - Baan Pool Villa', budget: 150, impr: 3900, clicks: 640, cost: 2100, conv: 38, share: 0.93, lostBudget: 0, lostRank: 0.02 }\n];\nconst adGroups = [\n  { id: '3001', camp: '2214', name: 'Pattaya - Exact', impr: 12000, clicks: 640, cost: 7400, conv: 31 },\n  { id: '3002', camp: '2214', name: 'Pattaya - Broad', impr: 19200, clicks: 670, cost: 7420, conv: 15 },\n  { id: '3003', camp: '2215', name: 'Hua Hin - Broad', impr: 24100, clicks: 980, cost: 11900, conv: 3 },\n  { id: '3004', camp: '2216', name: 'Brand', impr: 3900, clicks: 640, cost: 2100, conv: 38 }\n];\nconst keywords = [\n  { id: '501', ag: '3001', text: 'พูลวิลล่า พัทยา', mt: 'EXACT', impr: 9800, clicks: 560, cost: 6200, conv: 28 },\n  { id: '502', ag: '3002', text: 'บ้านพักพัทยา ราคาถูก', mt: 'BROAD', impr: 11000, clicks: 410, cost: 3900, conv: 1 },\n  { id: '503', ag: '3003', text: 'พูลวิลล่า หัวหิน', mt: 'BROAD', impr: 14000, clicks: 600, cost: 7200, conv: 2 },\n  { id: '504', ag: '3003', text: 'ที่พักหัวหิน', mt: 'BROAD', impr: 10100, clicks: 380, cost: 4700, conv: 1 },\n  { id: '505', ag: '3004', text: 'baan pool villa', mt: 'EXACT', impr: 3900, clicks: 640, cost: 2100, conv: 38 }\n];\nconst terms = [\n  { t: 'พูลวิลล่า พัทยา ราคา', ag: '3001', impr: 4400, clicks: 280, cost: 3100, conv: 14 },\n  { t: 'เช่ารถ พัทยา', ag: '3002', impr: 1500, clicks: 74, cost: 820, conv: 0 },\n  { t: 'โรงแรม พัทยา ราคาถูก', ag: '3002', impr: 2100, clicks: 88, cost: 910, conv: 0 },\n  { t: 'หัวหิน ที่เที่ยว', ag: '3003', impr: 2600, clicks: 96, cost: 1150, conv: 0 },\n  { t: 'ร้านอาหาร หัวหิน', ag: '3003', impr: 1900, clicks: 61, cost: 760, conv: 0 },\n  { t: 'บ้านพัก หัวหิน ราคา', ag: '3003', impr: 3900, clicks: 190, cost: 2300, conv: 1 },\n  { t: 'baan pool villa', ag: '3004', impr: 3900, clicks: 640, cost: 2100, conv: 38 }\n];\n\nconst out = { campaigns: [], ad_groups: [], keywords: [], search_terms: [] };\ndays.forEach((d, i) => {\n  campaigns.forEach((c, k) => {\n    out.campaigns.push({ campaign_id: c.id, name: c.name, status: 'ENABLED', channel_type: 'SEARCH', daily_budget_micros: c.budget * M, date: d, impressions: part(c.impr, i, k), clicks: part(c.clicks, i, k), cost_micros: part(c.cost, i, k) * M, conversions: partF(c.conv, i, k), conversions_value: 0, search_impr_share: c.share, search_budget_lost_is: c.lostBudget, search_rank_lost_is: c.lostRank, top_impr_pct: 0.7, abs_top_impr_pct: 0.3 });\n  });\n  adGroups.forEach((g, k) => {\n    out.ad_groups.push({ ad_group_id: g.id, campaign_id: g.camp, name: g.name, status: 'ENABLED', date: d, impressions: part(g.impr, i, k), clicks: part(g.clicks, i, k), cost_micros: part(g.cost, i, k) * M, conversions: partF(g.conv, i, k), conversions_value: 0, top_impr_pct: 0.7, abs_top_impr_pct: 0.3 });\n  });\n  keywords.forEach((w, k) => {\n    out.keywords.push({ criterion_id: w.id, ad_group_id: w.ag, text: w.text, match_type: w.mt, date: d, impressions: part(w.impr, i, k), clicks: part(w.clicks, i, k), cost_micros: part(w.cost, i, k) * M, conversions: partF(w.conv, i, k) });\n  });\n  terms.forEach((s, k) => {\n    out.search_terms.push({ search_term: s.t, ad_group_id: s.ag, date: d, impressions: part(s.impr, i, k), clicks: part(s.clicks, i, k), cost_micros: part(s.cost, i, k) * M, conversions: partF(s.conv, i, k) });\n  });\n});\n\n// แคมเปญใหม่ 6 วัน (ตัวอย่าง \"ข้อมูลไม่พอ\" ใน HTML)\ndays.slice(-6).forEach((d, i) => { out.campaigns.push({ campaign_id: '2217', name: 'โปรโมชันปลายปี', status: 'ENABLED', channel_type: 'SEARCH', daily_budget_micros: 300 * M, date: d, impressions: 420, clicks: 31, cost_micros: 280 * M, conversions: i < 4 ? 1 : 0, conversions_value: 0, search_impr_share: 0.5, search_budget_lost_is: 0.1, search_rank_lost_is: 0.2, top_impr_pct: 0.6, abs_top_impr_pct: 0.2 }); });\nreturn [{ json: { datasets: out } }];"
+        },
+        "executeOnce": true
+      },
+      {
+        "id": "b452f413-c314-40e0-bef4-3aa0942b6e23",
+        "name": "Build GAQL Requests",
+        "type": "n8n-nodes-base.code",
+        "typeVersion": 2,
+        "position": [
+          1080,
+          340
+        ],
+        "parameters": {
+          "jsCode": "const m = 'metrics.impressions, metrics.clicks, metrics.cost_micros, metrics.conversions';\nconst mv = m + ', metrics.conversions_value';\nconst top = 'metrics.top_impression_percentage, metrics.absolute_top_impression_percentage';\nconst during = 'WHERE segments.date DURING LAST_30_DAYS';\nconst reqs = [\n  { dataset: 'campaigns', query: 'SELECT campaign.id, campaign.name, campaign.status, campaign.advertising_channel_type, campaign_budget.amount_micros, segments.date, ' + mv + ', metrics.search_impression_share, metrics.search_budget_lost_impression_share, metrics.search_rank_lost_impression_share, ' + top + ' FROM campaign ' + during },\n  { dataset: 'ad_groups', query: 'SELECT ad_group.id, ad_group.name, ad_group.status, campaign.id, segments.date, ' + mv + ', ' + top + ' FROM ad_group ' + during },\n  { dataset: 'keywords', query: 'SELECT ad_group_criterion.criterion_id, ad_group.id, ad_group_criterion.keyword.text, ad_group_criterion.keyword.match_type, segments.date, ' + m + ' FROM keyword_view ' + during },\n  { dataset: 'search_terms', query: 'SELECT search_term_view.search_term, ad_group.id, segments.date, ' + m + ' FROM search_term_view ' + during }\n];\nreturn reqs.map((r) => ({ json: r }));"
+        },
+        "executeOnce": true
+      },
+      {
+        "id": "55132e20-0731-4153-a414-b496d9c9c247",
+        "name": "Fetch Google Ads Data",
+        "type": "n8n-nodes-base.httpRequest",
+        "typeVersion": 4.5,
+        "position": [
+          1320,
+          340
+        ],
+        "parameters": {
+          "method": "POST",
+          "url": "=https://googleads.googleapis.com/{{ $(\"Workflow Config\").first().json.api_version }}/customers/{{ $(\"Workflow Config\").first().json.customer_id }}/googleAds:search",
+          "authentication": "predefinedCredentialType",
+          "nodeCredentialType": "googleAdsOAuth2Api",
+          "sendHeaders": true,
+          "headerParameters": {
+            "parameters": [
+              {
+                "name": "login-customer-id",
+                "value": "={{ $(\"Workflow Config\").first().json.login_customer_id }}"
+              }
+            ]
+          },
+          "sendBody": true,
+          "specifyBody": "json",
+          "jsonBody": "={{ { query: $json.query } }}",
+          "options": {
+            "pagination": {
+              "pagination": {
+                "parameters": {
+                  "parameters": [
+                    {
+                      "type": "body",
+                      "name": "pageToken",
+                      "value": "={{ $response.body.nextPageToken }}"
+                    }
+                  ]
+                },
+                "paginationCompleteWhen": "other",
+                "completeExpression": "={{ !$response.body.nextPageToken }}",
+                "limitPagesFetched": true,
+                "maxRequests": 30
+              }
+            }
+          }
+        }
+      },
+      {
+        "id": "a0728cb1-3020-4880-84b7-0e7c98e755b2",
+        "name": "Normalize Google Rows",
+        "type": "n8n-nodes-base.code",
+        "typeVersion": 2,
+        "position": [
+          1560,
+          340
+        ],
+        "parameters": {
+          "jsCode": "// แปลงผล GAQL (camelCase) เป็น snake_case ตามที่ /ingest/* ของ Smartboss ต้องการ\n//\n// จับคู่ dataset ด้วย pairedItem (ชี้กลับคำขอต้นทาง) ไม่ใช้ลำดับ\n// pagination: node Fetch Google Ads Data วนดึงทุกหน้าด้วย nextPageToken (สูงสุด 30 หน้า) แต่ละหน้าเป็น item แยก จึงรวมแถวตาม dataset\n// ถ้าหน้าสุดท้ายยังมี nextPageToken (แปลว่าดึงไม่ครบ) ให้พังเสียงดัง ไม่ปล่อยให้ข้อมูลหายเงียบๆ\nconst reqs = $('Build GAQL Requests').all();\nconst n = (v) => Number(v || 0);\nconst mt = (r) => ({ impressions: n(r.metrics && r.metrics.impressions), clicks: n(r.metrics && r.metrics.clicks), cost_micros: n(r.metrics && r.metrics.costMicros), conversions: n(r.metrics && r.metrics.conversions) });\nconst out = { campaigns: [], ad_groups: [], keywords: [], search_terms: [] };\n\nconst sourceIndex = (item, fallback) => {\n  const p = item.pairedItem;\n  if (p === undefined || p === null) { return fallback; }\n  if (typeof p === 'number') { return p; }\n  if (Array.isArray(p)) { return p.length ? p[0].item : fallback; }\n  return p.item;\n};\n\nconst lastBySrc = {};\n$input.all().forEach((item, i) => {\n  const src = sourceIndex(item, i);\n  const req = reqs[src];\n  if (!req) { throw new Error('จับคู่ผลลัพธ์กับ dataset ไม่ได้ (item ' + i + ' ชี้ไปที่คำขอที่ ' + src + ' ซึ่งไม่มีอยู่)'); }\n  const dataset = req.json.dataset;\n  lastBySrc[src] = { dataset: dataset, token: item.json.nextPageToken };\n\n  (item.json.results || []).forEach((r) => {\n    const m = r.metrics || {};\n    const date = r.segments && r.segments.date;\n    if (dataset === 'campaigns') {\n      const c = r.campaign || {};\n      out.campaigns.push(Object.assign({ campaign_id: c.id, name: c.name, status: c.status, channel_type: c.advertisingChannelType, daily_budget_micros: n(r.campaignBudget && r.campaignBudget.amountMicros), date: date, conversions_value: n(m.conversionsValue), search_impr_share: n(m.searchImpressionShare), search_budget_lost_is: n(m.searchBudgetLostImpressionShare), search_rank_lost_is: n(m.searchRankLostImpressionShare), top_impr_pct: n(m.topImpressionPercentage), abs_top_impr_pct: n(m.absoluteTopImpressionPercentage) }, mt(r)));\n    } else if (dataset === 'ad_groups') {\n      const g = r.adGroup || {};\n      out.ad_groups.push(Object.assign({ ad_group_id: g.id, campaign_id: r.campaign && r.campaign.id, name: g.name, status: g.status, date: date, conversions_value: n(m.conversionsValue), top_impr_pct: n(m.topImpressionPercentage), abs_top_impr_pct: n(m.absoluteTopImpressionPercentage) }, mt(r)));\n    } else if (dataset === 'keywords') {\n      const k = r.adGroupCriterion || {};\n      out.keywords.push(Object.assign({ criterion_id: k.criterionId, ad_group_id: r.adGroup && r.adGroup.id, text: k.keyword && k.keyword.text, match_type: k.keyword && k.keyword.matchType, date: date }, mt(r)));\n    } else if (dataset === 'search_terms') {\n      out.search_terms.push(Object.assign({ search_term: r.searchTermView && r.searchTermView.searchTerm, ad_group_id: r.adGroup && r.adGroup.id, date: date }, mt(r)));\n    }\n  });\n});\n\nObject.keys(lastBySrc).forEach((s) => {\n  if (lastBySrc[s].token) {\n    throw new Error('dataset ' + lastBySrc[s].dataset + ' ยังมีหน้าถัดไป (nextPageToken) หลังดึงครบจำนวนหน้าสูงสุด หรือ pagination ไม่ทำงาน ข้อมูลจะไม่ครบ จึงหยุด');\n  }\n});\n\nreturn [{ json: { datasets: out } }];"
+        }
+      },
+      {
+        "id": "5db25d38-fe81-4ab3-8444-81e75a8616ec",
+        "name": "Compute Campaign KPI",
+        "type": "n8n-nodes-base.code",
+        "typeVersion": 2,
+        "position": [
+          1800,
+          200
+        ],
+        "parameters": {
+          "jsCode": "// c: แปลงข้อมูลรายวันเป็น KPI ต่อแคมเปญ / กลุ่มโฆษณา / คีย์เวิร์ด (ไม่มี AI) · เงินเป็นบาท (micros ÷ 1,000,000)\nconst ds = $input.first().json.datasets || {};\nconst M = 1000000;\nconst r2 = (x) => Math.round(x * 100) / 100;\nconst kpi = (o) => Object.assign(o, {\n  ctr: o.impressions ? r2(o.clicks / o.impressions * 100) : null,\n  cpc: o.clicks ? r2(o.cost / o.clicks) : null,\n  cpa: o.conversions ? r2(o.cost / o.conversions) : null,\n  roas: o.cost && o.conversions_value ? r2(o.conversions_value / o.cost) : null,\n  conversions: r2(o.conversions), cost: r2(o.cost) });\nconst camp = {};\nfor (const r of ds.campaigns || []) {\n  const c = camp[r.campaign_id] = camp[r.campaign_id] || { campaign_id: String(r.campaign_id), name: r.name, status: r.status, channel_type: r.channel_type, impressions: 0, clicks: 0, cost: 0, conversions: 0, conversions_value: 0, dates: {}, last_date: '', daily_budget: 0, lost_is_sum: 0 };\n  c.impressions += Number(r.impressions || 0); c.clicks += Number(r.clicks || 0);\n  c.cost += Number(r.cost_micros || 0) / M; c.conversions += Number(r.conversions || 0); c.conversions_value += Number(r.conversions_value || 0);\n  if (Number(r.impressions || 0) > 0) c.dates[r.date] = true;\n  c.lost_is_sum += Number(r.search_budget_lost_is || 0);\n  if (String(r.date) >= c.last_date) { c.last_date = String(r.date); c.daily_budget = Number(r.daily_budget_micros || 0) / M; c.status = r.status; }\n}\nconst campaigns = Object.values(camp).map((c) => {\n  const days = Object.keys(c.dates).length;\n  const row = kpi({ campaign_id: c.campaign_id, name: c.name, status: c.status, channel_type: c.channel_type, days_with_data: days,\n    impressions: c.impressions, clicks: c.clicks, cost: c.cost, conversions: c.conversions, conversions_value: c.conversions_value,\n    current: { budget: r2(c.daily_budget) }, budget_lost_is_pct: days ? r2(c.lost_is_sum / Math.max(1, (ds.campaigns || []).filter((x) => String(x.campaign_id) === c.campaign_id).length) * 100) : 0 });\n  return row;\n});\nconst sumBy = (rows, key, init) => {\n  const m = {};\n  for (const r of rows || []) {\n    const k = String(r[key]);\n    const o = m[k] = m[k] || init(r);\n    o.impressions += Number(r.impressions || 0); o.clicks += Number(r.clicks || 0);\n    o.cost += Number(r.cost_micros || 0) / M; o.conversions += Number(r.conversions || 0); o.conversions_value += Number(r.conversions_value || 0);\n  }\n  return Object.values(m).map(kpi).sort((a, b) => b.cost - a.cost).slice(0, 40);\n};\nconst base = { impressions: 0, clicks: 0, cost: 0, conversions: 0, conversions_value: 0 };\nconst ad_groups = sumBy(ds.ad_groups, 'ad_group_id', (r) => Object.assign({ ad_group_id: String(r.ad_group_id), campaign_id: String(r.campaign_id), name: r.name, status: r.status }, base));\nconst agCamp = {}; ad_groups.forEach((g) => { agCamp[g.ad_group_id] = g.campaign_id; });\nconst keywords = sumBy(ds.keywords, 'criterion_id', (r) => Object.assign({ criterion_id: String(r.criterion_id), ad_group_id: String(r.ad_group_id), campaign_id: agCamp[String(r.ad_group_id)] || '', text: r.text, match_type: r.match_type }, base));\nconst dates = (ds.campaigns || []).map((r) => String(r.date)).sort();\nreturn [{ json: { datasets: ds, period: { from: dates[0] || '', to: dates[dates.length - 1] || '' }, kpi: { campaigns, ad_groups, keywords } } }];"
+        }
+      },
+      {
+        "id": "b908aae8-abf0-4ed0-b414-aa33469d74c1",
+        "name": "Build Ingest Batches",
+        "type": "n8n-nodes-base.code",
+        "typeVersion": 2,
+        "position": [
+          2040,
+          460
+        ],
+        "parameters": {
+          "jsCode": "const cfg = $('Sync Settings').first().json;\nconst ds = $('Compute Campaign KPI').first().json.datasets;\nconst items = [];\nitems.push({ path: 'accounts', count: 1, body: { accounts: [{ customer_id: cfg.customer_id, name: cfg.account_name, currency_code: 'THB', time_zone: 'Asia/Bangkok' }] } });\nconst add = (key, path) => {\n  const rows = ds[key] || [];\n  for (let i = 0; i < rows.length; i += 5000) {\n    const chunk = rows.slice(i, i + 5000);\n    items.push({ path: path, count: chunk.length, body: { customer_id: cfg.customer_id, rows: chunk } });\n  }\n};\nadd('campaigns', 'ingest/campaigns');\nadd('ad_groups', 'ingest/ad-groups');\nadd('keywords', 'ingest/keywords');\nadd('search_terms', 'ingest/search-terms');\nreturn items.map((x) => ({ json: x }));"
+        }
+      },
+      {
+        "id": "9ec607d1-de4d-44f8-9c92-f7cba0cd1fa3",
+        "name": "Send Batch To Smartboss",
+        "type": "n8n-nodes-base.httpRequest",
+        "typeVersion": 4.5,
+        "position": [
+          2280,
+          460
+        ],
+        "parameters": {
+          "authentication": "genericCredentialType",
+          "genericAuthType": "httpHeaderAuth",
+          "method": "POST",
+          "url": "={{ $(\"Workflow Config\").first().json.smartboss_base_url }}/api/agent/ads/{{ $json.path }}",
+          "sendBody": true,
+          "specifyBody": "json",
+          "jsonBody": "={{ $json.body }}",
+          "options": {
+            "timeout": 60000
+          }
+        }
+      },
+      {
+        "id": "539cfbf9-627c-43fe-b789-10c4ae7ca43f",
+        "name": "Complete Run",
+        "type": "n8n-nodes-base.httpRequest",
+        "typeVersion": 4.5,
+        "position": [
+          2520,
+          460
+        ],
+        "parameters": {
+          "authentication": "genericCredentialType",
+          "genericAuthType": "httpHeaderAuth",
+          "method": "POST",
+          "url": "={{ $(\"Workflow Config\").first().json.smartboss_base_url }}/api/agent/ads/ingest/complete",
+          "sendBody": true,
+          "specifyBody": "json",
+          "jsonBody": "={{ { customer_id: $(\"Workflow Config\").first().json.customer_id, from: $(\"Sync Settings\").first().json.from_date, to: $(\"Sync Settings\").first().json.to_date, status: \"success\", rows_upserted: $(\"Build Ingest Batches\").all().reduce((a, i) => a + i.json.count, 0), duration_ms: Date.now() - $(\"Sync Settings\").first().json.run_started } }}",
+          "options": {}
+        },
+        "executeOnce": true
+      },
+      {
+        "id": "39b4b5a5-0d57-46e6-a5c9-c1af8eb31799",
+        "name": "AI Flow Settings",
+        "type": "n8n-nodes-base.set",
+        "typeVersion": 3.4,
+        "position": [
+          2040,
+          200
+        ],
+        "parameters": {
+          "assignments": {
+            "assignments": [
+              {
+                "id": "4e6c09af-e982-42de-b18e-ab4c9ea39504",
+                "name": "min_data_days",
+                "value": 14,
+                "type": "number"
+              },
+              {
+                "id": "96e1c567-a0db-4efc-a5c7-09ec18760fc7",
+                "name": "min_conversions",
+                "value": 15,
+                "type": "number"
+              },
+              {
+                "id": "1f85fbdb-3846-43b9-9ad5-f09f7e90a1a3",
+                "name": "max_change_pct",
+                "value": 100,
+                "type": "number"
+              },
+              {
+                "id": "4859a889-1d99-4f60-86d2-62024a6d6036",
+                "name": "supported_channel_types",
+                "value": "SEARCH",
+                "type": "string"
+              },
+              {
+                "id": "58d486f3-d0f9-4a13-91bc-b408293038bc",
+                "name": "allowed_types",
+                "value": "set_campaign_budget,set_campaign_target_cpa,set_campaign_target_roas,pause_ad_group,enable_ad_group,pause_keyword,enable_keyword",
+                "type": "string"
+              },
+              {
+                "id": "a8e22937-cc02-4bc9-b77b-99ce673b2aec",
+                "name": "enable_auto_approve",
+                "value": true,
+                "type": "boolean"
+              },
+              {
+                "id": "6285bc53-db39-4ff1-9c59-27c14e796e46",
+                "name": "auto_approve_threshold",
+                "value": 80,
+                "type": "number"
+              },
+              {
+                "id": "0634efb9-ac51-4cca-a099-eb9ac7a45ffd",
+                "name": "max_revise_rounds",
+                "value": 1,
+                "type": "number"
+              }
+            ]
+          },
+          "includeOtherFields": true,
+          "options": {}
+        }
+      },
+      {
+        "id": "c9623e18-639e-4fef-b38a-f03a034a6420",
+        "name": "Check Data Sufficiency",
+        "type": "n8n-nodes-base.code",
+        "typeVersion": 2,
+        "position": [
+          2280,
+          200
+        ],
+        "parameters": {
+          "jsCode": "// q: ข้อมูลพอไหม? ตรวจก่อนเสียค่า AI (ไม่มี AI) · จำนวนวันที่มีข้อมูล, Conversion ขั้นต่ำ, วันที่ขาด/ค่าผิดปกติ\nconst st = $(\"AI Flow Settings\").first().json;\nconst k = $json.kpi || { campaigns: [] };\nconst daily = ($json.datasets && $json.datasets.campaigns) || [];\nconst out = k.campaigns.map((c) => {\n  const rows = daily.filter((r) => String(r.campaign_id) === c.campaign_id);\n  const costs = rows.map((r) => Number(r.cost_micros || 0));\n  const avg = costs.length ? costs.reduce((a, b) => a + b, 0) / costs.length : 0;\n  const spikes = costs.filter((x) => avg > 0 && x > avg * 5).length;\n  const why = [];\n  if (c.days_with_data < st.min_data_days) why.push('มีข้อมูล ' + c.days_with_data + ' วัน (ต้อง ≥ ' + st.min_data_days + ')');\n  if (c.conversions < st.min_conversions) why.push('Conversion ' + c.conversions + ' ครั้ง (ต้อง ≥ ' + st.min_conversions + ')');\n  if (spikes > 0) why.push('พบวันที่ค่าใช้จ่ายผิดปกติ ' + spikes + ' วัน');\n  return { campaign_id: c.campaign_id, name: c.name, days: c.days_with_data, conversions: c.conversions, enough: why.length === 0, why };\n});\nconst ok = out.filter((c) => c.enough).map((c) => c.campaign_id);\nconst keep = (rows) => rows.filter((r) => ok.includes(String(r.campaign_id)));\nreturn [{ json: { gate: out, enough: ok.length > 0, eligible_ids: ok,\n  kpi: { campaigns: keep(k.campaigns), ad_groups: keep(k.ad_groups), keywords: keep(k.keywords) }, period: $json.period } }];"
+        }
+      },
+      {
+        "id": "bf52ce6b-3216-4854-8f7e-85b4a1a5b1f0",
+        "name": "Data Enough?",
+        "type": "n8n-nodes-base.if",
+        "typeVersion": 2.4,
+        "position": [
+          2520,
+          200
+        ],
+        "parameters": {
+          "conditions": {
+            "options": {
+              "caseSensitive": true,
+              "leftValue": "",
+              "typeValidation": "strict",
+              "version": 2
+            },
+            "conditions": [
+              {
+                "id": "72ac58e8-2374-4bd6-a5d4-1db9983f9046",
+                "leftValue": "={{ $json.enough }}",
+                "rightValue": "",
+                "operator": {
+                  "type": "boolean",
+                  "operation": "true",
+                  "singleValue": true
+                }
+              }
+            ],
+            "combinator": "and"
+          },
+          "options": {}
+        }
+      },
+      {
+        "id": "9cf215a4-335d-497f-8158-63e6f5c33633",
+        "name": "Stop: Not Enough Data",
+        "type": "n8n-nodes-base.httpRequest",
+        "typeVersion": 4.5,
+        "position": [
+          2760,
+          360
+        ],
+        "parameters": {
+          "authentication": "genericCredentialType",
+          "genericAuthType": "httpHeaderAuth",
+          "method": "POST",
+          "url": "={{ $(\"Workflow Config\").first().json.smartboss_base_url }}/api/agent/ads/summaries",
+          "sendBody": true,
+          "specifyBody": "json",
+          "jsonBody": "={{ { customer_id: $(\"Workflow Config\").first().json.customer_id, period_from: $json.period.from, period_to: $json.period.to, title: \"ข้อมูลไม่เพียงพอ รอบนี้ไม่ส่งให้ AI\", body: $json.gate.filter(c => !c.enough).map(c => c.name + \": \" + c.why.join(\", \")).join(\"\\n\"), highlights: [{ label: \"แคมเปญที่หยุด\", value: String($json.gate.filter(c => !c.enough).length), tone: \"warn\" }], notify: false } }}",
+          "options": {}
+        },
+        "onError": "continueRegularOutput"
+      },
+      {
+        "id": "56c4c253-79b4-4c12-bc38-d7bea119c3aa",
+        "name": "Some Campaigns Skipped?",
+        "type": "n8n-nodes-base.if",
+        "typeVersion": 2.4,
+        "position": [
+          2760,
+          40
+        ],
+        "parameters": {
+          "conditions": {
+            "options": {
+              "caseSensitive": true,
+              "leftValue": "",
+              "typeValidation": "strict",
+              "version": 2
+            },
+            "conditions": [
+              {
+                "id": "556185f0-5783-47ae-9c68-a20e0ad4a55a",
+                "leftValue": "={{ $json.gate.some(c => !c.enough) }}",
+                "rightValue": "",
+                "operator": {
+                  "type": "boolean",
+                  "operation": "true",
+                  "singleValue": true
+                }
+              }
+            ],
+            "combinator": "and"
+          },
+          "options": {}
+        }
+      },
+      {
+        "id": "e1d1823e-2aa7-4b6a-b1cb-94701ad3c97b",
+        "name": "Mark Skipped Campaigns",
+        "type": "n8n-nodes-base.httpRequest",
+        "typeVersion": 4.5,
+        "position": [
+          3000,
+          -100
+        ],
+        "parameters": {
+          "authentication": "genericCredentialType",
+          "genericAuthType": "httpHeaderAuth",
+          "method": "POST",
+          "url": "={{ $(\"Workflow Config\").first().json.smartboss_base_url }}/api/agent/ads/summaries",
+          "sendBody": true,
+          "specifyBody": "json",
+          "jsonBody": "={{ { customer_id: $(\"Workflow Config\").first().json.customer_id, period_from: $json.period.from, period_to: $json.period.to, title: \"แคมเปญที่ข้อมูลไม่พอ (ข้ามรอบนี้)\", body: $json.gate.filter(c => !c.enough).map(c => c.name + \": \" + c.why.join(\", \")).join(\"\\n\"), notify: false } }}",
+          "options": {}
+        },
+        "onError": "continueRegularOutput"
+      },
+      {
+        "id": "c01f5485-002f-4434-935e-1e99195521dc",
+        "name": "Analysis Agent",
+        "type": "@n8n/n8n-nodes-langchain.chainLlm",
+        "typeVersion": 1.9,
+        "position": [
+          3240,
+          200
+        ],
+        "parameters": {
+          "promptType": "define",
+          "text": "=customer_id {{ $(\"Workflow Config\").first().json.customer_id }} · ช่วง {{ $(\"Check Data Sufficiency\").first().json.period.from }} ถึง {{ $(\"Check Data Sufficiency\").first().json.period.to }}\n\nKPI ที่คำนวณแล้ว (เฉพาะแคมเปญที่ผ่านด่านข้อมูล):\n{{ JSON.stringify($(\"Check Data Sufficiency\").first().json.kpi) }}",
+          "messages": {
+            "messageValues": [
+              {
+                "message": "คุณคือ Analysis Agent ของ Smartboss Ads อ่าน KPI แบบนักวิเคราะห์ ชี้ปัญหาและโอกาสพร้อมตัวเลขยืนยัน ห้ามเสนอคำขอปรับ ตอบภาษาไทย กระชับ เป็น JSON ตาม schema เท่านั้น\n\nกติกา:\n1. ใช้ตัวเลขจาก KPI ที่ให้มาเท่านั้น ห้ามแต่งตัวเลข ทุกข้อพบต้องมี kpi [{label, value}]\n2. ถ้าข้อมูลไม่พอสรุปได้ ให้ status = insufficient_data และบอกใน missing_data\n3. current ใส่ค่าปัจจุบันเฉพาะที่มีในข้อมูล (budget จาก current.budget)\n4. suggested_type ใช้ได้: set_campaign_budget, set_campaign_target_cpa, set_campaign_target_roas, pause_ad_group, enable_ad_group, pause_keyword, enable_keyword\n5. ไม่เกิน 8 ข้อพบ เรียงตามผลกระทบเป็นเงิน"
+              }
+            ]
+          },
+          "batching": {},
+          "hasOutputParser": true
+        }
+      },
+      {
+        "id": "65bbefa0-9994-464e-8da9-ba749962eb95",
+        "name": "OpenAI Model (Analyze)",
+        "type": "@n8n/n8n-nodes-langchain.lmChatOpenAi",
+        "typeVersion": 1.3,
+        "position": [
+          3180,
+          400
+        ],
+        "parameters": {
+          "model": {
+            "__rl": true,
+            "mode": "id",
+            "value": "gpt-6.1-sol"
+          },
+          "builtInTools": {},
+          "options": {}
+        }
+      },
+      {
+        "id": "c4d9a975-c665-4b9e-ab27-48843348018d",
+        "name": "Analysis Output Parser",
+        "type": "@n8n/n8n-nodes-langchain.outputParserStructured",
+        "typeVersion": 1.3,
+        "position": [
+          3320,
+          400
+        ],
+        "parameters": {
+          "schemaType": "manual",
+          "inputSchema": "{\"type\":\"object\",\"properties\":{\"status\":{\"type\":\"string\",\"enum\":[\"ok\",\"insufficient_data\"]},\"period\":{\"type\":\"string\"},\"summary\":{\"type\":\"string\"},\"missing_data\":{\"type\":\"array\",\"items\":{\"type\":\"string\"}},\"findings\":{\"type\":\"array\",\"items\":{\"type\":\"object\",\"properties\":{\"campaign_id\":{\"type\":\"string\"},\"campaign_name\":{\"type\":\"string\"},\"ad_group_id\":{\"type\":\"string\"},\"target_id\":{\"type\":\"string\"},\"issue\":{\"type\":\"string\"},\"kpi\":{\"type\":\"array\",\"items\":{\"type\":\"object\",\"properties\":{\"label\":{\"type\":\"string\"},\"value\":{\"type\":\"string\"}},\"required\":[\"label\",\"value\"]}},\"current\":{\"type\":\"object\",\"properties\":{\"budget\":{\"type\":\"number\"},\"cpc_bid\":{\"type\":\"number\"},\"target_cpa\":{\"type\":\"number\"},\"target_roas\":{\"type\":\"number\"}}},\"severity\":{\"type\":\"string\",\"enum\":[\"low\",\"medium\",\"high\"]},\"suggested_type\":{\"type\":\"string\"}},\"required\":[\"campaign_id\",\"issue\",\"kpi\",\"severity\"]}}},\"required\":[\"status\",\"summary\",\"findings\"]}"
+        }
+      },
+      {
+        "id": "56ca94fe-5fc1-49b0-b21d-a4153f688e94",
+        "name": "Validate Analysis",
+        "type": "n8n-nodes-base.code",
+        "typeVersion": 2,
+        "position": [
+          3480,
+          200
+        ],
+        "parameters": {
+          "jsCode": "// ตรวจผลจาก Analysis Agent ตาม schema ก่อนส่งต่อ Optimization\nconst raw = $input.first().json.output;\nlet out = raw;\nif (typeof raw === 'string') { try { out = JSON.parse(raw); } catch (e) { out = null; } }\nconst bad = (why) => [{ json: { status: 'invalid', summary: 'ผลวิเคราะห์จาก AI ไม่ตรง schema จึงไม่สร้างข้อเสนอ: ' + why, missing_data: [], findings: [], has_findings: false } }];\nif (!out || typeof out !== 'object') { return bad('อ่าน JSON ไม่ได้'); }\nif (['ok', 'insufficient_data'].indexOf(out.status) < 0) { return bad('status ไม่ถูกต้อง'); }\nconst all = Array.isArray(out.findings) ? out.findings : [];\n// ทิ้งข้อพบที่ไม่มี campaign_id / issue / kpi อ้างอิง เพราะแปลว่าไม่มีหลักฐานตัวเลข\nconst findings = all.filter((f) => f && f.campaign_id && f.issue && Array.isArray(f.kpi) && f.kpi.length > 0).slice(0, 10);\nconst ok = out.status === 'ok' && findings.length > 0;\nreturn [{ json: { status: ok ? 'ok' : (out.status === 'ok' ? 'no_findings' : out.status), summary: String(out.summary || ''), missing_data: Array.isArray(out.missing_data) ? out.missing_data : [], findings: findings, dropped: all.length - findings.length, has_findings: ok } }];"
+        }
+      },
+      {
+        "id": "fc892c93-ece7-441f-b7c9-d2707dc8c31f",
+        "name": "Has Findings?",
+        "type": "n8n-nodes-base.if",
+        "typeVersion": 2.4,
+        "position": [
+          3720,
+          200
+        ],
+        "parameters": {
+          "conditions": {
+            "options": {
+              "caseSensitive": true,
+              "leftValue": "",
+              "typeValidation": "strict",
+              "version": 2
+            },
+            "conditions": [
+              {
+                "id": "d12b642a-2aff-47a5-8476-6474dfd641a2",
+                "leftValue": "={{ $json.has_findings === true }}",
+                "rightValue": "",
+                "operator": {
+                  "type": "boolean",
+                  "operation": "true",
+                  "singleValue": true
+                }
+              }
+            ],
+            "combinator": "and"
+          },
+          "options": {}
+        }
+      },
+      {
+        "id": "353993a8-768f-451e-8989-6c367d1e83cd",
+        "name": "Stop: No Findings",
+        "type": "n8n-nodes-base.noOp",
+        "typeVersion": 1,
+        "position": [
+          3720,
+          520
+        ],
+        "parameters": {}
+      },
+      {
+        "id": "c57f95de-fedc-4920-9a1e-941a33bde28b",
+        "name": "Optimization Agent",
+        "type": "@n8n/n8n-nodes-langchain.chainLlm",
+        "typeVersion": 1.9,
+        "position": [
+          3960,
+          200
+        ],
+        "parameters": {
+          "promptType": "define",
+          "text": "={{ $json.manager_feedback ? \"Manager Agent ตีกลับร่างนี้ให้แก้ (แก้ได้รอบเดียว):\\n\" + JSON.stringify($json.manager_feedback) + \"\\n\\nร่างเดิม:\\n\" + JSON.stringify($json.draft) + \"\\n\\nข้อพบที่ร่างอ้าง:\\n\" + JSON.stringify($json.findings) : \"ข้อพบจากขั้นวิเคราะห์:\\n\" + JSON.stringify($json.findings) }}\n\nค่าปัจจุบันจริง (ใช้เป็น before):\n{{ JSON.stringify($(\"Check Data Sufficiency\").first().json.kpi.campaigns.map(c => ({ campaign_id: c.campaign_id, name: c.name, channel_type: c.channel_type, budget: c.current.budget }))) }}\n\nชนิดที่อนุญาต: {{ $(\"AI Flow Settings\").first().json.allowed_types }}",
+          "messages": {
+            "messageValues": [
+              {
+                "message": "คุณคือ Optimization Agent ของ Smartboss Ads แปลงข้อพบเป็นร่างคำขอปรับ \"ค่าเดิม → ค่าใหม่\" พร้อมเหตุผลและผลที่คาด ตอบ JSON ตาม schema เท่านั้น ร่างของคุณจะถูก Manager Agent ตรวจทานต่อ\n\nรูปแบบตามชนิด:\n- set_campaign_budget: campaign_id, before { amount }, proposed { amount } หน่วยบาทต่อวัน\n- set_campaign_target_cpa: campaign_id, before { amount }, proposed { amount }\n- set_campaign_target_roas: campaign_id, before { roas }, proposed { roas }\n- pause_ad_group / enable_ad_group: campaign_id, ad_group_id\n- pause_keyword / enable_keyword: campaign_id, ad_group_id, target_id (criterion_id)\n\nกติกา:\n1. ใช้เฉพาะชนิดที่อนุญาต before ต้องมาจาก \"ค่าปัจจุบันจริง\" เท่านั้น ถ้าไม่มีค่าปัจจุบัน (เช่น target CPA) ให้ข้าม ห้ามเดา\n2. reason ภาษาไทยสั้น อ้าง kpi จากข้อพบ evidence เป็นคู่ label/value ห้ามแต่งตัวเลข\n3. ขนาดการเปลี่ยนต้องสมเหตุสมผลกับหลักฐาน และไม่เกินเพดานต่อครั้งใน AI Flow Settings\n4. ไม่เกิน 6 ร่างต่อรอบ ถ้าได้ feedback ให้แก้เฉพาะจุดที่ถูกตี แล้วตอบ drafts ใบเดียว (หรือว่างถ้าแก้ไม่ได้)\n5. summary ภาษาไทย 2-4 บรรทัด"
+              }
+            ]
+          },
+          "batching": {},
+          "hasOutputParser": true
+        }
+      },
+      {
+        "id": "0570e596-538c-4706-b470-a0d4881cf697",
+        "name": "OpenAI Model (Optimize)",
+        "type": "@n8n/n8n-nodes-langchain.lmChatOpenAi",
+        "typeVersion": 1.3,
+        "position": [
+          3900,
+          400
+        ],
+        "parameters": {
+          "model": {
+            "__rl": true,
+            "mode": "id",
+            "value": "gpt-6.1-sol"
+          },
+          "builtInTools": {},
+          "options": {}
+        }
+      },
+      {
+        "id": "232b323f-329c-410f-b24d-5d1a9df14bd2",
+        "name": "Drafts Output Parser",
+        "type": "@n8n/n8n-nodes-langchain.outputParserStructured",
+        "typeVersion": 1.3,
+        "position": [
+          4040,
+          400
+        ],
+        "parameters": {
+          "schemaType": "manual",
+          "inputSchema": "{\"type\":\"object\",\"properties\":{\"summary\":{\"type\":\"string\"},\"drafts\":{\"type\":\"array\",\"items\":{\"type\":\"object\",\"properties\":{\"type\":{\"type\":\"string\"},\"campaign_id\":{\"type\":\"string\"},\"campaign_name\":{\"type\":\"string\"},\"ad_group_id\":{\"type\":\"string\"},\"target_id\":{\"type\":\"string\"},\"before\":{\"type\":\"object\"},\"proposed\":{\"type\":\"object\"},\"reason\":{\"type\":\"string\"},\"evidence\":{\"type\":\"array\",\"items\":{\"type\":\"object\",\"properties\":{\"label\":{\"type\":\"string\"},\"value\":{\"type\":\"string\"}},\"required\":[\"label\",\"value\"]}},\"risk\":{\"type\":\"string\",\"enum\":[\"low\",\"medium\",\"high\"]},\"expected_impact\":{\"type\":\"string\"}},\"required\":[\"type\",\"campaign_id\",\"reason\",\"evidence\",\"risk\"]}}},\"required\":[\"summary\",\"drafts\"]}"
+        }
+      },
+      {
+        "id": "9beb504d-ffc6-4041-9462-368d5471f114",
+        "name": "Fetch Proposal History",
+        "type": "n8n-nodes-base.httpRequest",
+        "typeVersion": 4.5,
+        "position": [
+          4320,
+          200
+        ],
+        "parameters": {
+          "authentication": "genericCredentialType",
+          "genericAuthType": "httpHeaderAuth",
+          "url": "={{ $(\"Workflow Config\").first().json.smartboss_base_url }}/api/agent/ads/proposals",
+          "sendQuery": true,
+          "queryParameters": {
+            "parameters": [
+              {
+                "name": "customer_id",
+                "value": "={{ $(\"Workflow Config\").first().json.customer_id }}"
+              },
+              {
+                "name": "status",
+                "value": "applied,rejected"
+              },
+              {
+                "name": "limit",
+                "value": "100"
+              }
+            ]
+          },
+          "options": {}
+        },
+        "onError": "continueRegularOutput",
+        "executeOnce": true,
+        "alwaysOutputData": true
+      },
+      {
+        "id": "d3785d19-2421-48d5-b322-cfdcf9d9d2ad",
+        "name": "Split Drafts",
+        "type": "n8n-nodes-base.code",
+        "typeVersion": 2,
+        "position": [
+          4680,
+          200
+        ],
+        "parameters": {
+          "jsCode": "// แตกร่างเป็นทีละใบ + ตรวจรูปแบบ JSON + บังคับ customer_id จาก config + เทียบ before กับค่าจริงที่ดึงมา (AI ห้ามเดาตัวเลข)\nconst round = $('Prepare Revision').isExecuted ? 1 : 0;\nconst cfg = $(\"Workflow Config\").first().json;\nconst gate = $('Check Data Sufficiency').first().json;\nconst campaigns = gate.kpi.campaigns;\nconst allFindings = $('Validate Analysis').first().json.findings || [];\nconst prev = round ? $('Prepare Revision').all() : [];\nconst out = [];\n$('Optimization Agent').all().forEach((it, i) => {\n  let o = it.json.output;\n  if (typeof o === 'string') { try { o = JSON.parse(o); } catch (e) { o = null; } }\n  if (!o || !Array.isArray(o.drafts)) return;\n  for (const d of o.drafts) {\n    if (!d || !d.type || !d.campaign_id || !d.reason) continue;\n    const c = campaigns.find((x) => x.campaign_id === String(d.campaign_id));\n    if (!c) continue; // แคมเปญไม่ผ่านด่านข้อมูล\n    if (d.type === 'set_campaign_budget') {\n      const b = Number((d.before || {}).amount);\n      if (!(Math.abs(b - c.current.budget) <= 0.01)) continue; // before ไม่ตรงค่าจริง = AI เดา ทิ้ง\n    }\n    const findings = round && prev[i] ? prev[i].json.findings : allFindings.filter((f) => String(f.campaign_id) === String(d.campaign_id));\n    const draft = Object.assign({}, d, { customer_id: cfg.customer_id, campaign_name: d.campaign_name || c.name, source: 'ai' });\n    out.push({ json: { round, draft, findings, campaign_kpi: c } });\n  }\n});\nreturn out;"
+        }
+      },
+      {
+        "id": "53c81f69-5949-4fcd-9921-767e0823d605",
+        "name": "Manager Agent",
+        "type": "@n8n/n8n-nodes-langchain.chainLlm",
+        "typeVersion": 1.9,
+        "position": [
+          4920,
+          200
+        ],
+        "parameters": {
+          "promptType": "define",
+          "text": "=ร่างคำขอปรับ (รอบที่ {{ $json.round + 1 }}):\n{{ JSON.stringify($json.draft) }}\n\nKPI ของแคมเปญนี้:\n{{ JSON.stringify($json.campaign_kpi) }}\n\nข้อพบที่ร่างอ้าง:\n{{ JSON.stringify($json.findings) }}\n\nประวัติข้อเสนอชนิดเดียวกันที่ผ่านมา (applied = ผลหลังปรับ, rejected = เหตุผลที่คนปฏิเสธ):\n{{ JSON.stringify((($(\"Fetch Proposal History\").first().json.proposals) || ($(\"Fetch Proposal History\").first().json.items) || []).filter(p => p.type === $json.draft.type).slice(0, 15).map(p => ({ code: p.code, status: p.status, before: p.before, approved: p.approved, decision_note: p.decision_note, measurement: p.measurement }))) }}",
+          "messages": {
+            "messageValues": [
+              {
+                "message": "คุณคือ Manager Agent ของ Smartboss Ads ทำหน้าที่หัวหน้า ตรวจทานร่างคำขอปรับ 1 ใบ ก่อนระบบตัดสินว่าจะปรับอัตโนมัติหรือส่งให้คน ตอบ JSON ตาม schema เท่านั้น\n\nให้คะแนน 0-100 แยก 4 ด้าน:\n- data_quality: ข้อมูลครบและเชื่อถือได้ (จำนวนวัน, Conversion ใน KPI)\n- evidence_support: หลักฐานรองรับข้อเสนอจริงไหม ตัวเลขใน reason/evidence ต้องตรงกับ KPI หรือข้อพบทุกตัว ถ้ามีตัวเลขที่ไม่อยู่ในข้อมูล verdict = reject\n- change_risk: ขนาดการเปลี่ยนเสี่ยงแค่ไหน (100 = เสี่ยงน้อย)\n- past_outcomes: ข้อเสนอคล้ายกันในอดีตได้ผลไหม ถ้าไม่มีประวัติให้ไม่เกิน 50\n\nverdict: pass (หลักฐานพอ) · revise (แก้ได้ เช่น ขนาดใหญ่เกินหลักฐาน ใส่ issues ให้ชัด) · reject (หลักฐานไม่รองรับ)\nwhy: ภาษาไทย 1-2 ประโยค อ้างตัวเลขจากข้อมูล และถ้าไม่มั่นใจให้บอกเหตุผล"
+              }
+            ]
+          },
+          "batching": {},
+          "hasOutputParser": true
+        }
+      },
+      {
+        "id": "90edda70-7931-40ce-bf53-df13f0ecc0af",
+        "name": "OpenAI Model (Manager)",
+        "type": "@n8n/n8n-nodes-langchain.lmChatOpenAi",
+        "typeVersion": 1.3,
+        "position": [
+          4860,
+          400
+        ],
+        "parameters": {
+          "model": {
+            "__rl": true,
+            "mode": "id",
+            "value": "gpt-6-astra"
+          },
+          "builtInTools": {},
+          "options": {}
+        }
+      },
+      {
+        "id": "41363ebf-22eb-4ece-9a99-13b4433c05cd",
+        "name": "Manager Output Parser",
+        "type": "@n8n/n8n-nodes-langchain.outputParserStructured",
+        "typeVersion": 1.3,
+        "position": [
+          5000,
+          400
+        ],
+        "parameters": {
+          "schemaType": "manual",
+          "inputSchema": "{\"type\":\"object\",\"properties\":{\"verdict\":{\"type\":\"string\",\"enum\":[\"pass\",\"revise\",\"reject\"]},\"scores\":{\"type\":\"object\",\"properties\":{\"data_quality\":{\"type\":\"integer\",\"minimum\":0,\"maximum\":100},\"evidence_support\":{\"type\":\"integer\",\"minimum\":0,\"maximum\":100},\"change_risk\":{\"type\":\"integer\",\"minimum\":0,\"maximum\":100},\"past_outcomes\":{\"type\":\"integer\",\"minimum\":0,\"maximum\":100}},\"required\":[\"data_quality\",\"evidence_support\",\"change_risk\",\"past_outcomes\"]},\"issues\":{\"type\":\"array\",\"items\":{\"type\":\"string\"}},\"why\":{\"type\":\"string\"}},\"required\":[\"verdict\",\"scores\",\"why\"]}"
+        }
+      },
+      {
+        "id": "e8d3ac14-ee5d-4395-9e02-db566236f6a3",
+        "name": "Validate Manager Output",
+        "type": "n8n-nodes-base.code",
+        "typeVersion": 2,
+        "position": [
+          5160,
+          200
+        ],
+        "parameters": {
+          "jsCode": "// ตรวจ JSON ของ Manager · คะแนนรวม = ค่าเฉลี่ย 4 ด้าน คิดด้วยโค้ด · ไม่มีประวัติชนิดเดียวกัน → past_outcomes ไม่เกิน 50\nconst src = $('Split Drafts').all();\nconst h = $('Fetch Proposal History').first().json;\nconst hist = (h && (h.proposals || h.items)) || [];\nconst keys = ['data_quality', 'evidence_support', 'change_risk', 'past_outcomes'];\nreturn $input.all().map((it, i) => {\n  const base = (src[i] || src[0]).json;\n  let o = it.json.output;\n  if (typeof o === 'string') { try { o = JSON.parse(o); } catch (e) { o = null; } }\n  const okShape = o && ['pass', 'revise', 'reject'].includes(o.verdict) && o.scores && keys.every((k) => Number.isFinite(Number(o.scores[k])));\n  if (!okShape) return { json: Object.assign({}, base, { verdict: 'reject', confidence: 0, scores: {}, issues: ['ผลจาก Manager ไม่ตรง schema'], why: 'ทิ้งเพราะ JSON ไม่ถูกต้อง' }) };\n  const scores = {}; keys.forEach((k) => { scores[k] = Math.max(0, Math.min(100, Math.round(Number(o.scores[k])))); });\n  if (!hist.some((p) => p.type === base.draft.type)) scores.past_outcomes = Math.min(scores.past_outcomes, 50);\n  const confidence = Math.round(keys.reduce((a, k) => a + scores[k], 0) / keys.length);\n  return { json: Object.assign({}, base, { verdict: o.verdict, confidence, scores, issues: o.issues || [], why: String(o.why || '') }) };\n});"
+        }
+      },
+      {
+        "id": "b6181113-95ec-4f26-b1ab-6ec843a44ed8",
+        "name": "Route Manager Verdict",
+        "type": "n8n-nodes-base.switch",
+        "typeVersion": 3.2,
+        "position": [
+          5400,
+          200
+        ],
+        "parameters": {
+          "rules": {
+            "values": [
+              {
+                "conditions": {
+                  "options": {
+                    "caseSensitive": true,
+                    "leftValue": "",
+                    "typeValidation": "strict",
+                    "version": 2
+                  },
+                  "conditions": [
+                    {
+                      "id": "5f10605c-49e1-4326-a81c-dd78dd51b618",
+                      "leftValue": "={{ $json.verdict === \"revise\" && $json.round < $(\"AI Flow Settings\").first().json.max_revise_rounds }}",
+                      "rightValue": "",
+                      "operator": {
+                        "type": "boolean",
+                        "operation": "true",
+                        "singleValue": true
+                      }
+                    }
+                  ],
+                  "combinator": "and"
+                },
+                "renameOutput": true,
+                "outputKey": "Revise"
+              },
+              {
+                "conditions": {
+                  "options": {
+                    "caseSensitive": true,
+                    "leftValue": "",
+                    "typeValidation": "strict",
+                    "version": 2
+                  },
+                  "conditions": [
+                    {
+                      "id": "f051139c-58ab-410a-a960-4289e1d9419d",
+                      "leftValue": "={{ $json.verdict === \"reject\" }}",
+                      "rightValue": "",
+                      "operator": {
+                        "type": "boolean",
+                        "operation": "true",
+                        "singleValue": true
+                      }
+                    }
+                  ],
+                  "combinator": "and"
+                },
+                "renameOutput": true,
+                "outputKey": "Reject"
+              },
+              {
+                "conditions": {
+                  "options": {
+                    "caseSensitive": true,
+                    "leftValue": "",
+                    "typeValidation": "strict",
+                    "version": 2
+                  },
+                  "conditions": [
+                    {
+                      "id": "15ea071b-6e8e-4847-9cd2-1f86cf98a8f5",
+                      "leftValue": "={{ $json.verdict === \"pass\" || ($json.verdict === \"revise\" && $json.round >= $(\"AI Flow Settings\").first().json.max_revise_rounds) }}",
+                      "rightValue": "",
+                      "operator": {
+                        "type": "boolean",
+                        "operation": "true",
+                        "singleValue": true
+                      }
+                    }
+                  ],
+                  "combinator": "and"
+                },
+                "renameOutput": true,
+                "outputKey": "Pass"
+              }
+            ]
+          },
+          "options": {}
+        }
+      },
+      {
+        "id": "5b54f238-550e-4f43-89f7-dc014828b475",
+        "name": "Prepare Revision",
+        "type": "n8n-nodes-base.set",
+        "typeVersion": 3.4,
+        "position": [
+          5640,
+          -60
+        ],
+        "parameters": {
+          "assignments": {
+            "assignments": [
+              {
+                "id": "fe70c012-81ab-46ed-bd08-4f5454ffc5f1",
+                "name": "findings",
+                "value": "={{ $json.findings }}",
+                "type": "array"
+              },
+              {
+                "id": "8a367365-697f-4023-a199-a1d98738a58b",
+                "name": "draft",
+                "value": "={{ $json.draft }}",
+                "type": "object"
+              },
+              {
+                "id": "8160964a-8dcc-4fda-88ef-9c960d46ec0b",
+                "name": "manager_feedback",
+                "value": "={{ { issues: $json.issues, why: $json.why, scores: $json.scores } }}",
+                "type": "object"
+              }
+            ]
+          },
+          "includeOtherFields": false,
+          "options": {}
+        }
+      },
+      {
+        "id": "9afb56fe-62f1-4d13-b999-de9eddf6723f",
+        "name": "Log: Manager Rejected",
+        "type": "n8n-nodes-base.set",
+        "typeVersion": 3.4,
+        "position": [
+          5640,
+          400
+        ],
+        "parameters": {
+          "assignments": {
+            "assignments": [
+              {
+                "id": "046af27e-9243-423e-a79f-3e2baa425ac4",
+                "name": "dropped_by",
+                "value": "manager_agent",
+                "type": "string"
+              },
+              {
+                "id": "3fd36f2c-53ea-4b86-8656-e372eee9b792",
+                "name": "draft",
+                "value": "={{ $json.draft }}",
+                "type": "object"
+              },
+              {
+                "id": "bac20b98-40ef-40fb-9405-3d404a0ee665",
+                "name": "confidence",
+                "value": "={{ $json.confidence }}",
+                "type": "number"
+              },
+              {
+                "id": "50cfa782-a84b-4df5-bcbe-c0fbb342bd1c",
+                "name": "why",
+                "value": "={{ $json.why }}",
+                "type": "string"
+              }
+            ]
+          },
+          "includeOtherFields": false,
+          "options": {}
+        }
+      },
+      {
+        "id": "0f7b3b9c-1c95-4aa8-b8b8-8c19a08f9ae5",
+        "name": "Apply Business Rules",
+        "type": "n8n-nodes-base.code",
+        "typeVersion": 2,
+        "position": [
+          5640,
+          200
+        ],
+        "parameters": {
+          "jsCode": "// g: กฎธุรกิจ ใช้กับทุกข้อเสนอไม่ว่าคะแนนเท่าไร (ไม่มี AI)\n// 1) เพดานเปลี่ยนต่อครั้ง 2) ประเภทแคมเปญที่รองรับ 3) ชนิดค่าที่ระบบรองรับ 4) รูปแบบ JSON · ไม่ผ่าน = ตัดทิ้ง + log\nconst st = $(\"AI Flow Settings\").first().json;\nconst maxPct = Number(st.max_change_pct);\nconst allowed = String(st.allowed_types).split(',').map((s) => s.trim()).filter(Boolean);\nconst channels = String(st.supported_channel_types).split(',').map((s) => s.trim());\nconst need = { set_campaign_budget: 'amount', set_campaign_target_cpa: 'amount', set_campaign_target_roas: 'roas' };\nreturn $input.all().map((it) => {\n  const d = it.json.draft;\n  const errs = [];\n  if (!allowed.includes(d.type)) errs.push('ชนิด ' + d.type + ' ระบบไม่รองรับ');\n  if (!channels.includes(String(it.json.campaign_kpi.channel_type))) errs.push('ประเภทแคมเปญ ' + it.json.campaign_kpi.channel_type + ' ยังไม่รองรับ');\n  if ((d.type.indexOf('ad_group') > 0 || d.type.indexOf('keyword') > 0) && !d.ad_group_id) errs.push('ไม่มี ad_group_id');\n  if (d.type.indexOf('keyword') > 0 && !d.target_id) errs.push('ไม่มี target_id');\n  let pct = 0;\n  if (need[d.type]) {\n    const k = need[d.type];\n    const b = Number((d.before || {})[k]), p = Number((d.proposed || {})[k]);\n    if (!(b > 0) || !(p > 0)) errs.push('ไม่มีค่าเดิม/ค่าใหม่');\n    else { pct = Math.round(Math.abs(p - b) / b * 1000) / 10; if (pct > maxPct) errs.push('เปลี่ยน ' + pct + '% เกินเพดาน ' + maxPct + '%'); }\n  }\n  return { json: Object.assign({}, it.json, { change_pct: pct, rule_ok: errs.length === 0, rule_errors: errs }) };\n});"
+        }
+      },
+      {
+        "id": "c55edca9-c5c7-4631-93de-8941ecba8c4e",
+        "name": "Passed Rules?",
+        "type": "n8n-nodes-base.if",
+        "typeVersion": 2.4,
+        "position": [
+          5880,
+          200
+        ],
+        "parameters": {
+          "conditions": {
+            "options": {
+              "caseSensitive": true,
+              "leftValue": "",
+              "typeValidation": "strict",
+              "version": 2
+            },
+            "conditions": [
+              {
+                "id": "87a9a2e8-f93d-4191-bd68-dfc0f970bd09",
+                "leftValue": "={{ $json.rule_ok === true }}",
+                "rightValue": "",
+                "operator": {
+                  "type": "boolean",
+                  "operation": "true",
+                  "singleValue": true
+                }
+              }
+            ],
+            "combinator": "and"
+          },
+          "options": {}
+        }
+      },
+      {
+        "id": "b76bbfbe-c480-422b-9fea-8001f371fe59",
+        "name": "Log: Rule Rejected",
+        "type": "n8n-nodes-base.set",
+        "typeVersion": 3.4,
+        "position": [
+          6120,
+          400
+        ],
+        "parameters": {
+          "assignments": {
+            "assignments": [
+              {
+                "id": "b381a8be-a89a-4120-b96d-6f7ba7f37a2f",
+                "name": "dropped_by",
+                "value": "business_rules",
+                "type": "string"
+              },
+              {
+                "id": "294de437-87bb-42c0-85eb-3c1ccf6c8069",
+                "name": "draft",
+                "value": "={{ $json.draft }}",
+                "type": "object"
+              },
+              {
+                "id": "deb1ce1a-49ac-4e4a-bae4-5ce991f6dc59",
+                "name": "rule_errors",
+                "value": "={{ $json.rule_errors }}",
+                "type": "array"
+              }
+            ]
+          },
+          "includeOtherFields": false,
+          "options": {}
+        }
+      },
+      {
+        "id": "61049d94-a536-4441-be71-afc6b6e0009f",
+        "name": "Confident Enough?",
+        "type": "n8n-nodes-base.if",
+        "typeVersion": 2.4,
+        "position": [
+          6120,
+          200
+        ],
+        "parameters": {
+          "conditions": {
+            "options": {
+              "caseSensitive": true,
+              "leftValue": "",
+              "typeValidation": "strict",
+              "version": 2
+            },
+            "conditions": [
+              {
+                "id": "3b5a0e42-5b49-484f-bb60-75e3adc45415",
+                "leftValue": "={{ $(\"AI Flow Settings\").first().json.enable_auto_approve === true && $(\"Workflow Config\").first().json.kill_switch !== true && $json.verdict === \"pass\" && $json.confidence >= $(\"AI Flow Settings\").first().json.auto_approve_threshold }}",
+                "rightValue": "",
+                "operator": {
+                  "type": "boolean",
+                  "operation": "true",
+                  "singleValue": true
+                }
+              }
+            ],
+            "combinator": "and"
+          },
+          "options": {}
+        }
+      },
+      {
+        "id": "0692bad1-850e-47ee-9d88-078438a9ebe2",
+        "name": "Create Proposal (Auto)",
+        "type": "n8n-nodes-base.httpRequest",
+        "typeVersion": 4.5,
+        "position": [
+          6360,
+          60
+        ],
+        "parameters": {
+          "authentication": "genericCredentialType",
+          "genericAuthType": "httpHeaderAuth",
+          "method": "POST",
+          "url": "={{ $(\"Workflow Config\").first().json.smartboss_base_url }}/api/agent/ads/proposals",
+          "sendBody": true,
+          "specifyBody": "json",
+          "jsonBody": "={{ Object.assign({}, $json.draft, { evidence: ($json.draft.evidence || []).concat([{ label: \"Manager มั่นใจ\", value: $json.confidence + \"%\" }, { label: \"เปลี่ยน\", value: $json.change_pct + \"%\" }, { label: \"ทาง\", value: \"อนุมัติอัตโนมัติ\" }]), reason: $json.draft.reason + \" · Manager: \" + $json.why }) }}",
+          "options": {}
+        },
+        "onError": "continueRegularOutput"
+      },
+      {
+        "id": "f3bc7cd4-aa95-44c9-9799-26f719dd9b78",
+        "name": "Auto Approve (Smartboss)",
+        "type": "n8n-nodes-base.httpRequest",
+        "typeVersion": 4.5,
+        "position": [
+          6600,
+          60
+        ],
+        "parameters": {
+          "authentication": "genericCredentialType",
+          "genericAuthType": "httpHeaderAuth",
+          "method": "POST",
+          "url": "={{ $(\"Workflow Config\").first().json.smartboss_base_url }}/api/agent/ads/proposals/{{ $json.id }}/auto-approve",
+          "sendBody": true,
+          "specifyBody": "json",
+          "jsonBody": "={{ { approved_by: \"manager_agent\", confidence: $(\"Confident Enough?\").item.json.confidence, scores: $(\"Confident Enough?\").item.json.scores, threshold: $(\"AI Flow Settings\").first().json.auto_approve_threshold } }}",
+          "options": {}
+        },
+        "onError": "continueRegularOutput"
+      },
+      {
+        "id": "d7f75746-4f2c-44d6-874d-e1880ee86e48",
+        "name": "Auto Approved?",
+        "type": "n8n-nodes-base.if",
+        "typeVersion": 2.4,
+        "position": [
+          6840,
+          60
+        ],
+        "parameters": {
+          "conditions": {
+            "options": {
+              "caseSensitive": true,
+              "leftValue": "",
+              "typeValidation": "strict",
+              "version": 2
+            },
+            "conditions": [
+              {
+                "id": "2c33dc79-67f9-4e87-ae6c-886d37cf87f9",
+                "leftValue": "={{ $json.ok === true }}",
+                "rightValue": "",
+                "operator": {
+                  "type": "boolean",
+                  "operation": "true",
+                  "singleValue": true
+                }
+              }
+            ],
+            "combinator": "and"
+          },
+          "options": {}
+        }
+      },
+      {
+        "id": "aa8b91fd-4a24-4411-902f-bda418cbb52d",
+        "name": "Make Execute Event",
+        "type": "n8n-nodes-base.set",
+        "typeVersion": 3.4,
+        "position": [
+          7080,
+          -60
+        ],
+        "parameters": {
+          "assignments": {
+            "assignments": [
+              {
+                "id": "0912cfe4-30d5-4087-ae6e-131d91b06729",
+                "name": "event",
+                "value": "proposal.approved",
+                "type": "string"
+              },
+              {
+                "id": "297264dc-1ef8-4ce9-96db-6ad4a976674d",
+                "name": "source",
+                "value": "auto",
+                "type": "string"
+              },
+              {
+                "id": "a097e86f-a5bb-45e5-9d0e-fae65546f51d",
+                "name": "confidence",
+                "value": "={{ $(\"Confident Enough?\").item.json.confidence }}",
+                "type": "number"
+              },
+              {
+                "id": "b064cd0b-eebd-40c9-82fb-2b669585d795",
+                "name": "data",
+                "value": "={{ { id: $(\"Create Proposal (Auto)\").item.json.id, code: $(\"Create Proposal (Auto)\").item.json.code, type: $(\"Confident Enough?\").item.json.draft.type, customer_id: $(\"Confident Enough?\").item.json.draft.customer_id } }}",
+                "type": "object"
+              }
+            ]
+          },
+          "includeOtherFields": false,
+          "options": {}
+        }
+      },
+      {
+        "id": "f8b96381-5281-4806-98da-4c56a1fccd98",
+        "name": "Run Execute (Auto)",
+        "type": "n8n-nodes-base.executeWorkflow",
+        "typeVersion": 1.4,
+        "position": [
+          7320,
+          -60
+        ],
+        "parameters": {
+          "workflowId": {
+            "__rl": true,
+            "mode": "id",
+            "value": "SbAdsAiMgrFlow01"
+          },
+          "workflowInputs": {
+            "mappingMode": "defineBelow",
+            "value": {}
+          },
+          "mode": "each",
+          "options": {
+            "waitForSubWorkflow": false
+          }
+        }
+      },
+      {
+        "id": "944e8268-e32d-4c5b-b7f4-37fa1c389cf3",
+        "name": "Notify: Fallback To Human",
+        "type": "n8n-nodes-base.httpRequest",
+        "typeVersion": 4.5,
+        "position": [
+          7080,
+          160
+        ],
+        "parameters": {
+          "authentication": "genericCredentialType",
+          "genericAuthType": "httpHeaderAuth",
+          "method": "POST",
+          "url": "={{ $(\"Workflow Config\").first().json.smartboss_base_url }}/api/agent/ads/messages",
+          "sendBody": true,
+          "specifyBody": "json",
+          "jsonBody": "={{ { text: \"⚠️ \" + ($(\"Create Proposal (Auto)\").item.json.code || \"คำขอ\") + \" Manager มั่นใจ \" + $(\"Confident Enough?\").item.json.confidence + \"% แต่อนุมัติอัตโนมัติไม่ได้ (\" + ($json.error || \"Smartboss ไม่ตอบรับ\") + \") การ์ดรอคนกดตามปกติ\" } }}",
+          "options": {}
+        },
+        "onError": "continueRegularOutput"
+      },
+      {
+        "id": "925c365f-dea8-4e49-9668-e71762733d0e",
+        "name": "Write Card Text (Luna)",
+        "type": "@n8n/n8n-nodes-langchain.chainLlm",
+        "typeVersion": 1.9,
+        "position": [
+          6360,
+          340
+        ],
+        "parameters": {
+          "promptType": "define",
+          "text": "=ร่าง: {{ JSON.stringify($json.draft) }}\nKPI: {{ JSON.stringify($json.campaign_kpi) }}\nManager มั่นใจ {{ $json.confidence }}% · คะแนนย่อย {{ JSON.stringify($json.scores) }}\nความเห็น Manager: {{ $json.why }} {{ ($json.issues || []).join(\" / \") }}",
+          "messages": {
+            "messageValues": [
+              {
+                "message": "เขียนเหตุผลสั้นภาษาไทยสำหรับการ์ดขออนุมัติ 2-3 ประโยค: KPI สำคัญ ค่าเดิม → ค่าใหม่ และเหตุผลที่ Manager ยังไม่มั่นใจ ใช้เฉพาะตัวเลขที่ให้มา ห้ามเพิ่มตัวเลขใหม่ ไม่เกิน 400 ตัวอักษร ตอบเป็นข้อความล้วน"
+              }
+            ]
+          },
+          "batching": {}
+        }
+      },
+      {
+        "id": "c344444f-a9e3-4f75-92b7-58ea97d6f454",
+        "name": "OpenAI Model (Summary)",
+        "type": "@n8n/n8n-nodes-langchain.lmChatOpenAi",
+        "typeVersion": 1.3,
+        "position": [
+          6300,
+          540
+        ],
+        "parameters": {
+          "model": {
+            "__rl": true,
+            "mode": "id",
+            "value": "gpt-6-luna"
+          },
+          "builtInTools": {},
+          "options": {}
+        }
+      },
+      {
+        "id": "6be9747b-fb93-45ee-9d7e-52393c16ad99",
+        "name": "Create Proposal (Card)",
+        "type": "n8n-nodes-base.httpRequest",
+        "typeVersion": 4.5,
+        "position": [
+          6600,
+          340
+        ],
+        "parameters": {
+          "authentication": "genericCredentialType",
+          "genericAuthType": "httpHeaderAuth",
+          "method": "POST",
+          "url": "={{ $(\"Workflow Config\").first().json.smartboss_base_url }}/api/agent/ads/proposals",
+          "sendBody": true,
+          "specifyBody": "json",
+          "jsonBody": "={{ Object.assign({}, $(\"Confident Enough?\").item.json.draft, { reason: String($json.text || $(\"Confident Enough?\").item.json.draft.reason).slice(0, 500), evidence: (($(\"Confident Enough?\").item.json.draft.evidence) || []).concat([{ label: \"Manager มั่นใจ\", value: $(\"Confident Enough?\").item.json.confidence + \"%\" }, { label: \"เปลี่ยน\", value: $(\"Confident Enough?\").item.json.change_pct + \"%\" }, { label: \"ทาง\", value: \"ให้คนตัดสิน (ต่ำกว่าเกณฑ์)\" }]) }) }}",
+          "options": {}
+        },
+        "onError": "continueRegularOutput"
+      },
+      {
+        "id": "9c27f624-ea24-4b89-85c6-d33ea38b757e",
+        "name": "Send Heartbeat",
+        "type": "n8n-nodes-base.httpRequest",
+        "typeVersion": 4.5,
+        "position": [
+          600,
+          760
+        ],
+        "parameters": {
+          "authentication": "genericCredentialType",
+          "genericAuthType": "httpHeaderAuth",
+          "method": "POST",
+          "url": "={{ $(\"Workflow Config\").first().json.smartboss_base_url }}/api/agent/ads/heartbeat",
+          "sendBody": true,
+          "specifyBody": "json",
+          "jsonBody": "={{ { version: \"1.0\", workflow: \"ads-ai-manager\" } }}",
+          "options": {}
+        }
+      },
+      {
+        "id": "f579cb38-4769-4546-8789-0292e96811f6",
+        "name": "Keep For Learning",
+        "type": "n8n-nodes-base.set",
+        "typeVersion": 3.4,
+        "position": [
+          600,
+          1120
+        ],
+        "parameters": {
+          "assignments": {
+            "assignments": [
+              {
+                "id": "9a70a5fe-7fec-4ca5-bceb-70b59f651c8b",
+                "name": "closed",
+                "value": true,
+                "type": "boolean"
+              },
+              {
+                "id": "070fd4d2-f35f-41f9-961c-ec27dfb328b6",
+                "name": "proposal_code",
+                "value": "={{ $json.data.code }}",
+                "type": "string"
+              },
+              {
+                "id": "a94a64a8-1183-4f02-8aed-17e45a24cc20",
+                "name": "reason",
+                "value": "={{ $json.data.reason }}",
+                "type": "string"
+              }
+            ]
+          },
+          "includeOtherFields": false,
+          "options": {}
+        }
+      },
+      {
+        "id": "592e24ae-7ed7-48ea-9de1-cd42ec93a5fe",
+        "name": "Kill Switch Off?",
+        "type": "n8n-nodes-base.if",
+        "typeVersion": 2.4,
+        "position": [
+          600,
+          1920
+        ],
+        "parameters": {
+          "conditions": {
+            "options": {
+              "caseSensitive": true,
+              "leftValue": "",
+              "typeValidation": "strict",
+              "version": 2
+            },
+            "conditions": [
+              {
+                "id": "0c083cf3-5317-47a9-bad3-a0dc67b272ee",
+                "leftValue": "={{ $json.kill_switch !== true }}",
+                "rightValue": "",
+                "operator": {
+                  "type": "boolean",
+                  "operation": "true",
+                  "singleValue": true
+                }
+              }
+            ],
+            "combinator": "and"
+          },
+          "options": {}
+        }
+      },
+      {
+        "id": "0501bc04-fd2f-431a-b1ae-539461c78e49",
+        "name": "Stop: Kill Switch On",
+        "type": "n8n-nodes-base.noOp",
+        "typeVersion": 1,
+        "position": [
+          840,
+          2120
+        ],
+        "parameters": {}
+      },
+      {
+        "id": "1a727e83-c3ac-4a93-9fed-8b8f87828c61",
+        "name": "Claim Proposal",
+        "type": "n8n-nodes-base.httpRequest",
+        "typeVersion": 4.5,
+        "position": [
+          840,
+          1920
+        ],
+        "parameters": {
+          "method": "POST",
+          "url": "={{ $json.smartboss_base_url }}/api/agent/ads/proposals/{{ $json.data.id }}/claim",
+          "authentication": "genericCredentialType",
+          "genericAuthType": "httpHeaderAuth",
+          "options": {}
+        },
+        "onError": "continueErrorOutput"
+      },
+      {
+        "id": "8f31f7c4-5a8f-43ed-a6ea-742e16f431be",
+        "name": "Skip: Not Claimed",
+        "type": "n8n-nodes-base.noOp",
+        "typeVersion": 1,
+        "position": [
+          1080,
+          2120
+        ],
+        "parameters": {}
+      },
+      {
+        "id": "c894860a-8621-43c9-8968-9e2607ca9bf2",
+        "name": "Build Google Plan",
+        "type": "n8n-nodes-base.code",
+        "typeVersion": 2,
+        "position": [
+          1080,
+          1920
+        ],
+        "parameters": {
+          "jsCode": "// แปลงค่า approved เป็น operations ของ Google Ads (ยังไม่เรียก Google) + คำนวณ payload_hash เก็บเป็นหลักฐานว่ายิงอะไรไป\nlet crypto = null;\ntry { crypto = require('crypto'); } catch (e) { crypto = null; }\nconst p = $input.first().json.proposal || {};\nconst a = p.approved || {};\nconst b = p.before || {};\nconst cid = String(p.customer_id || '').split('-').join('');\nconst t = p.type;\nconst plan = { proposal_id: p.id, code: p.code, type: t, customer_id: cid, needs_read: false, read_query: '', collection: '', operations: [], before_amount: null, approved_amount: null, before_bid: null, approved_bid: null, before_tcpa: null, approved_tcpa: null, before_troas: null, approved_troas: null, unsupported: false, payload_hash: 'unavailable' };\nconst kwOps = (kws, owner) => kws.map((k) => ({ create: Object.assign({ negative: true, keyword: { text: k.text, matchType: k.match_type || 'PHRASE' } }, owner) }));\nconst canon = (v) => Array.isArray(v) ? v.map(canon) : (v && typeof v === 'object' ? Object.keys(v).sort().reduce((o, k) => { o[k] = canon(v[k]); return o; }, {}) : v);\nif (crypto) {\n  const src = { id: p.id, code: p.code, type: t, customer_id: cid, campaign_id: p.campaign_id || null, ad_group_id: p.ad_group_id || null, target_id: p.target_id || null, before: b, approved: a };\n  plan.payload_hash = crypto.createHash('sha256').update(JSON.stringify(canon(src))).digest('hex');\n}\n\nif (t === 'add_negative_keywords') {\n  const kws = a.keywords || [];\n  if (a.level === 'campaign') {\n    plan.collection = 'campaignCriteria';\n    plan.operations = kwOps(kws, { campaign: 'customers/' + cid + '/campaigns/' + p.campaign_id });\n  } else {\n    plan.collection = 'adGroupCriteria';\n    plan.operations = kwOps(kws, { adGroup: 'customers/' + cid + '/adGroups/' + p.ad_group_id });\n  }\n} else if (t === 'pause_keyword' || t === 'enable_keyword') {\n  plan.collection = 'adGroupCriteria';\n  plan.operations = [{ updateMask: 'status', update: { resourceName: 'customers/' + cid + '/adGroupCriteria/' + p.ad_group_id + '~' + p.target_id, status: t === 'pause_keyword' ? 'PAUSED' : 'ENABLED' } }];\n} else if (t === 'pause_ad_group' || t === 'enable_ad_group') {\n  plan.collection = 'adGroups';\n  plan.operations = [{ updateMask: 'status', update: { resourceName: 'customers/' + cid + '/adGroups/' + p.ad_group_id, status: t === 'pause_ad_group' ? 'PAUSED' : 'ENABLED' } }];\n} else if (t === 'set_campaign_budget') {\n  plan.needs_read = true;\n  plan.read_query = 'SELECT campaign.campaign_budget, campaign_budget.amount_micros FROM campaign WHERE campaign.id = ' + p.campaign_id;\n  plan.before_amount = Number(b.amount);\n  plan.approved_amount = Number(a.amount);\n} else if (t === 'set_keyword_bid') {\n  plan.needs_read = true;\n  plan.read_query = 'SELECT ad_group_criterion.cpc_bid_micros FROM ad_group_criterion WHERE ad_group.id = ' + p.ad_group_id + ' AND ad_group_criterion.criterion_id = ' + p.target_id;\n  plan.before_bid = Number(b.cpc_bid);\n  plan.approved_bid = Number(a.cpc_bid);\n  plan.ad_group_id = p.ad_group_id;\n  plan.target_id = p.target_id;\n} else if (t === 'set_campaign_target_cpa') {\n  plan.needs_read = true;\n  plan.read_query = 'SELECT campaign.bidding_strategy, campaign.bidding_strategy_type, campaign.target_cpa.target_cpa_micros, campaign.maximize_conversions.target_cpa_micros FROM campaign WHERE campaign.id = ' + p.campaign_id;\n  plan.before_tcpa = Number(b.amount);\n  plan.approved_tcpa = Number(a.amount);\n  plan.campaign_id = p.campaign_id;\n} else if (t === 'set_campaign_target_roas') {\n  plan.needs_read = true;\n  plan.read_query = 'SELECT campaign.bidding_strategy, campaign.bidding_strategy_type, campaign.target_roas.target_roas, campaign.maximize_conversion_value.target_roas FROM campaign WHERE campaign.id = ' + p.campaign_id;\n  plan.before_troas = Number(b.roas);\n  plan.approved_troas = Number(a.roas);\n  plan.campaign_id = p.campaign_id;\n} else {\n  plan.unsupported = true;\n}\nreturn [{ json: plan }];"
+        }
+      },
+      {
+        "id": "a7883275-b142-437d-9f29-1bc7a524d494",
+        "name": "Demo Mode?",
+        "type": "n8n-nodes-base.if",
+        "typeVersion": 2.4,
+        "position": [
+          1320,
+          1920
+        ],
+        "parameters": {
+          "conditions": {
+            "options": {
+              "caseSensitive": true,
+              "leftValue": "",
+              "typeValidation": "strict",
+              "version": 2
+            },
+            "conditions": [
+              {
+                "id": "482fbce7-ccf9-4877-9755-a0dad7554ef4",
+                "leftValue": "={{ $(\"Workflow Config\").first().json.demo_mode === true }}",
+                "rightValue": "",
+                "operator": {
+                  "type": "boolean",
+                  "operation": "true",
+                  "singleValue": true
+                }
+              }
+            ],
+            "combinator": "and"
+          },
+          "options": {}
+        }
+      },
+      {
+        "id": "550d2e39-0be0-46c1-8e92-e82338528721",
+        "name": "Simulate Google Result",
+        "type": "n8n-nodes-base.code",
+        "typeVersion": 2,
+        "position": [
+          1800,
+          1760
+        ],
+        "parameters": {
+          "jsCode": "const plan = $('Build Google Plan').first().json;\nconst names = (plan.operations || []).map((o, i) => 'customers/' + plan.customer_id + '/demo/' + plan.type + '/' + (i + 1));\nif (names.length === 0) { names.push('customers/' + plan.customer_id + '/demo/' + plan.type); }\nreturn [{ json: { status: 'applied', error: '', resource_names: names } }];"
+        }
+      },
+      {
+        "id": "c7b8498d-daa8-457a-9f54-5d2056ab4d3a",
+        "name": "Needs Current Value?",
+        "type": "n8n-nodes-base.if",
+        "typeVersion": 2.4,
+        "position": [
+          1800,
+          1920
+        ],
+        "parameters": {
+          "conditions": {
+            "options": {
+              "caseSensitive": true,
+              "leftValue": "",
+              "typeValidation": "strict",
+              "version": 2
+            },
+            "conditions": [
+              {
+                "id": "c54bab10-6ed7-4e1d-b1db-784a0b44a91c",
+                "leftValue": "={{ $json.needs_read === true }}",
+                "rightValue": "",
+                "operator": {
+                  "type": "boolean",
+                  "operation": "true",
+                  "singleValue": true
+                }
+              }
+            ],
+            "combinator": "and"
+          },
+          "options": {}
+        }
+      },
+      {
+        "id": "7f56de2a-e615-4ff9-aa49-d4389c072f71",
+        "name": "Read Current Value (Google)",
+        "type": "n8n-nodes-base.httpRequest",
+        "typeVersion": 4.5,
+        "position": [
+          2040,
+          1840
+        ],
+        "parameters": {
+          "method": "POST",
+          "url": "=https://googleads.googleapis.com/{{ $(\"Workflow Config\").first().json.api_version }}/customers/{{ $json.customer_id }}/googleAds:search",
+          "authentication": "predefinedCredentialType",
+          "nodeCredentialType": "googleAdsOAuth2Api",
+          "sendHeaders": true,
+          "headerParameters": {
+            "parameters": [
+              {
+                "name": "login-customer-id",
+                "value": "={{ $(\"Workflow Config\").first().json.login_customer_id }}"
+              }
+            ]
+          },
+          "sendBody": true,
+          "specifyBody": "json",
+          "jsonBody": "={{ { query: $json.read_query } }}",
+          "options": {}
+        }
+      },
+      {
+        "id": "e0852851-17a1-4bc2-a9e3-71b6fdf89c34",
+        "name": "Resolve Plan And Check Stale",
+        "type": "n8n-nodes-base.code",
+        "typeVersion": 2,
+        "position": [
+          2280,
+          1920
+        ],
+        "parameters": {
+          "jsCode": "// อ่านค่าจริงจาก Google แล้วเทียบกับ before ของใบที่อนุมัติ\n// status: ok = ยิงได้ / stale = ค่าจริงไม่ตรง before / failed = ยิงไม่ได้เลย\n// current = ค่าจริงใน Google ตอนนี้ (เฉพาะกรณี stale) ใช้ขออนุมัติใหม่\nconst plan = $('Build Google Plan').first().json;\nlet ops = plan.operations || [];\nlet collection = plan.collection;\nlet stale = false;\nlet error = '';\nlet current = null;\nconst micros = (x) => String(Math.round(x * 100) * 10000);\n\nif (plan.needs_read) {\n  const r = (($input.first().json.results) || [])[0] || {};\n  if (plan.type === 'set_campaign_budget') {\n    const budgetRes = r.campaign && r.campaign.campaignBudget;\n    const cur = Number((r.campaignBudget && r.campaignBudget.amountMicros) || 0) / 1000000;\n    if (!budgetRes) { stale = true; error = 'อ่านงบของแคมเปญจาก Google ไม่ได้'; }\n    else if (Math.abs(cur - plan.before_amount) > 0.01) { stale = true; current = cur; error = 'งบรายวันใน Google ตอนนี้ ฿' + cur + ' ไม่ใช่ ฿' + plan.before_amount + ' แบบตอนเสนอ'; }\n    else {\n      collection = 'campaignBudgets';\n      ops = [{ updateMask: 'amountMicros', update: { resourceName: budgetRes, amountMicros: micros(plan.approved_amount) } }];\n    }\n  } else if (plan.type === 'set_keyword_bid') {\n    const k = r.adGroupCriterion;\n    const cur = Number((k && k.cpcBidMicros) || 0) / 1000000;\n    if (!k) { stale = true; error = 'อ่านบิดของคีย์เวิร์ดจาก Google ไม่ได้'; }\n    else if (Math.abs(cur - plan.before_bid) > 0.01) { stale = true; current = cur; error = 'บิดใน Google ตอนนี้ ฿' + cur + ' ไม่ใช่ ฿' + plan.before_bid + ' แบบตอนเสนอ'; }\n    else {\n      collection = 'adGroupCriteria';\n      ops = [{ updateMask: 'cpcBidMicros', update: { resourceName: 'customers/' + plan.customer_id + '/adGroupCriteria/' + plan.ad_group_id + '~' + plan.target_id, cpcBidMicros: micros(plan.approved_bid) } }];\n    }\n  } else if (plan.type === 'set_campaign_target_cpa' || plan.type === 'set_campaign_target_roas') {\n    const c = r.campaign || {};\n    const isCpa = plan.type === 'set_campaign_target_cpa';\n    const st = c.biddingStrategyType;\n    let key = '';\n    let cur = 0;\n    if (isCpa && st === 'TARGET_CPA') { key = 'targetCpa'; cur = Number((c.targetCpa || {}).targetCpaMicros || 0) / 1000000; }\n    else if (isCpa && st === 'MAXIMIZE_CONVERSIONS') { key = 'maximizeConversions'; cur = Number((c.maximizeConversions || {}).targetCpaMicros || 0) / 1000000; }\n    else if (!isCpa && st === 'TARGET_ROAS') { key = 'targetRoas'; cur = Number((c.targetRoas || {}).targetRoas || 0); }\n    else if (!isCpa && st === 'MAXIMIZE_CONVERSION_VALUE') { key = 'maximizeConversionValue'; cur = Number((c.maximizeConversionValue || {}).targetRoas || 0); }\n    const before = isCpa ? plan.before_tcpa : plan.before_troas;\n    const next = isCpa ? plan.approved_tcpa : plan.approved_troas;\n    const label = isCpa ? 'Target CPA ฿' : 'Target ROAS ';\n    if (!st) { stale = true; error = 'อ่านกลยุทธ์ bidding ของแคมเปญจาก Google ไม่ได้'; }\n    else if (c.biddingStrategy) { error = 'แคมเปญใช้ portfolio bidding strategy ยังไม่รองรับการแก้ (' + c.biddingStrategy + ')'; }\n    else if (!key) { error = 'แคมเปญใช้กลยุทธ์ ' + st + ' ซึ่งไม่รองรับการตั้ง ' + (isCpa ? 'Target CPA' : 'Target ROAS'); }\n    else if (Math.abs(cur - before) > (isCpa ? 0.01 : 0.001)) { stale = true; current = cur; error = label + 'ใน Google ตอนนี้ ' + cur + ' ไม่ใช่ ' + before + ' แบบตอนเสนอ'; }\n    else {\n      const upd = { resourceName: 'customers/' + plan.customer_id + '/campaigns/' + plan.campaign_id };\n      upd[key] = isCpa ? { targetCpaMicros: micros(next) } : { targetRoas: next };\n      collection = 'campaigns';\n      ops = [{ updateMask: key + '.' + (isCpa ? 'targetCpaMicros' : 'targetRoas'), update: upd }];\n    }\n  }\n}\n\nif (!stale && !error && (plan.unsupported || ops.length === 0)) {\n  error = 'ไม่มีคำสั่งให้ยิง (ชนิด ' + plan.type + ' ไม่รองรับ หรือรายการว่าง)';\n}\n\nconst status = stale ? 'stale' : (error ? 'failed' : 'ok');\nreturn [{ json: { status: status, stale: stale, error: error, current: current, collection: collection, operations: ops } }];"
+        }
+      },
+      {
+        "id": "1a11a28d-72b9-406a-8963-e2a56bcfdc6f",
+        "name": "Is Stale?",
+        "type": "n8n-nodes-base.if",
+        "typeVersion": 2.4,
+        "position": [
+          2520,
+          1920
+        ],
+        "parameters": {
+          "conditions": {
+            "options": {
+              "caseSensitive": true,
+              "leftValue": "",
+              "typeValidation": "strict",
+              "version": 2
+            },
+            "conditions": [
+              {
+                "id": "c1df314e-e5fe-4c5a-92f0-bd37ba2d59bc",
+                "leftValue": "={{ $json.status !== \"ok\" }}",
+                "rightValue": "",
+                "operator": {
+                  "type": "boolean",
+                  "operation": "true",
+                  "singleValue": true
+                }
+              }
+            ],
+            "combinator": "and"
+          },
+          "options": {}
+        }
+      },
+      {
+        "id": "20dc4ba7-26a3-4368-bb27-f30e4dce1d7d",
+        "name": "Result: Stale",
+        "type": "n8n-nodes-base.set",
+        "typeVersion": 3.5,
+        "position": [
+          2760,
+          2120
+        ],
+        "parameters": {
+          "assignments": {
+            "assignments": [
+              {
+                "id": "s1",
+                "name": "status",
+                "value": "={{ $json.status }}",
+                "type": "string"
+              },
+              {
+                "id": "s2",
+                "name": "error",
+                "value": "={{ $json.error }}",
+                "type": "string"
+              },
+              {
+                "id": "s3",
+                "name": "resource_names",
+                "value": "={{ [] }}",
+                "type": "array"
+              }
+            ]
+          },
+          "options": {}
+        }
+      },
+      {
+        "id": "27058865-8df3-4ef0-8d68-e362703e6ebb",
+        "name": "Mutate Google Ads",
+        "type": "n8n-nodes-base.httpRequest",
+        "typeVersion": 4.5,
+        "position": [
+          2760,
+          1920
+        ],
+        "parameters": {
+          "method": "POST",
+          "url": "=https://googleads.googleapis.com/{{ $(\"Workflow Config\").first().json.api_version }}/customers/{{ $(\"Build Google Plan\").first().json.customer_id }}/{{ $json.collection }}:mutate",
+          "authentication": "predefinedCredentialType",
+          "nodeCredentialType": "googleAdsOAuth2Api",
+          "sendHeaders": true,
+          "headerParameters": {
+            "parameters": [
+              {
+                "name": "login-customer-id",
+                "value": "={{ $(\"Workflow Config\").first().json.login_customer_id }}"
+              }
+            ]
+          },
+          "sendBody": true,
+          "specifyBody": "json",
+          "jsonBody": "={{ { operations: $json.operations, partialFailure: false, validateOnly: false } }}",
+          "options": {}
+        },
+        "onError": "continueErrorOutput"
+      },
+      {
+        "id": "1173820a-888c-4ac3-9505-86024648a3e7",
+        "name": "Result: Failed",
+        "type": "n8n-nodes-base.set",
+        "typeVersion": 3.5,
+        "position": [
+          3000,
+          2120
+        ],
+        "parameters": {
+          "assignments": {
+            "assignments": [
+              {
+                "id": "f1",
+                "name": "status",
+                "value": "failed",
+                "type": "string"
+              },
+              {
+                "id": "f2",
+                "name": "error",
+                "value": "={{ JSON.stringify($json.error ?? $json).slice(0, 500) }}",
+                "type": "string"
+              },
+              {
+                "id": "f3",
+                "name": "resource_names",
+                "value": "={{ [] }}",
+                "type": "array"
+              }
+            ]
+          },
+          "options": {}
+        }
+      },
+      {
+        "id": "7b2b08e8-d7b4-4a8b-bc36-ac7a347ced42",
+        "name": "Build Read Back Query",
+        "type": "n8n-nodes-base.code",
+        "typeVersion": 2,
+        "position": [
+          3000,
+          1920
+        ],
+        "parameters": {
+          "jsCode": "// สร้าง query อ่านค่ากลับหลัง mutate negative keyword ยังไม่ตรวจกลับ\n// รอบ validateOnly ไม่มีอะไรเปลี่ยนจริง จึงไม่อ่านกลับ\nconst plan = $('Build Google Plan').first().json;\nconst ops = $('Resolve Plan And Check Stale').first().json.operations || [];\nconst rn = (ops[0] && ops[0].update && ops[0].update.resourceName) || '';\nlet query = '';\nif (plan.needs_read) {\n  query = plan.read_query;\n} else if (plan.type === 'pause_keyword' || plan.type === 'enable_keyword') {\n  const parts = (rn.split('/adGroupCriteria/')[1] || '').split('~');\n  if (parts.length === 2 && /^[0-9]+$/.test(parts[0]) && /^[0-9]+$/.test(parts[1])) {\n    query = 'SELECT ad_group_criterion.status FROM ad_group_criterion WHERE ad_group.id = ' + parts[0] + ' AND ad_group_criterion.criterion_id = ' + parts[1];\n  }\n} else if (plan.type === 'pause_ad_group' || plan.type === 'enable_ad_group') {\n  const id = rn.split('/adGroups/')[1] || '';\n  if (/^[0-9]+$/.test(id)) { query = 'SELECT ad_group.status FROM ad_group WHERE ad_group.id = ' + id; }\n}\nreturn [{ json: { verify: query !== '', query: query, customer_id: plan.customer_id } }];"
+        }
+      },
+      {
+        "id": "9f8032c5-a0ce-4f77-9c5b-f668dc5a7518",
+        "name": "Need Read Back?",
+        "type": "n8n-nodes-base.if",
+        "typeVersion": 2.4,
+        "position": [
+          3240,
+          1920
+        ],
+        "parameters": {
+          "conditions": {
+            "options": {
+              "caseSensitive": true,
+              "leftValue": "",
+              "typeValidation": "strict",
+              "version": 2
+            },
+            "conditions": [
+              {
+                "id": "7385347b-0460-481c-8db4-acba44978c4c",
+                "leftValue": "={{ $json.verify === true }}",
+                "rightValue": "",
+                "operator": {
+                  "type": "boolean",
+                  "operation": "true",
+                  "singleValue": true
+                }
+              }
+            ],
+            "combinator": "and"
+          },
+          "options": {}
+        }
+      },
+      {
+        "id": "4f1447ff-3c1d-4d25-b1ca-e6a0bf785412",
+        "name": "Read Back (Google)",
+        "type": "n8n-nodes-base.httpRequest",
+        "typeVersion": 4.5,
+        "position": [
+          3480,
+          1840
+        ],
+        "parameters": {
+          "method": "POST",
+          "url": "=https://googleads.googleapis.com/{{ $(\"Workflow Config\").first().json.api_version }}/customers/{{ $json.customer_id }}/googleAds:search",
+          "authentication": "predefinedCredentialType",
+          "nodeCredentialType": "googleAdsOAuth2Api",
+          "sendHeaders": true,
+          "headerParameters": {
+            "parameters": [
+              {
+                "name": "login-customer-id",
+                "value": "={{ $(\"Workflow Config\").first().json.login_customer_id }}"
+              }
+            ]
+          },
+          "sendBody": true,
+          "specifyBody": "json",
+          "jsonBody": "={{ { query: $json.query } }}",
+          "options": {}
+        }
+      },
+      {
+        "id": "e108fd7e-4cc5-4e63-8b03-90313e2f6959",
+        "name": "Check Read Back",
+        "type": "n8n-nodes-base.code",
+        "typeVersion": 2,
+        "position": [
+          3720,
+          1840
+        ],
+        "parameters": {
+          "jsCode": "// อ่านค่ากลับจาก Google หลัง mutate แล้วเทียบกับค่าที่อนุมัติ\nconst plan = $('Build Google Plan').first().json;\nconst mut = $('Mutate Google Ads').first().json;\nconst names = (mut.results || []).map((r) => r.resourceName);\nconst ok = (note) => [{ json: { status: 'applied', error: '', resource_names: names, verified: note } }];\nconst bad = (msg) => [{ json: { status: 'failed', error: 'ยิง Google Ads สำเร็จแล้วแต่ค่าที่อ่านกลับไม่ตรง: ' + msg + ' ให้ตรวจในหน้า Google Ads', resource_names: names } }];\nconst r = (($input.first().json.results) || [])[0];\nif (!r) { return ok('unverified'); }\nconst near = (a, b, tol) => Math.abs(a - b) <= tol;\nconst t = plan.type;\nif (t === 'set_campaign_budget') {\n  const cur = Number((r.campaignBudget && r.campaignBudget.amountMicros) || 0) / 1000000;\n  return near(cur, plan.approved_amount, 0.01) ? ok('verified') : bad('งบ ' + cur + ' ไม่ใช่ ' + plan.approved_amount);\n}\nif (t === 'set_keyword_bid') {\n  const cur = Number((r.adGroupCriterion && r.adGroupCriterion.cpcBidMicros) || 0) / 1000000;\n  return near(cur, plan.approved_bid, 0.01) ? ok('verified') : bad('บิด ' + cur + ' ไม่ใช่ ' + plan.approved_bid);\n}\nif (t === 'set_campaign_target_cpa' || t === 'set_campaign_target_roas') {\n  const c = r.campaign || {};\n  const isCpa = t === 'set_campaign_target_cpa';\n  let cur = 0;\n  if (isCpa) {\n    const s = c.biddingStrategyType === 'TARGET_CPA' ? c.targetCpa : c.maximizeConversions;\n    cur = Number((s || {}).targetCpaMicros || 0) / 1000000;\n  } else {\n    const s = c.biddingStrategyType === 'TARGET_ROAS' ? c.targetRoas : c.maximizeConversionValue;\n    cur = Number((s || {}).targetRoas || 0);\n  }\n  const want = isCpa ? plan.approved_tcpa : plan.approved_troas;\n  return near(cur, want, isCpa ? 0.01 : 0.001) ? ok('verified') : bad('ค่าปัจจุบัน ' + cur + ' ไม่ใช่ ' + want);\n}\nif (t === 'pause_keyword' || t === 'enable_keyword' || t === 'pause_ad_group' || t === 'enable_ad_group') {\n  const want = t.indexOf('pause') === 0 ? 'PAUSED' : 'ENABLED';\n  const got = (r.adGroupCriterion && r.adGroupCriterion.status) || (r.adGroup && r.adGroup.status);\n  return got === want ? ok('verified') : bad('สถานะ ' + got + ' ไม่ใช่ ' + want);\n}\nreturn ok('skipped');"
+        }
+      },
+      {
+        "id": "cd6fde42-1098-4b2e-b772-4de283b99710",
+        "name": "Result: Applied",
+        "type": "n8n-nodes-base.set",
+        "typeVersion": 3.5,
+        "position": [
+          3720,
+          2000
+        ],
+        "parameters": {
+          "assignments": {
+            "assignments": [
+              {
+                "id": "r1",
+                "name": "status",
+                "value": "applied",
+                "type": "string"
+              },
+              {
+                "id": "r2",
+                "name": "error",
+                "value": "",
+                "type": "string"
+              },
+              {
+                "id": "r3",
+                "name": "resource_names",
+                "value": "={{ ($(\"Mutate Google Ads\").first().json.results || []).map((r) => r.resourceName) }}",
+                "type": "array"
+              }
+            ]
+          },
+          "options": {}
+        }
+      },
+      {
+        "id": "3173f4bf-b0e8-471c-817b-440a9929a220",
+        "name": "Collect Success",
+        "type": "n8n-nodes-base.noOp",
+        "typeVersion": 1,
+        "position": [
+          3960,
+          1840
+        ],
+        "parameters": {}
+      },
+      {
+        "id": "79a8151a-cbd3-49d4-a560-a113b2feb8aa",
+        "name": "Collect Not Applied",
+        "type": "n8n-nodes-base.noOp",
+        "typeVersion": 1,
+        "position": [
+          3960,
+          2120
+        ],
+        "parameters": {}
+      },
+      {
+        "id": "15e9b020-1c4b-46ad-a76e-0e833ccf03b0",
+        "name": "Post Result To Smartboss",
+        "type": "n8n-nodes-base.httpRequest",
+        "typeVersion": 4.5,
+        "position": [
+          4200,
+          1960
+        ],
+        "parameters": {
+          "method": "POST",
+          "url": "={{ $(\"Workflow Config\").first().json.smartboss_base_url }}/api/agent/ads/proposals/{{ $(\"Build Google Plan\").first().json.proposal_id }}/result",
+          "authentication": "genericCredentialType",
+          "genericAuthType": "httpHeaderAuth",
+          "sendBody": true,
+          "specifyBody": "json",
+          "jsonBody": "={{ $json.status === \"applied\" ? { status: \"applied\", result: { resource_names: $json.resource_names, payload_hash: $(\"Build Google Plan\").first().json.payload_hash, approval_code: $(\"Build Google Plan\").first().json.code, executed_at: $now.toISO(), decided_by: $(\"Workflow Config\").first().json.source === \"auto\" ? \"manager_agent\" : \"human\", confidence: $(\"Workflow Config\").first().json.confidence || null } } : { status: $json.status, error: String($json.error).slice(0, 900) + \" [hash \" + String($(\"Build Google Plan\").first().json.payload_hash).slice(0, 12) + \"]\" } }}",
+          "options": {}
+        }
+      },
+      {
+        "id": "1d11b02c-ad63-4cc7-88f6-2ef7fba4cbad",
+        "name": "Build Re-propose Body",
+        "type": "n8n-nodes-base.code",
+        "typeVersion": 2,
+        "position": [
+          4440,
+          1840
+        ],
+        "parameters": {
+          "jsCode": "// ถ้าค่าใน Google เปลี่ยนก่อนยิง (stale) ให้ขออนุมัติใหม่จากค่าปัจจุบัน\n// ไม่ยิงเอง ต้องมีคนกดอนุมัติอีกครั้ง ถ้าไม่เข้าเงื่อนไขจะไม่ส่งอะไรต่อ\nif (!$('Resolve Plan And Check Stale').isExecuted) { return []; }\nconst res = $('Resolve Plan And Check Stale').first().json;\nif (res.status !== 'stale' || res.current === null || res.current === undefined) { return []; }\nconst plan = $('Build Google Plan').first().json;\nconst p = ($('Claim Proposal').first().json.proposal) || {};\nconst t = plan.type;\nlet before = null;\nlet proposed = null;\nlet label = '';\nif (t === 'set_campaign_budget') { before = { amount: res.current }; proposed = { amount: plan.approved_amount }; label = 'งบรายวัน'; }\nelse if (t === 'set_keyword_bid') { before = { cpc_bid: res.current }; proposed = { cpc_bid: plan.approved_bid }; label = 'บิดคีย์เวิร์ด'; }\nelse if (t === 'set_campaign_target_cpa') { before = { amount: res.current }; proposed = { amount: plan.approved_tcpa }; label = 'Target CPA'; }\nelse if (t === 'set_campaign_target_roas') { before = { roas: res.current }; proposed = { roas: plan.approved_troas }; label = 'Target ROAS'; }\nelse { return []; }\nif (JSON.stringify(before) === JSON.stringify(proposed)) { return []; }\nconst body = {\n  customer_id: p.customer_id,\n  type: t,\n  campaign_id: p.campaign_id,\n  campaign_name: p.campaign_name,\n  ad_group_id: p.ad_group_id,\n  target_id: p.target_id,\n  before: before,\n  proposed: proposed,\n  reason: 'ค่า' + label + 'ใน Google เปลี่ยนก่อนยิงตามใบ ' + plan.code + ' (ตอนเสนอ ' + JSON.stringify(p.before) + ' ตอนนี้ ' + res.current + ') จึงขออนุมัติใหม่จากค่าปัจจุบัน',\n  evidence: [{ label: 'ใบเดิม', value: String(plan.code) }, { label: 'ค่าตอนเสนอ', value: JSON.stringify(p.before) }, { label: 'ค่าปัจจุบันใน Google', value: String(res.current) }],\n  risk: p.risk || 'medium',\n  expected_impact: p.expected_impact || 'เหมือนใบเดิม',\n  source: 'ai'\n};\nObject.keys(body).forEach((k) => { if (body[k] === undefined || body[k] === null || body[k] === '') { delete body[k]; } });\nreturn [{ json: { body: body } }];"
+        }
+      },
+      {
+        "id": "20e77d80-f93a-4458-b140-16282fed6549",
+        "name": "Re-propose To Smartboss",
+        "type": "n8n-nodes-base.httpRequest",
+        "typeVersion": 4.5,
+        "position": [
+          4680,
+          1840
+        ],
+        "parameters": {
+          "method": "POST",
+          "url": "={{ $(\"Workflow Config\").first().json.smartboss_base_url }}/api/agent/ads/proposals",
+          "authentication": "genericCredentialType",
+          "genericAuthType": "httpHeaderAuth",
+          "sendBody": true,
+          "specifyBody": "json",
+          "jsonBody": "={{ $json.body }}",
+          "options": {}
+        }
+      },
+      {
+        "id": "abcddde3-d0b0-4f9a-a09e-445c1ef2e50c",
+        "name": "Auto Applied?",
+        "type": "n8n-nodes-base.if",
+        "typeVersion": 2.4,
+        "position": [
+          4440,
+          2080
+        ],
+        "parameters": {
+          "conditions": {
+            "options": {
+              "caseSensitive": true,
+              "leftValue": "",
+              "typeValidation": "strict",
+              "version": 2
+            },
+            "conditions": [
+              {
+                "id": "6694ad35-fab2-45e2-8797-5d935188c25e",
+                "leftValue": "={{ $(\"Workflow Config\").first().json.source === \"auto\" && $(\"Collect Success\").isExecuted }}",
+                "rightValue": "",
+                "operator": {
+                  "type": "boolean",
+                  "operation": "true",
+                  "singleValue": true
+                }
+              }
+            ],
+            "combinator": "and"
+          },
+          "options": {}
+        }
+      },
+      {
+        "id": "50088c69-71ee-4120-8528-6b089766277a",
+        "name": "Build Rollback Proposal",
+        "type": "n8n-nodes-base.code",
+        "typeVersion": 2,
+        "position": [
+          4680,
+          2080
+        ],
+        "parameters": {
+          "jsCode": "// ปุ่มย้อนกลับ = การ์ดกลับด้าน (กดอนุมัติ = กลับเป็นค่าเดิม ผ่าน claim/stale check เหมือนทุกใบ)\nconst cfg = $(\"Workflow Config\").first().json;\nconst plan = $('Build Google Plan').first().json;\nconst p = ($('Claim Proposal').first().json.proposal) || {};\nconst flip = { pause_keyword: 'enable_keyword', enable_keyword: 'pause_keyword', pause_ad_group: 'enable_ad_group', enable_ad_group: 'pause_ad_group' };\nconst body = { customer_id: p.customer_id, campaign_id: p.campaign_id, campaign_name: p.campaign_name, ad_group_id: p.ad_group_id, target_id: p.target_id, source: 'ai', risk: 'low', expected_impact: 'กลับเป็นค่าก่อนปรับอัตโนมัติ' };\nconst t = plan.type;\nif (t === 'set_campaign_budget') { body.type = t; body.before = { amount: plan.approved_amount }; body.proposed = { amount: plan.before_amount }; }\nelse if (t === 'set_keyword_bid') { body.type = t; body.before = { cpc_bid: plan.approved_bid }; body.proposed = { cpc_bid: plan.before_bid }; }\nelse if (t === 'set_campaign_target_cpa') { body.type = t; body.before = { amount: plan.approved_tcpa }; body.proposed = { amount: plan.before_tcpa }; }\nelse if (t === 'set_campaign_target_roas') { body.type = t; body.before = { roas: plan.approved_troas }; body.proposed = { roas: plan.before_troas }; }\nelse if (flip[t]) { body.type = flip[t]; }\nelse { return [{ json: { rollback: false, note: 'ชนิด ' + t + ' ย้อนอัตโนมัติไม่ได้ (ต้องลบ) ให้แก้ใน Google Ads เอง' } }]; }\nbody.reason = 'ปุ่มย้อนกลับของ ' + plan.code + ' ที่ระบบปรับอัตโนมัติ (Manager มั่นใจ ' + cfg.confidence + '%) อนุมัติใบนี้ = กลับเป็นค่าเดิม';\nbody.evidence = [{ label: 'ใบเดิม', value: String(plan.code) }, { label: 'ค่าก่อนปรับ', value: JSON.stringify(p.before || {}) }, { label: 'ค่าหลังปรับ', value: JSON.stringify(p.approved || {}) }];\nObject.keys(body).forEach((k) => { if (body[k] === undefined || body[k] === null || body[k] === '') delete body[k]; });\nreturn [{ json: { rollback: true, body } }];"
+        }
+      },
+      {
+        "id": "ebd9e021-a0b0-4806-839d-b799769ae1be",
+        "name": "Can Roll Back?",
+        "type": "n8n-nodes-base.if",
+        "typeVersion": 2.4,
+        "position": [
+          4920,
+          2080
+        ],
+        "parameters": {
+          "conditions": {
+            "options": {
+              "caseSensitive": true,
+              "leftValue": "",
+              "typeValidation": "strict",
+              "version": 2
+            },
+            "conditions": [
+              {
+                "id": "2a02c6e9-b644-4002-9bd6-d0d5bd02a7b9",
+                "leftValue": "={{ $json.rollback === true }}",
+                "rightValue": "",
+                "operator": {
+                  "type": "boolean",
+                  "operation": "true",
+                  "singleValue": true
+                }
+              }
+            ],
+            "combinator": "and"
+          },
+          "options": {}
+        }
+      },
+      {
+        "id": "17576547-3398-4b9a-8947-6d83a1e13d23",
+        "name": "Create Rollback Card",
+        "type": "n8n-nodes-base.httpRequest",
+        "typeVersion": 4.5,
+        "position": [
+          5160,
+          2000
+        ],
+        "parameters": {
+          "authentication": "genericCredentialType",
+          "genericAuthType": "httpHeaderAuth",
+          "method": "POST",
+          "url": "={{ $(\"Workflow Config\").first().json.smartboss_base_url }}/api/agent/ads/proposals",
+          "sendBody": true,
+          "specifyBody": "json",
+          "jsonBody": "={{ $json.body }}",
+          "options": {}
+        },
+        "onError": "continueRegularOutput"
+      },
+      {
+        "id": "9c6b54fc-6c14-405c-8b57-fc36ed772b9b",
+        "name": "Notify Auto Applied + Audit",
+        "type": "n8n-nodes-base.httpRequest",
+        "typeVersion": 4.5,
+        "position": [
+          5400,
+          2080
+        ],
+        "parameters": {
+          "authentication": "genericCredentialType",
+          "genericAuthType": "httpHeaderAuth",
+          "method": "POST",
+          "url": "={{ $(\"Workflow Config\").first().json.smartboss_base_url }}/api/agent/ads/messages",
+          "sendBody": true,
+          "specifyBody": "json",
+          "jsonBody": "={{ { text: \"🤖 ปรับอัตโนมัติแล้ว \" + $(\"Build Google Plan\").first().json.code + \" (Manager มั่นใจ \" + $(\"Workflow Config\").first().json.confidence + \"%) · hash \" + String($(\"Build Google Plan\").first().json.payload_hash).slice(0, 12) + ($(\"Create Rollback Card\").isExecuted && $(\"Create Rollback Card\").first().json.code ? \" · ย้อนกลับ: กดอนุมัติการ์ด \" + $(\"Create Rollback Card\").first().json.code : \" · ย้อนกลับ: \" + ($(\"Build Rollback Proposal\").first().json.note || \"สร้างการ์ดย้อนกลับไม่ได้ แก้ใน Google Ads เอง\")) } }}",
+          "options": {}
+        },
+        "onError": "continueRegularOutput"
+      },
+      {
+        "id": "0d04b726-1900-41d9-8e06-2360018744f1",
+        "name": "Start Here",
+        "type": "n8n-nodes-base.stickyNote",
+        "typeVersion": 1,
+        "position": [
+          -1320,
+          160
+        ],
+        "parameters": {
+          "content": "# Smartboss Ads — AI Manager Flow\nทำตามแผนภาพ \"AI Agent Google Ads.html\" กล่อง a → n\n\n**ตั้งค่าก่อนใช้**\n1. `Workflow Config`: smartboss_base_url, customer_id, demo_mode (true = ใช้ข้อมูลตัวอย่าง ไม่ยิง Google จริง)\n2. `AI Flow Settings`: ข้อมูล ≥ 14 วัน และ ≥ 15 conversion, เพดานเปลี่ยน 100% ต่อครั้ง, ปรับเองเมื่อมั่นใจ ≥ 80%\n3. Credential: Smartboss (Header Auth `Authorization: Bearer sbads_…`) · Google Ads OAuth2 · OpenAI\n4. env `SMARTBOSS_WEBHOOK_SECRET` สำหรับ `Verify Signature`\n\n**สวิตช์**: `kill_switch` หยุดการยิง Google Ads ทันที · `enable_auto_approve = false` ส่งทุกใบไปทางคน · ห้ามใช้ปิด node แทน kill switch",
+          "width": 600,
+          "height": 760,
+          "color": 4
+        }
+      },
+      {
+        "id": "39c010f7-4601-419c-a39e-f7e360818dee",
+        "name": "Zone 1: No AI",
+        "type": "n8n-nodes-base.stickyNote",
+        "typeVersion": 1,
+        "position": [
+          520,
+          -180
+        ],
+        "parameters": {
+          "content": "# 🟦 n8n + Google Ads: ดึงข้อมูล + ตรวจข้อมูล\na ทุกวัน 06:00 → b ดึง 30 วันล่าสุด → c แปลงข้อมูล + คิด KPI → d Dashboard + เวลาซิงก์ (แถวล่าง) · q ข้อมูลพอไหม? → x หยุดรอบนี้ ไม่เรียก AI",
+          "width": 2360,
+          "height": 820,
+          "color": 5
+        }
+      },
+      {
+        "id": "cefdbf03-f766-4d0d-a4ea-8cbebc359050",
+        "name": "Zone 2: AI",
+        "type": "n8n-nodes-base.stickyNote",
+        "typeVersion": 1,
+        "position": [
+          2880,
+          -180
+        ],
+        "parameters": {
+          "content": "# 🟪 AI นักวิเคราะห์ + AI Manager\ne Analysis Agent (GPT-6.1 Sol) → f Optimization (Sol) ร่างค่าเดิม → ใหม่ → v Manager Agent (GPT-6 Astra) ตรวจหลักฐาน เทียบอดีต ให้คะแนน 4 ด้าน · ตีกลับให้แก้ได้ 1 รอบ (เส้นวนด้านบน) · AI ตอบ JSON อย่างเดียว ไม่มีเครื่องมือ",
+          "width": 2560,
+          "height": 820,
+          "color": 6
+        }
+      },
+      {
+        "id": "2718561a-754e-49f0-a561-ee2fa795cfeb",
+        "name": "Zone 3: Rules + Split",
+        "type": "n8n-nodes-base.stickyNote",
+        "typeVersion": 1,
+        "position": [
+          5440,
+          -180
+        ],
+        "parameters": {
+          "content": "# 🟦 กฎธุรกิจ → แยกทางด้วยคะแนน\ng ผ่านกฎธุรกิจ? (ทุกใบ) → k มั่นใจ ≥ 80%? · ใช่: ปรับอัตโนมัติ (Manager อนุมัติ) → ไปขั้น l · ไม่: h Luna สรุปการ์ด → SmartBoss → i คนกด Approve/Reject",
+          "width": 2120,
+          "height": 820,
+          "color": 5
+        }
+      },
+      {
+        "id": "11ff861e-f3b3-46c9-9a5a-5dd97db59c72",
+        "name": "Note: Auto Approve",
+        "type": "n8n-nodes-base.stickyNote",
+        "typeVersion": 1,
+        "position": [
+          6340,
+          640
+        ],
+        "parameters": {
+          "content": "### ทางปรับอัตโนมัติ\n`Auto Approve (Smartboss)` ให้ Smartboss บันทึกว่า Manager Agent อนุมัติ (Approval ID + คะแนน) ผ่าน `POST /proposals/:id/auto-approve` · ถ้าไม่สำเร็จ ใบนั้นรอคนกดตามปกติ",
+          "width": 1220,
+          "height": 200,
+          "color": 2
+        }
+      },
+      {
+        "id": "e67317de-daf6-4960-abfb-a7ed8e91a847",
+        "name": "Zone 4: Background",
+        "type": "n8n-nodes-base.stickyNote",
+        "typeVersion": 1,
+        "position": [
+          520,
+          660
+        ],
+        "parameters": {
+          "content": "# 🟦 งานพื้นหลัง\nHeartbeat ทุก 5 นาที (บอก SmartBoss ว่าระบบออนไลน์) · Reject = r ปิดคำขอ ไม่แตะ Google Ads (เหตุผลถูกเก็บไว้ให้ Manager เทียบรอบหน้า)",
+          "width": 2360,
+          "height": 760,
+          "color": 5
+        }
+      },
+      {
+        "id": "05bf2398-8009-4d9a-8b1d-3ed034389cfe",
+        "name": "Zone 5: Write Google Ads",
+        "type": "n8n-nodes-base.stickyNote",
+        "typeVersion": 1,
+        "position": [
+          520,
+          1660
+        ],
+        "parameters": {
+          "content": "# 🟥 n8n ยิง Google Ads (ไม่มี AI)\nl จองคำขอกันรันซ้ำ → อ่านค่าจริง เทียบค่าเดิม (ไม่ตรง → ให้คนตัดสินใหม่) → m ปรับค่าจริง + อ่านยืนยัน · Kill Switch → n แจ้งผล + Audit Log (ใคร/AI ตัวไหนตัดสิน คะแนน ค่าก่อน/หลัง payload_hash) · ทางอัตโนมัติมีการ์ดย้อนกลับ",
+          "width": 5120,
+          "height": 620,
+          "color": 3
+        }
+      }
+    ],
+    "connections": {
+      "Sync 06:00 Trigger": {
+        "main": [
+          [
+            {
+              "node": "Workflow Config",
+              "type": "main",
+              "index": 0
+            }
+          ]
+        ]
+      },
+      "Heartbeat Every 5 Min": {
+        "main": [
+          [
+            {
+              "node": "Workflow Config",
+              "type": "main",
+              "index": 0
+            }
+          ]
+        ]
+      },
+      "Verify Signature": {
+        "main": [
+          [
+            {
+              "node": "Workflow Config",
+              "type": "main",
+              "index": 0
+            }
+          ]
+        ]
+      },
+      "Called By Self (Execute)": {
+        "main": [
+          [
+            {
+              "node": "Workflow Config",
+              "type": "main",
+              "index": 0
+            }
+          ]
+        ]
+      },
+      "Smartboss Webhook": {
+        "main": [
+          [
+            {
+              "node": "Verify Signature",
+              "type": "main",
+              "index": 0
+            }
+          ]
+        ]
+      },
+      "Workflow Config": {
+        "main": [
+          [
+            {
+              "node": "Route sync",
+              "type": "main",
+              "index": 0
+            },
+            {
+              "node": "Route approvals",
+              "type": "main",
+              "index": 0
+            },
+            {
+              "node": "Route google ads",
+              "type": "main",
+              "index": 0
+            }
+          ]
+        ]
+      },
+      "Route sync": {
+        "main": [
+          [
+            {
+              "node": "Sync Settings",
+              "type": "main",
+              "index": 0
+            }
+          ],
+          [
+            {
+              "node": "Send Heartbeat",
+              "type": "main",
+              "index": 0
+            }
+          ]
+        ]
+      },
+      "Sync Settings": {
+        "main": [
+          [
+            {
+              "node": "Sync: Demo Mode?",
+              "type": "main",
+              "index": 0
+            }
+          ]
+        ]
+      },
+      "Sync: Demo Mode?": {
+        "main": [
+          [
+            {
+              "node": "Generate Mock Daily Rows",
+              "type": "main",
+              "index": 0
+            }
+          ],
+          [
+            {
+              "node": "Build GAQL Requests",
+              "type": "main",
+              "index": 0
+            }
+          ]
+        ]
+      },
+      "Build GAQL Requests": {
+        "main": [
+          [
+            {
+              "node": "Fetch Google Ads Data",
+              "type": "main",
+              "index": 0
+            }
+          ]
+        ]
+      },
+      "Fetch Google Ads Data": {
+        "main": [
+          [
+            {
+              "node": "Normalize Google Rows",
+              "type": "main",
+              "index": 0
+            }
+          ]
+        ]
+      },
+      "Generate Mock Daily Rows": {
+        "main": [
+          [
+            {
+              "node": "Compute Campaign KPI",
+              "type": "main",
+              "index": 0
+            }
+          ]
+        ]
+      },
+      "Normalize Google Rows": {
+        "main": [
+          [
+            {
+              "node": "Compute Campaign KPI",
+              "type": "main",
+              "index": 0
+            }
+          ]
+        ]
+      },
+      "Compute Campaign KPI": {
+        "main": [
+          [
+            {
+              "node": "Build Ingest Batches",
+              "type": "main",
+              "index": 0
+            },
+            {
+              "node": "AI Flow Settings",
+              "type": "main",
+              "index": 0
+            }
+          ]
+        ]
+      },
+      "Build Ingest Batches": {
+        "main": [
+          [
+            {
+              "node": "Send Batch To Smartboss",
+              "type": "main",
+              "index": 0
+            }
+          ]
+        ]
+      },
+      "Send Batch To Smartboss": {
+        "main": [
+          [
+            {
+              "node": "Complete Run",
+              "type": "main",
+              "index": 0
+            }
+          ]
+        ]
+      },
+      "AI Flow Settings": {
+        "main": [
+          [
+            {
+              "node": "Check Data Sufficiency",
+              "type": "main",
+              "index": 0
+            }
+          ]
+        ]
+      },
+      "Check Data Sufficiency": {
+        "main": [
+          [
+            {
+              "node": "Data Enough?",
+              "type": "main",
+              "index": 0
+            }
+          ]
+        ]
+      },
+      "Data Enough?": {
+        "main": [
+          [
+            {
+              "node": "Some Campaigns Skipped?",
+              "type": "main",
+              "index": 0
+            }
+          ],
+          [
+            {
+              "node": "Stop: Not Enough Data",
+              "type": "main",
+              "index": 0
+            }
+          ]
+        ]
+      },
+      "Some Campaigns Skipped?": {
+        "main": [
+          [
+            {
+              "node": "Mark Skipped Campaigns",
+              "type": "main",
+              "index": 0
+            },
+            {
+              "node": "Analysis Agent",
+              "type": "main",
+              "index": 0
+            }
+          ],
+          [
+            {
+              "node": "Analysis Agent",
+              "type": "main",
+              "index": 0
+            }
+          ]
+        ]
+      },
+      "OpenAI Model (Analyze)": {
+        "ai_languageModel": [
+          [
+            {
+              "node": "Analysis Agent",
+              "type": "ai_languageModel",
+              "index": 0
+            }
+          ]
+        ]
+      },
+      "Analysis Output Parser": {
+        "ai_outputParser": [
+          [
+            {
+              "node": "Analysis Agent",
+              "type": "ai_outputParser",
+              "index": 0
+            }
+          ]
+        ]
+      },
+      "Analysis Agent": {
+        "main": [
+          [
+            {
+              "node": "Validate Analysis",
+              "type": "main",
+              "index": 0
+            }
+          ]
+        ]
+      },
+      "Validate Analysis": {
+        "main": [
+          [
+            {
+              "node": "Has Findings?",
+              "type": "main",
+              "index": 0
+            }
+          ]
+        ]
+      },
+      "Has Findings?": {
+        "main": [
+          [
+            {
+              "node": "Optimization Agent",
+              "type": "main",
+              "index": 0
+            }
+          ],
+          [
+            {
+              "node": "Stop: No Findings",
+              "type": "main",
+              "index": 0
+            }
+          ]
+        ]
+      },
+      "OpenAI Model (Optimize)": {
+        "ai_languageModel": [
+          [
+            {
+              "node": "Optimization Agent",
+              "type": "ai_languageModel",
+              "index": 0
+            }
+          ]
+        ]
+      },
+      "Drafts Output Parser": {
+        "ai_outputParser": [
+          [
+            {
+              "node": "Optimization Agent",
+              "type": "ai_outputParser",
+              "index": 0
+            }
+          ]
+        ]
+      },
+      "Optimization Agent": {
+        "main": [
+          [
+            {
+              "node": "Fetch Proposal History",
+              "type": "main",
+              "index": 0
+            }
+          ]
+        ]
+      },
+      "Fetch Proposal History": {
+        "main": [
+          [
+            {
+              "node": "Split Drafts",
+              "type": "main",
+              "index": 0
+            }
+          ]
+        ]
+      },
+      "OpenAI Model (Manager)": {
+        "ai_languageModel": [
+          [
+            {
+              "node": "Manager Agent",
+              "type": "ai_languageModel",
+              "index": 0
+            }
+          ]
+        ]
+      },
+      "Manager Output Parser": {
+        "ai_outputParser": [
+          [
+            {
+              "node": "Manager Agent",
+              "type": "ai_outputParser",
+              "index": 0
+            }
+          ]
+        ]
+      },
+      "Split Drafts": {
+        "main": [
+          [
+            {
+              "node": "Manager Agent",
+              "type": "main",
+              "index": 0
+            }
+          ]
+        ]
+      },
+      "Manager Agent": {
+        "main": [
+          [
+            {
+              "node": "Validate Manager Output",
+              "type": "main",
+              "index": 0
+            }
+          ]
+        ]
+      },
+      "Validate Manager Output": {
+        "main": [
+          [
+            {
+              "node": "Route Manager Verdict",
+              "type": "main",
+              "index": 0
+            }
+          ]
+        ]
+      },
+      "Route Manager Verdict": {
+        "main": [
+          [
+            {
+              "node": "Prepare Revision",
+              "type": "main",
+              "index": 0
+            }
+          ],
+          [
+            {
+              "node": "Log: Manager Rejected",
+              "type": "main",
+              "index": 0
+            }
+          ],
+          [
+            {
+              "node": "Apply Business Rules",
+              "type": "main",
+              "index": 0
+            }
+          ]
+        ]
+      },
+      "Prepare Revision": {
+        "main": [
+          [
+            {
+              "node": "Optimization Agent",
+              "type": "main",
+              "index": 0
+            }
+          ]
+        ]
+      },
+      "Apply Business Rules": {
+        "main": [
+          [
+            {
+              "node": "Passed Rules?",
+              "type": "main",
+              "index": 0
+            }
+          ]
+        ]
+      },
+      "Passed Rules?": {
+        "main": [
+          [
+            {
+              "node": "Confident Enough?",
+              "type": "main",
+              "index": 0
+            }
+          ],
+          [
+            {
+              "node": "Log: Rule Rejected",
+              "type": "main",
+              "index": 0
+            }
+          ]
+        ]
+      },
+      "Confident Enough?": {
+        "main": [
+          [
+            {
+              "node": "Create Proposal (Auto)",
+              "type": "main",
+              "index": 0
+            }
+          ],
+          [
+            {
+              "node": "Write Card Text (Luna)",
+              "type": "main",
+              "index": 0
+            }
+          ]
+        ]
+      },
+      "Create Proposal (Auto)": {
+        "main": [
+          [
+            {
+              "node": "Auto Approve (Smartboss)",
+              "type": "main",
+              "index": 0
+            }
+          ]
+        ]
+      },
+      "Auto Approve (Smartboss)": {
+        "main": [
+          [
+            {
+              "node": "Auto Approved?",
+              "type": "main",
+              "index": 0
+            }
+          ]
+        ]
+      },
+      "Auto Approved?": {
+        "main": [
+          [
+            {
+              "node": "Make Execute Event",
+              "type": "main",
+              "index": 0
+            }
+          ],
+          [
+            {
+              "node": "Notify: Fallback To Human",
+              "type": "main",
+              "index": 0
+            }
+          ]
+        ]
+      },
+      "Make Execute Event": {
+        "main": [
+          [
+            {
+              "node": "Run Execute (Auto)",
+              "type": "main",
+              "index": 0
+            }
+          ]
+        ]
+      },
+      "OpenAI Model (Summary)": {
+        "ai_languageModel": [
+          [
+            {
+              "node": "Write Card Text (Luna)",
+              "type": "ai_languageModel",
+              "index": 0
+            }
+          ]
+        ]
+      },
+      "Write Card Text (Luna)": {
+        "main": [
+          [
+            {
+              "node": "Create Proposal (Card)",
+              "type": "main",
+              "index": 0
+            }
+          ]
+        ]
+      },
+      "Route approvals": {
+        "main": [
+          [
+            {
+              "node": "Keep For Learning",
+              "type": "main",
+              "index": 0
+            }
+          ]
+        ]
+      },
+      "Route google ads": {
+        "main": [
+          [
+            {
+              "node": "Kill Switch Off?",
+              "type": "main",
+              "index": 0
+            }
+          ]
+        ]
+      },
+      "Kill Switch Off?": {
+        "main": [
+          [
+            {
+              "node": "Claim Proposal",
+              "type": "main",
+              "index": 0
+            }
+          ],
+          [
+            {
+              "node": "Stop: Kill Switch On",
+              "type": "main",
+              "index": 0
+            }
+          ]
+        ]
+      },
+      "Claim Proposal": {
+        "main": [
+          [
+            {
+              "node": "Build Google Plan",
+              "type": "main",
+              "index": 0
+            }
+          ],
+          [
+            {
+              "node": "Skip: Not Claimed",
+              "type": "main",
+              "index": 0
+            }
+          ]
+        ]
+      },
+      "Build Google Plan": {
+        "main": [
+          [
+            {
+              "node": "Demo Mode?",
+              "type": "main",
+              "index": 0
+            }
+          ]
+        ]
+      },
+      "Demo Mode?": {
+        "main": [
+          [
+            {
+              "node": "Simulate Google Result",
+              "type": "main",
+              "index": 0
+            }
+          ],
+          [
+            {
+              "node": "Needs Current Value?",
+              "type": "main",
+              "index": 0
+            }
+          ]
+        ]
+      },
+      "Needs Current Value?": {
+        "main": [
+          [
+            {
+              "node": "Read Current Value (Google)",
+              "type": "main",
+              "index": 0
+            }
+          ],
+          [
+            {
+              "node": "Resolve Plan And Check Stale",
+              "type": "main",
+              "index": 0
+            }
+          ]
+        ]
+      },
+      "Read Current Value (Google)": {
+        "main": [
+          [
+            {
+              "node": "Resolve Plan And Check Stale",
+              "type": "main",
+              "index": 0
+            }
+          ]
+        ]
+      },
+      "Resolve Plan And Check Stale": {
+        "main": [
+          [
+            {
+              "node": "Is Stale?",
+              "type": "main",
+              "index": 0
+            }
+          ]
+        ]
+      },
+      "Is Stale?": {
+        "main": [
+          [
+            {
+              "node": "Result: Stale",
+              "type": "main",
+              "index": 0
+            }
+          ],
+          [
+            {
+              "node": "Mutate Google Ads",
+              "type": "main",
+              "index": 0
+            }
+          ]
+        ]
+      },
+      "Mutate Google Ads": {
+        "main": [
+          [
+            {
+              "node": "Build Read Back Query",
+              "type": "main",
+              "index": 0
+            }
+          ],
+          [
+            {
+              "node": "Result: Failed",
+              "type": "main",
+              "index": 0
+            }
+          ]
+        ]
+      },
+      "Build Read Back Query": {
+        "main": [
+          [
+            {
+              "node": "Need Read Back?",
+              "type": "main",
+              "index": 0
+            }
+          ]
+        ]
+      },
+      "Need Read Back?": {
+        "main": [
+          [
+            {
+              "node": "Read Back (Google)",
+              "type": "main",
+              "index": 0
+            }
+          ],
+          [
+            {
+              "node": "Result: Applied",
+              "type": "main",
+              "index": 0
+            }
+          ]
+        ]
+      },
+      "Read Back (Google)": {
+        "main": [
+          [
+            {
+              "node": "Check Read Back",
+              "type": "main",
+              "index": 0
+            }
+          ]
+        ]
+      },
+      "Simulate Google Result": {
+        "main": [
+          [
+            {
+              "node": "Collect Success",
+              "type": "main",
+              "index": 0
+            }
+          ]
+        ]
+      },
+      "Check Read Back": {
+        "main": [
+          [
+            {
+              "node": "Collect Success",
+              "type": "main",
+              "index": 0
+            }
+          ]
+        ]
+      },
+      "Result: Applied": {
+        "main": [
+          [
+            {
+              "node": "Collect Success",
+              "type": "main",
+              "index": 0
+            }
+          ]
+        ]
+      },
+      "Result: Stale": {
+        "main": [
+          [
+            {
+              "node": "Collect Not Applied",
+              "type": "main",
+              "index": 0
+            }
+          ]
+        ]
+      },
+      "Result: Failed": {
+        "main": [
+          [
+            {
+              "node": "Collect Not Applied",
+              "type": "main",
+              "index": 0
+            }
+          ]
+        ]
+      },
+      "Collect Success": {
+        "main": [
+          [
+            {
+              "node": "Post Result To Smartboss",
+              "type": "main",
+              "index": 0
+            }
+          ]
+        ]
+      },
+      "Collect Not Applied": {
+        "main": [
+          [
+            {
+              "node": "Post Result To Smartboss",
+              "type": "main",
+              "index": 0
+            }
+          ]
+        ]
+      },
+      "Post Result To Smartboss": {
+        "main": [
+          [
+            {
+              "node": "Build Re-propose Body",
+              "type": "main",
+              "index": 0
+            },
+            {
+              "node": "Auto Applied?",
+              "type": "main",
+              "index": 0
+            }
+          ]
+        ]
+      },
+      "Build Re-propose Body": {
+        "main": [
+          [
+            {
+              "node": "Re-propose To Smartboss",
+              "type": "main",
+              "index": 0
+            }
+          ]
+        ]
+      },
+      "Auto Applied?": {
+        "main": [
+          [
+            {
+              "node": "Build Rollback Proposal",
+              "type": "main",
+              "index": 0
+            }
+          ]
+        ]
+      },
+      "Build Rollback Proposal": {
+        "main": [
+          [
+            {
+              "node": "Can Roll Back?",
+              "type": "main",
+              "index": 0
+            }
+          ]
+        ]
+      },
+      "Can Roll Back?": {
+        "main": [
+          [
+            {
+              "node": "Create Rollback Card",
+              "type": "main",
+              "index": 0
+            }
+          ],
+          [
+            {
+              "node": "Notify Auto Applied + Audit",
+              "type": "main",
+              "index": 0
+            }
+          ]
+        ]
+      },
+      "Create Rollback Card": {
+        "main": [
+          [
+            {
+              "node": "Notify Auto Applied + Audit",
+              "type": "main",
+              "index": 0
+            }
+          ]
+        ]
+      }
+    },
+    "settings": {
+      "executionOrder": "v1",
+      "binaryMode": "separate",
+      "availableInMCP": true,
+      "errorWorkflow": "hk25fW0ksUhnQfDj",
+      "callerPolicy": "workflowsFromSameOwner"
+    },
+    "meta": {
+      "templateCredsSetupCompleted": false
+    },
+    "tags": [],
+    "pinData": {}
+  }
+]

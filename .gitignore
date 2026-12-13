@@ -1,0 +1,50 @@
+# Secrets and local environment files
+.env
+.env.*
+!.env.example
+**/.env
+**/.env.*
+!**/.env.example
+
+# Local API credentials / private keys
+**/*service-account*.json
+**/*service_account*.json
+**/client_secret*.json
+**/credentials.json
+/test/theta-outrider-*.json
+
+# Local databases and mock data
+/smartboss-mock/data/
+*.db
+*.sqlite
+*.sqlite3
+
+# Downloaded reports and exports
+/exports/
+
+# Dependencies and generated output
+**/node_modules/
+__pycache__/
+*.py[cod]
+.pnpm-store/
+coverage/
+dist/
+build/
+
+# Local Claude session settings
+/.claude/settings.local.json
+
+# Logs and temporary files
+*.log
+npm-debug.log*
+pnpm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+*.tmp
+*.temp
+
+# OS and editor files
+.DS_Store
+Thumbs.db
+Desktop.ini
+.idea/

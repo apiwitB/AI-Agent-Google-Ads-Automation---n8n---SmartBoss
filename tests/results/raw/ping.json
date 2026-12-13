@@ -1,0 +1,192 @@
+{
+ "_note": "True dump of execution 1588 from n8n database (tests/dump_from_db.py)",
+ "execution": {
+  "id": "1588",
+  "workflowId": "Nk4HLrDdbDySfY9Z",
+  "mode": "manual",
+  "status": "success",
+  "startedAt": "2026-11-25T09:13:52.293Z",
+  "stoppedAt": "2026-11-25T09:13:52.339Z"
+ },
+ "data": {
+  "version": 1,
+  "startData": {},
+  "resultData": {
+   "runData": {
+    "Smartboss Webhook": [
+     {
+      "startTime": 1795598032311,
+      "executionIndex": 0,
+      "source": [],
+      "hints": [],
+      "executionTime": 1,
+      "executionStatus": "success",
+      "data": {
+       "main": [
+        [
+         {
+          "json": {
+           "headers": {
+            "content-type": "application/json",
+            "x-smartboss-event": "ping",
+            "x-smartboss-timestamp": "1795598025",
+            "x-smartboss-signature": "sha256=f3914b50202383986cd923f1da3c6f6d6dd2ff05ae8ac0161d919310b75b035d"
+           },
+           "query": {},
+           "body": {
+            "event": "ping",
+            "org_id": "MOCK-ORG",
+            "sent_at": "2026-11-25T09:13:45.000Z",
+            "_mock": true,
+            "data": {
+             "message": "MOCK ping"
+            }
+           }
+          },
+          "pairedItem": {
+           "item": 0
+          }
+         }
+        ]
+       ]
+      }
+     }
+    ],
+    "Verify Signature": [
+     {
+      "startTime": 1795598032312,
+      "executionIndex": 1,
+      "source": [
+       {
+        "previousNode": "Smartboss Webhook",
+        "previousNodeOutput": 0,
+        "previousNodeRun": 0
+       }
+      ],
+      "hints": [],
+      "executionTime": 18,
+      "executionStatus": "success",
+      "data": {
+       "main": [
+        [
+         {
+          "json": {
+           "event": "ping",
+           "org_id": "MOCK-ORG",
+           "data": {
+            "message": "MOCK ping"
+           }
+          },
+          "pairedItem": {
+           "item": 0
+          }
+         }
+        ]
+       ]
+      }
+     }
+    ],
+    "Workflow Config": [
+     {
+      "startTime": 1795598032330,
+      "executionIndex": 2,
+      "source": [
+       {
+        "previousNode": "Verify Signature",
+        "previousNodeOutput": 0,
+        "previousNodeRun": 0
+       }
+      ],
+      "hints": [],
+      "executionTime": 3,
+      "executionStatus": "success",
+      "data": {
+       "main": [
+        [
+         {
+          "json": {
+           "event": "ping",
+           "org_id": "MOCK-ORG",
+           "data": {
+            "message": "MOCK ping"
+           },
+           "smartboss_base_url": "https://YOUR-SMARTBOSS-DOMAIN",
+           "customer_id": "",
+           "login_customer_id": "",
+           "ads_api_version": "v26",
+           "confidence_threshold": 80,
+           "max_budget_change_pct": 100,
+           "min_days": 14,
+           "min_conversions": 15,
+           "supported_channel_types": "SEARCH,PERFORMANCE_MAX,SHOPPING,DISPLAY",
+           "kill_switch": false,
+           "trigger_source": "ping",
+           "debug_mode": true,
+           "mock_base_url": "http://localhost:5678/webhook/sb-mock",
+           "mock_scenario": "auto"
+          },
+          "pairedItem": {
+           "item": 0
+          }
+         }
+        ]
+       ]
+      }
+     }
+    ],
+    "Route Trigger": [
+     {
+      "startTime": 1795598032333,
+      "executionIndex": 3,
+      "source": [
+       {
+        "previousNode": "Workflow Config",
+        "previousNodeOutput": 0,
+        "previousNodeRun": 0
+       }
+      ],
+      "hints": [],
+      "executionTime": 6,
+      "executionStatus": "success",
+      "data": {
+       "main": [
+        [],
+        [],
+        [],
+        []
+       ]
+      }
+     }
+    ]
+   },
+   "pinData": {
+    "Smartboss Webhook": [
+     {
+      "json": {
+       "headers": {
+        "content-type": "application/json",
+        "x-smartboss-event": "ping",
+        "x-smartboss-timestamp": "1795598025",
+        "x-smartboss-signature": "sha256=f3914b50202383986cd923f1da3c6f6d6dd2ff05ae8ac0161d919310b75b035d"
+       },
+       "query": {},
+       "body": {
+        "event": "ping",
+        "org_id": "MOCK-ORG",
+        "sent_at": "2026-11-25T09:13:45.000Z",
+        "_mock": true,
+        "data": {
+         "message": "MOCK ping"
+        }
+       }
+      },
+      "pairedItem": {
+       "item": 0
+      }
+     }
+    ]
+   },
+   "lastNodeExecuted": "Route Trigger"
+  }
+ }
+}

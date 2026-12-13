@@ -1,0 +1,128 @@
+{
+ "_note": "True dump of execution 1590 from n8n database (tests/dump_from_db.py)",
+ "execution": {
+  "id": "1590",
+  "workflowId": "Nk4HLrDdbDySfY9Z",
+  "mode": "manual",
+  "status": "error",
+  "startedAt": "2026-11-25T09:14:09.958Z",
+  "stoppedAt": "2026-11-25T09:14:09.999Z"
+ },
+ "data": {
+  "version": 1,
+  "startData": {},
+  "resultData": {
+   "error": {
+    "name": "WrappedExecutionError",
+    "level": "info",
+    "shouldReport": false,
+    "description": null,
+    "tags": {},
+    "lineNumber": 16,
+    "message": "ลายเซ็น webhook ไม่ถูกต้องหรือเก่าเกิน 5 นาที [line 16]",
+    "stack": "WrappedExecutionError: ลายเซ็น webhook ไม่ถูกต้องหรือเก่าเกิน 5 นาที [line 16]\n    at throwExecutionError (/usr/local/lib/node_modules/n8n/node_modules/.pnpm/n8n-nodes-base@file++++home+runner+_work+n8n+n8n+packages+nodes-base/node_modules/n8n-nodes-base/nodes/Code/throw-execution-error.ts:11:9)\n    at JsTaskRunnerSandbox.runCodeAllItems (/usr/local/lib/node_modules/n8n/node_modules/.pnpm/n8n-nodes-base@file++++home+runner+_work+n8n+n8n+packages+nodes-base/node_modules/n8n-nodes-base/nodes/Code/JsTaskRunnerSandbox.ts:46:23)\n    at processTicksAndRejections (node:internal/process/task_queues:104:5)\n    at ExecuteContext.execute (/usr/local/lib/node_modules/n8n/node_modules/.pnpm/n8n-nodes-base@file++++home+runner+_work+n8n+n8n+packages+nodes-base/node_modules/n8n-nodes-base/nodes/Code/Code.node.ts:219:8)\n    at WorkflowExecute.executeNode (/usr/local/lib/node_modules/n8n/node_modules/.pnpm/n8n-core@file++++home+runner+_work+n8n+n8n+packages+core/node_modules/n8n-core/src/execution-engine/workflow-execute.ts:1158:8)\n    at WorkflowExecute.runNode (/usr/local/lib/node_modules/n8n/node_modules/.pnpm/n8n-core@file++++home+runner+_work+n8n+n8n+packages+core/node_modules/n8n-core/src/execution-engine/workflow-execute.ts:1460:11)\n    at /usr/local/lib/node_modules/n8n/node_modules/.pnpm/n8n-core@file++++home+runner+_work+n8n+n8n+packages+core/node_modules/n8n-core/src/execution-engine/workflow-execute.ts:2419:27\n    at /usr/local/lib/node_modules/n8n/node_modules/.pnpm/n8n-core@file++++home+runner+_work+n8n+n8n+packages+core/node_modules/n8n-core/src/execution-engine/workflow-execute.ts:2900:11"
+   },
+   "runData": {
+    "Smartboss Webhook": [
+     {
+      "startTime": 1795598049980,
+      "executionIndex": 0,
+      "source": [],
+      "hints": [],
+      "executionTime": 0,
+      "executionStatus": "success",
+      "data": {
+       "main": [
+        [
+         {
+          "json": {
+           "headers": {
+            "content-type": "application/json",
+            "x-smartboss-event": "proposal.approved",
+            "x-smartboss-timestamp": "1795597433",
+            "x-smartboss-signature": "sha256=9d94115535b3644eb20a3ea097493204e60d302384b0a7c9c674c315ab037c29"
+           },
+           "query": {},
+           "body": {
+            "event": "proposal.approved",
+            "org_id": "MOCK-ORG",
+            "sent_at": "2026-11-25T09:13:53.000Z",
+            "_mock": true,
+            "data": {
+             "id": "MOCK-P-OLD",
+             "code": "MOCK-2569-0001",
+             "type": "set_campaign_budget",
+             "customer_id": "0000000000"
+            }
+           }
+          },
+          "pairedItem": {
+           "item": 0
+          }
+         }
+        ]
+       ]
+      }
+     }
+    ],
+    "Verify Signature": [
+     {
+      "startTime": 1795598049981,
+      "executionIndex": 1,
+      "source": [
+       {
+        "previousNode": "Smartboss Webhook",
+        "previousNodeOutput": 0,
+        "previousNodeRun": 0
+       }
+      ],
+      "hints": [],
+      "executionTime": 18,
+      "executionStatus": "error",
+      "error": {
+       "name": "WrappedExecutionError",
+       "level": "info",
+       "shouldReport": false,
+       "description": null,
+       "tags": {},
+       "lineNumber": 16,
+       "message": "ลายเซ็น webhook ไม่ถูกต้องหรือเก่าเกิน 5 นาที [line 16]",
+       "stack": "WrappedExecutionError: ลายเซ็น webhook ไม่ถูกต้องหรือเก่าเกิน 5 นาที [line 16]\n    at throwExecutionError (/usr/local/lib/node_modules/n8n/node_modules/.pnpm/n8n-nodes-base@file++++home+runner+_work+n8n+n8n+packages+nodes-base/node_modules/n8n-nodes-base/nodes/Code/throw-execution-error.ts:11:9)\n    at JsTaskRunnerSandbox.runCodeAllItems (/usr/local/lib/node_modules/n8n/node_modules/.pnpm/n8n-nodes-base@file++++home+runner+_work+n8n+n8n+packages+nodes-base/node_modules/n8n-nodes-base/nodes/Code/JsTaskRunnerSandbox.ts:46:23)\n    at processTicksAndRejections (node:internal/process/task_queues:104:5)\n    at ExecuteContext.execute (/usr/local/lib/node_modules/n8n/node_modules/.pnpm/n8n-nodes-base@file++++home+runner+_work+n8n+n8n+packages+nodes-base/node_modules/n8n-nodes-base/nodes/Code/Code.node.ts:219:8)\n    at WorkflowExecute.executeNode (/usr/local/lib/node_modules/n8n/node_modules/.pnpm/n8n-core@file++++home+runner+_work+n8n+n8n+packages+core/node_modules/n8n-core/src/execution-engine/workflow-execute.ts:1158:8)\n    at WorkflowExecute.runNode (/usr/local/lib/node_modules/n8n/node_modules/.pnpm/n8n-core@file++++home+runner+_work+n8n+n8n+packages+core/node_modules/n8n-core/src/execution-engine/workflow-execute.ts:1460:11)\n    at /usr/local/lib/node_modules/n8n/node_modules/.pnpm/n8n-core@file++++home+runner+_work+n8n+n8n+packages+core/node_modules/n8n-core/src/execution-engine/workflow-execute.ts:2419:27\n    at /usr/local/lib/node_modules/n8n/node_modules/.pnpm/n8n-core@file++++home+runner+_work+n8n+n8n+packages+core/node_modules/n8n-core/src/execution-engine/workflow-execute.ts:2900:11"
+      }
+     }
+    ]
+   },
+   "pinData": {
+    "Smartboss Webhook": [
+     {
+      "json": {
+       "headers": {
+        "content-type": "application/json",
+        "x-smartboss-event": "proposal.approved",
+        "x-smartboss-timestamp": "1795597433",
+        "x-smartboss-signature": "sha256=9d94115535b3644eb20a3ea097493204e60d302384b0a7c9c674c315ab037c29"
+       },
+       "query": {},
+       "body": {
+        "event": "proposal.approved",
+        "org_id": "MOCK-ORG",
+        "sent_at": "2026-11-25T09:13:53.000Z",
+        "_mock": true,
+        "data": {
+         "id": "MOCK-P-OLD",
+         "code": "MOCK-2569-0001",
+         "type": "set_campaign_budget",
+         "customer_id": "0000000000"
+        }
+       }
+      },
+      "pairedItem": {
+       "item": 0
+      }
+     }
+    ]
+   },
+   "lastNodeExecuted": "Verify Signature"
+  }
+ }
+}

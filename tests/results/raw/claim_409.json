@@ -1,0 +1,353 @@
+{
+ "_note": "True dump of execution 1585 from n8n database (tests/dump_from_db.py)",
+ "execution": {
+  "id": "1585",
+  "workflowId": "Nk4HLrDdbDySfY9Z",
+  "mode": "manual",
+  "status": "success",
+  "startedAt": "2026-11-25T09:13:26.159Z",
+  "stoppedAt": "2026-11-25T09:13:26.404Z"
+ },
+ "data": {
+  "version": 1,
+  "startData": {},
+  "resultData": {
+   "runData": {
+    "Smartboss Webhook": [
+     {
+      "startTime": 1795598006194,
+      "executionIndex": 0,
+      "source": [],
+      "hints": [],
+      "executionTime": 1,
+      "executionStatus": "success",
+      "data": {
+       "main": [
+        [
+         {
+          "json": {
+           "headers": {
+            "content-type": "application/json",
+            "x-smartboss-event": "proposal.approved",
+            "x-smartboss-timestamp": "1795598001",
+            "x-smartboss-signature": "sha256=d53f02d9671822fff3bc5f11bb3fd702cb61ace4f929954ecff2941ef32cc9ea"
+           },
+           "query": {},
+           "body": {
+            "event": "proposal.approved",
+            "org_id": "MOCK-ORG",
+            "sent_at": "2026-11-25T09:13:21.000Z",
+            "_mock": true,
+            "data": {
+             "id": "MOCK-P-409-0004",
+             "code": "MOCK-2569-0001",
+             "type": "set_campaign_budget",
+             "customer_id": "0000000000"
+            }
+           }
+          },
+          "pairedItem": {
+           "item": 0
+          }
+         }
+        ]
+       ]
+      }
+     }
+    ],
+    "Verify Signature": [
+     {
+      "startTime": 1795598006196,
+      "executionIndex": 1,
+      "source": [
+       {
+        "previousNode": "Smartboss Webhook",
+        "previousNodeOutput": 0,
+        "previousNodeRun": 0
+       }
+      ],
+      "hints": [],
+      "executionTime": 23,
+      "executionStatus": "success",
+      "data": {
+       "main": [
+        [
+         {
+          "json": {
+           "event": "proposal.approved",
+           "org_id": "MOCK-ORG",
+           "data": {
+            "id": "MOCK-P-409-0004",
+            "code": "MOCK-2569-0001",
+            "type": "set_campaign_budget",
+            "customer_id": "0000000000"
+           }
+          },
+          "pairedItem": {
+           "item": 0
+          }
+         }
+        ]
+       ]
+      }
+     }
+    ],
+    "Workflow Config": [
+     {
+      "startTime": 1795598006220,
+      "executionIndex": 2,
+      "source": [
+       {
+        "previousNode": "Verify Signature",
+        "previousNodeOutput": 0,
+        "previousNodeRun": 0
+       }
+      ],
+      "hints": [],
+      "executionTime": 4,
+      "executionStatus": "success",
+      "data": {
+       "main": [
+        [
+         {
+          "json": {
+           "event": "proposal.approved",
+           "org_id": "MOCK-ORG",
+           "data": {
+            "id": "MOCK-P-409-0004",
+            "code": "MOCK-2569-0001",
+            "type": "set_campaign_budget",
+            "customer_id": "0000000000"
+           },
+           "smartboss_base_url": "https://YOUR-SMARTBOSS-DOMAIN",
+           "customer_id": "",
+           "login_customer_id": "",
+           "ads_api_version": "v26",
+           "confidence_threshold": 80,
+           "max_budget_change_pct": 100,
+           "min_days": 14,
+           "min_conversions": 15,
+           "supported_channel_types": "SEARCH,PERFORMANCE_MAX,SHOPPING,DISPLAY",
+           "kill_switch": false,
+           "trigger_source": "proposal.approved",
+           "debug_mode": true,
+           "mock_base_url": "http://localhost:5678/webhook/sb-mock",
+           "mock_scenario": "human"
+          },
+          "pairedItem": {
+           "item": 0
+          }
+         }
+        ]
+       ]
+      }
+     }
+    ],
+    "Route Trigger": [
+     {
+      "startTime": 1795598006224,
+      "executionIndex": 3,
+      "source": [
+       {
+        "previousNode": "Workflow Config",
+        "previousNodeOutput": 0,
+        "previousNodeRun": 0
+       }
+      ],
+      "hints": [],
+      "executionTime": 5,
+      "executionStatus": "success",
+      "data": {
+       "main": [
+        [],
+        [],
+        [
+         {
+          "json": {
+           "event": "proposal.approved",
+           "org_id": "MOCK-ORG",
+           "data": {
+            "id": "MOCK-P-409-0004",
+            "code": "MOCK-2569-0001",
+            "type": "set_campaign_budget",
+            "customer_id": "0000000000"
+           },
+           "smartboss_base_url": "https://YOUR-SMARTBOSS-DOMAIN",
+           "customer_id": "",
+           "login_customer_id": "",
+           "ads_api_version": "v26",
+           "confidence_threshold": 80,
+           "max_budget_change_pct": 100,
+           "min_days": 14,
+           "min_conversions": 15,
+           "supported_channel_types": "SEARCH,PERFORMANCE_MAX,SHOPPING,DISPLAY",
+           "kill_switch": false,
+           "trigger_source": "proposal.approved",
+           "debug_mode": true,
+           "mock_base_url": "http://localhost:5678/webhook/sb-mock",
+           "mock_scenario": "human"
+          },
+          "pairedItem": {
+           "item": 0
+          }
+         }
+        ],
+        []
+       ]
+      }
+     }
+    ],
+    "Claim Proposal": [
+     {
+      "startTime": 1795598006229,
+      "executionIndex": 4,
+      "source": [
+       {
+        "previousNode": "Route Trigger",
+        "previousNodeOutput": 2,
+        "previousNodeRun": 0
+       }
+      ],
+      "hints": [],
+      "executionTime": 139,
+      "executionStatus": "success",
+      "data": {
+       "main": [
+        [],
+        [
+         {
+          "json": {
+           "event": "proposal.approved",
+           "org_id": "MOCK-ORG",
+           "data": {
+            "id": "MOCK-P-409-0004",
+            "code": "MOCK-2569-0001",
+            "type": "set_campaign_budget",
+            "customer_id": "0000000000"
+           },
+           "smartboss_base_url": "https://YOUR-SMARTBOSS-DOMAIN",
+           "customer_id": "",
+           "login_customer_id": "",
+           "ads_api_version": "v26",
+           "confidence_threshold": 80,
+           "max_budget_change_pct": 100,
+           "min_days": 14,
+           "min_conversions": 15,
+           "supported_channel_types": "SEARCH,PERFORMANCE_MAX,SHOPPING,DISPLAY",
+           "kill_switch": false,
+           "trigger_source": "proposal.approved",
+           "debug_mode": true,
+           "mock_base_url": "http://localhost:5678/webhook/sb-mock",
+           "mock_scenario": "human",
+           "error": {
+            "message": "409 - \"{\\\"ok\\\":false,\\\"error\\\":\\\"[MOCK] คำขอนี้ถูกจองไปแล้ว หรือหมดอายุ ห้ามยิง\\\",\\\"id\\\":\\\"MOCK-P-409-0004\\\",\\\"_mock\\\":true,\\\"_mock_note\\\":\\\"ข้อมูลจำลอง (MOCK) จาก Smartboss Ads - Mock API ไม่ใช่ข้อมูลจริง\\\",\\\"_mock_scenario\\\":\\\"human\\\"}\"",
+            "name": "AxiosError",
+            "stack": "AxiosError: Request failed with status code 409\n    at settle (/usr/local/lib/node_modules/n8n/node_modules/.pnpm/axios@1.20.0_debug@4.4.3_supports-color@8.1.1__supports-color@8.1.1/node_modules/axios/dist/node/axios.cjs:2530:12)\n    at RedirectableRequest.handleResponse (/usr/local/lib/node_modules/n8n/node_modules/.pnpm/axios@1.20.0_debug@4.4.3_supports-color@8.1.1__supports-color@8.1.1/node_modules/axios/dist/node/axios.cjs:4731:9)\n    at RedirectableRequest.emit (node:events:526:24)\n    at RedirectableRequest._processResponse (/usr/local/lib/node_modules/n8n/node_modules/.pnpm/follow-redirects@1.16.1_debug@4.4.3_supports-color@8.1.1_/node_modules/follow-redirects/index.js:433:10)\n    at ClientRequest.RedirectableRequest._onNativeResponse (/usr/local/lib/node_modules/n8n/node_modules/.pnpm/follow-redirects@1.16.1_debug@4.4.3_supports-color@8.1.1_/node_modules/follow-redirects/index.js:109:12)\n    at ClientRequest.wrapper (node:events:639:12)\n    at ClientRequest.emit (node:events:514:20)\n    at HTTPParser.parserOnIncomingClient (node:_http_client:1002:27)\n    at HTTPParser.parserOnHeadersComplete (node:_http_common:125:17)\n    at Socket.socketOnData (node:_http_client:837:22)\n    at Axios.request (/usr/local/lib/node_modules/n8n/node_modules/.pnpm/axios@1.20.0_debug@4.4.3_supports-color@8.1.1__supports-color@8.1.1/node_modules/axios/dist/node/axios.cjs:6308:43)\n    at processTicksAndRejections (node:internal/process/task_queues:104:5)\n    at requestWithResponseLimit (/usr/local/lib/node_modules/n8n/node_modules/.pnpm/@n8n+backend-network@file++++home+runner+_work+n8n+n8n+packages+@n8n+backend-network/node_modules/@n8n/backend-network/src/http/axios/invoke.ts:52:10)\n    at invokeWithChallengeAuth (/usr/local/lib/node_modules/n8n/node_modules/.pnpm/@n8n+backend-network@file++++home+runner+_work+n8n+n8n+packages+@n8n+backend-network/node_modules/@n8n/backend-network/src/http/axios/invoke.ts:30:10)\n    at invokeAxios (/usr/local/lib/node_modules/n8n/node_modules/.pnpm/@n8n+backend-network@file++++home+runner+_work+n8n+n8n+packages+@n8n+backend-network/node_modules/@n8n/backend-network/src/http/axios/invoke.ts:10:10)\n    at sendLegacyRequest (/usr/local/lib/node_modules/n8n/node_modules/.pnpm/@n8n+backend-network@file++++home+runner+_work+n8n+n8n+packages+@n8n+backend-network/node_modules/@n8n/backend-network/src/http/legacy-request.ts:101:6)\n    at executeLegacyRequest (/usr/local/lib/node_modules/n8n/node_modules/.pnpm/@n8n+backend-network@file++++home+runner+_work+n8n+n8n+packages+@n8n+backend-network/node_modules/@n8n/backend-network/src/http/legacy-request.ts:56:10)\n    at Object.requestLegacy (/usr/local/lib/node_modules/n8n/node_modules/.pnpm/@n8n+backend-network@file++++home+runner+_work+n8n+n8n+packages+@n8n+backend-network/node_modules/@n8n/backend-network/src/http/outbound-http.ts:228:13)\n    at proxyRequestToAxios (/usr/local/lib/node_modules/n8n/node_modules/.pnpm/n8n-core@file++++home+runner+_work+n8n+n8n+packages+core/node_modules/n8n-core/src/execution-engine/node-execution-context/utils/request-helpers/legacy-request-adapter.ts:28:9)\n    at Object.request (/usr/local/lib/node_modules/n8n/node_modules/.pnpm/n8n-core@file++++home+runner+_work+n8n+n8n+packages+core/node_modules/n8n-core/src/execution-engine/node-execution-context/utils/request-helpers/factory.ts:179:11)",
+            "code": "ERR_BAD_REQUEST",
+            "status": 409
+           },
+           "details": {
+            "message": "Your request is invalid or could not be processed by the service",
+            "description": "[MOCK] คำขอนี้ถูกจองไปแล้ว หรือหมดอายุ ห้ามยิง",
+            "httpCode": "409",
+            "body": {
+             "ok": false,
+             "error": "[MOCK] คำขอนี้ถูกจองไปแล้ว หรือหมดอายุ ห้ามยิง",
+             "id": "MOCK-P-409-0004",
+             "_mock": true,
+             "_mock_note": "ข้อมูลจำลอง (MOCK) จาก Smartboss Ads - Mock API ไม่ใช่ข้อมูลจริง",
+             "_mock_scenario": "human"
+            },
+            "context": {
+             "itemIndex": 0
+            }
+           }
+          },
+          "pairedItem": {
+           "item": 0
+          }
+         }
+        ]
+       ]
+      }
+     }
+    ],
+    "Log Claim Refused": [
+     {
+      "startTime": 1795598006368,
+      "executionIndex": 5,
+      "source": [
+       {
+        "previousNode": "Claim Proposal",
+        "previousNodeOutput": 1,
+        "previousNodeRun": 0
+       }
+      ],
+      "hints": [],
+      "executionTime": 36,
+      "executionStatus": "success",
+      "data": {
+       "main": [
+        [
+         {
+          "json": {
+           "event": "claim_refused",
+           "source": "human",
+           "proposal_id": "MOCK-P-409-0004",
+           "campaign_id": null,
+           "campaign_name": null,
+           "before_amount": null,
+           "after_amount": null,
+           "confidence": null,
+           "decided_by": null,
+           "status": "not_executed",
+           "note": "claim ไม่สำเร็จ → ไม่แตะ Google Ads: {\"message\":\"409 - \\\"{\\\\\\\"ok\\\\\\\":false,\\\\\\\"error\\\\\\\":\\\\\\\"[MOCK] คำขอนี้ถูกจองไปแล้ว หรือหมดอายุ ห้ามยิง\\\\\\\",\\\\\\\"id\\\\\\\":\\\\\\\"MOCK-P-409-0004\\\\\\\",\\\\\\\"_mock\\\\\\\":true,\\\\\\\"_mock_note\\\\\\\":\\\\\\\"ข้อมูลจำลอง (MOCK) จาก Smartboss Ads - Mock API ไม่ใช่ข้อมูลจริง\\\\\\\",\\\\\\\"_mock_scenario\\\\\\\":\\\\\\\"human\\\\\\\"}\\\"\",\"name\":\"AxiosError\",\"stack\":\"AxiosError: Request failed with status code 409\\n    at settle (/usr/local/lib/node_modules/n8n/node_modules/.pnpm/axios@1.20.0_debug@4.4.3_supports-color@8.1.1__supports-color@8.1.1/node_modules/axios/dist/node/axios.cjs:2530:12)\\n    at RedirectableRequest.handleResponse (/usr/local/lib/node_modules/n8n/node_modules/.pnpm/axios@1.20.0_debug@4.4.3_supports-color@8.1.1__supports-color@8.1.1/node_modules/axios/dist/node/axios.cjs:4731:9)\\n    at RedirectableRequest.emit (node:events:526:24)\\n    at RedirectableRequest._processResponse (/usr/local/lib/node_modules/n8n/node_modules/.pnpm/follow-redirects@1.16.1_debug@4.4.3_supports-color@8.1.1_/node_modules/follow-redirects/index.js:433:10)\\n    at ClientRequest.RedirectableRequest._onNativeResponse (/usr/local/lib/node_modules/n8n/node_modules/.pnpm/follow-redirects@1.16.1_debug@4.4.3_supports-color@8.1.1_/node_modules/follow-redirects/index.js:109:12)\\n    at ClientRequest.wrapper (node:events:639:12)\\n    at ClientRequest.emit (node:events:514:20)\\n    at HTTPParser.parserOnIncomingClient (node:_http_client:1002:27)\\n    at HTTPParser.parserOnHeadersComplete (node:_http_common:125:17)\\n    at Socket.socketOnData (node:_http_client:837:22)\\n    at Axios.request (/usr/local/lib/node_modules/n8n/node_modules/.pnpm/axios@1.20.0_debug@4.4.3_supports-color@8.1.1__supports-color@8.1.1/node_modules/axios/dist/node/axios.cjs:6308:43)\\n    at processTicksAndRejections (node:internal/process/task_queues:104:5)\\n    at requestWithResponseLimit (/usr/local/lib/node_modules/n8n/node_modules/.pnpm/@n8n+backend-network@file++++home+runner+_work+n8n+n8n+packages+@n8n+backend-network/node_modules/@n8n/backend-network/src/http/axios/invoke.ts:52:10)\\n    at invokeWithChallengeAuth (/usr/local/lib/node_modules/n8n/node_modules/.pnpm/@n8n+backend-network@file++++home+runner+_work+n8n+n8n+packages+@n8n+backend-network/node_modules/@n8n/backend-network/src/http/axios/invoke.ts:30:10)\\n    at invokeAxios (/usr/local/lib/node_modules/n8n/node_modules/.pnpm/@n8n+backend-network@file++++home+runner+_work+n8n+n8n+packages+@n8n+backend-network/node_modules/@n8n/backend-network/src/http/axios/invoke.ts:10:10)\\n    at sendLegacyRequest (/usr/local/lib/node_modules/n8n/node_modules/.pnpm/@n8n+backend-network@file++++home+runner+_work+n8n+n8n+packages+@n8n+backend-network/node_modules/@n8n/backend-network/src/http/legacy-request.ts:101:6)\\n    at executeLegacyRequest (/usr/local/lib/node_modules/n8n/node_modules/.pnpm/@n8n+backend-network@file++++home+runner+_work+n8n+n8n+packages+@n8n+backend-network/node_modules/@n8n/backend-network/src/http/legacy-request.ts:56:10)\\n    at Object.requestLegacy (/usr/local/lib/node_modules/n8n/node_modules/.pnpm/@n8n+backend-network@file++++home+runner+_work+n8n+n8n+packages+@n8n+backend-network/node_modules/@n8n/backend-network/src/http/outbound-http.ts:228:13)\\n    at proxyRequestToAxios (/usr/local/lib/node_modules/n8n/node_modules/.pnpm/n8n-core@file++++home+runner+_work+n8n+n8n+packages+core/node_modules/n8n-core/src/execution-engine/node-execution-context/utils/request-helpers/legacy-request-adapter.ts:28:9)\\n    at Object.request (/usr/local/lib/node_modules/n8n/node_modules/.pnpm/n8n-core@file++++home+runner+_work+n8n+n8n+packages+core/node_modules/n8n-core/src/execution-engine/node-execution-context/utils/request-helpers/factory.ts:179:11)\",\"code\":\"ERR_BAD_REQUEST\",\"status\":409}",
+           "is_mock": true,
+           "id": 84,
+           "createdAt": "2026-11-25T09:13:26.394Z",
+           "updatedAt": "2026-11-25T09:13:26.394Z"
+          },
+          "pairedItem": {
+           "item": 0
+          }
+         }
+        ]
+       ]
+      }
+     }
+    ]
+   },
+   "pinData": {
+    "Smartboss Webhook": [
+     {
+      "json": {
+       "headers": {
+        "content-type": "application/json",
+        "x-smartboss-event": "proposal.approved",
+        "x-smartboss-timestamp": "1795598001",
+        "x-smartboss-signature": "sha256=d53f02d9671822fff3bc5f11bb3fd702cb61ace4f929954ecff2941ef32cc9ea"
+       },
+       "query": {},
+       "body": {
+        "event": "proposal.approved",
+        "org_id": "MOCK-ORG",
+        "sent_at": "2026-11-25T09:13:21.000Z",
+        "_mock": true,
+        "data": {
+         "id": "MOCK-P-409-0004",
+         "code": "MOCK-2569-0001",
+         "type": "set_campaign_budget",
+         "customer_id": "0000000000"
+        }
+       }
+      },
+      "pairedItem": {
+       "item": 0
+      }
+     }
+    ]
+   },
+   "lastNodeExecuted": "Log Claim Refused"
+  }
+ }
+}

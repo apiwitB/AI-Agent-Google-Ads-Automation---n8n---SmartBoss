@@ -1,0 +1,4 @@
+data/
+*.md
+start-mock.ps1
+test.js

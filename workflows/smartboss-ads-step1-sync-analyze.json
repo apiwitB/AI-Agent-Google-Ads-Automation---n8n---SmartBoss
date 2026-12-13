@@ -1,0 +1,989 @@
+{
+  "name": "Smartboss Ads - Step 1 Sync + Analyze",
+  "nodes": [
+    {
+      "id": "4e0ef49c-fdad-a997-2a90-f13e03a81dd0",
+      "name": "Manual Run",
+      "type": "n8n-nodes-base.manualTrigger",
+      "typeVersion": 1,
+      "position": [
+        0,
+        200
+      ],
+      "parameters": {}
+    },
+    {
+      "id": "4977dfd1-1adb-e7ce-07cd-fb7ae838567c",
+      "name": "Daily 06:00",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.2,
+      "position": [
+        0,
+        400
+      ],
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "triggerAtHour": 6
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "6ebfd7fc-a7d3-5222-feb1-a4345c6d6a66",
+      "name": "Pipeline Config",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        220,
+        300
+      ],
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "c0",
+              "name": "smartboss_base_url",
+              "value": "http://smartboss-mock:8080",
+              "type": "string"
+            },
+            {
+              "id": "c1",
+              "name": "customer_id",
+              "value": "",
+              "type": "string"
+            },
+            {
+              "id": "c2",
+              "name": "login_customer_id",
+              "value": "",
+              "type": "string"
+            },
+            {
+              "id": "c3",
+              "name": "ads_api_version",
+              "value": "v26",
+              "type": "string"
+            },
+            {
+              "id": "c4",
+              "name": "run_sync",
+              "value": true,
+              "type": "boolean"
+            },
+            {
+              "id": "c5",
+              "name": "enable_google",
+              "value": true,
+              "type": "boolean"
+            },
+            {
+              "id": "c6",
+              "name": "sync_days",
+              "value": 60,
+              "type": "number"
+            },
+            {
+              "id": "c7",
+              "name": "analysis_days",
+              "value": 30,
+              "type": "number"
+            },
+            {
+              "id": "c8",
+              "name": "primary_kpi",
+              "value": "auto",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      }
+    },
+    {
+      "id": "783e61aa-cbda-ac68-81c4-627e50447bb0",
+      "name": "Run Context",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        440,
+        300
+      ],
+      "parameters": {
+        "jsCode": "// คำนวณช่วงวันที่ (เวลาไทย นับถึงเมื่อวาน) และตรวจค่าที่จำเป็น\nconst cfg = $('Pipeline Config').first().json;\nconst customer_id = String(cfg.customer_id || '').replace(/-/g, '');\nif (!/^\\d{10}$/.test(customer_id)) throw new Error('ใส่ customer_id 10 หลักใน Pipeline Config ก่อน');\nconst syncDays = Math.max(1, Number(cfg.sync_days) || 60);\nconst analysisDays = Math.max(1, Number(cfg.analysis_days) || 30);\nconst today = $now.setZone('Asia/Bangkok').startOf('day');\nconst d = n => today.minus({ days: n }).toFormat('yyyy-MM-dd');\nreturn [{ json: {\n  customer_id,\n  login_customer_id: String(cfg.login_customer_id || '').replace(/-/g, ''),\n  sync_from: d(syncDays), sync_to: d(1),\n  analysis_from: d(analysisDays), analysis_to: d(1),\n  // ช่วงเทียบ = analysis_days ก่อนหน้า ต้องมีข้อมูลด้วย จึงควรตั้ง sync_days >= analysis_days * 2\n  comparison_covered: syncDays >= analysisDays * 2,\n  started_at: $now.toISO()\n} }];"
+      }
+    },
+    {
+      "id": "04fbc9de-7541-56e8-942b-779065f86790",
+      "name": "Run Sync?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        660,
+        300
+      ],
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "rs",
+              "leftValue": "={{ $('Pipeline Config').first().json.run_sync }}",
+              "rightValue": true,
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      }
+    },
+    {
+      "id": "596f27c7-cf5f-e65a-9f72-32cd6c28ca3e",
+      "name": "Google Ads Enabled?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        880,
+        120
+      ],
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "ge",
+              "leftValue": "={{ $('Pipeline Config').first().json.enable_google }}",
+              "rightValue": true,
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      }
+    },
+    {
+      "id": "42198649-93cf-1d50-ae84-072195f8861c",
+      "name": "Fetch Account",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.4,
+      "position": [
+        1100,
+        120
+      ],
+      "parameters": {
+        "method": "POST",
+        "url": "=https://googleads.googleapis.com/{{ $('Pipeline Config').first().json.ads_api_version }}/customers/{{ $('Run Context').first().json.customer_id }}/googleAds:searchStream",
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "googleApi",
+        "sendHeaders": true,
+        "specifyHeaders": "json",
+        "jsonHeaders": "={{ JSON.stringify($('Run Context').first().json.login_customer_id ? { 'login-customer-id': $('Run Context').first().json.login_customer_id } : {}) }}",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ query: \"SELECT customer.id, customer.descriptive_name, customer.currency_code, customer.time_zone FROM customer\".replace('{FROM}', $('Run Context').first().json.sync_from).replace('{TO}', $('Run Context').first().json.sync_to) }) }}",
+        "options": {}
+      },
+      "alwaysOutputData": true
+    },
+    {
+      "id": "aa82b573-2b85-01bd-df1f-45e0c988f2ce",
+      "name": "Map Account",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1320,
+        120
+      ],
+      "parameters": {
+        "jsCode": "const r = $input.all().flatMap(i => i.json.results || [])[0];\nif (!r) throw new Error('อ่านข้อมูลบัญชีจาก Google Ads ไม่ได้');\nreturn [{ json: { accounts: [{ customer_id: String(r.customer.id), name: r.customer.descriptiveName || null, currency_code: r.customer.currencyCode || null, time_zone: r.customer.timeZone || null }] } }];"
+      }
+    },
+    {
+      "id": "0cd94855-b52c-8a0b-1fa5-a863ee29ee61",
+      "name": "Send Account",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.4,
+      "position": [
+        1540,
+        120
+      ],
+      "parameters": {
+        "method": "POST",
+        "url": "={{ $('Pipeline Config').first().json.smartboss_base_url }}/api/agent/ads/accounts",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify($json) }}",
+        "options": {}
+      },
+      "credentials": {
+        "httpHeaderAuth": {
+          "name": "Smartboss Ads API"
+        }
+      }
+    },
+    {
+      "id": "67b25ef1-1cc0-4359-7e96-e16cc1e88388",
+      "name": "Fetch Campaign Daily",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.4,
+      "position": [
+        1760,
+        120
+      ],
+      "parameters": {
+        "method": "POST",
+        "url": "=https://googleads.googleapis.com/{{ $('Pipeline Config').first().json.ads_api_version }}/customers/{{ $('Run Context').first().json.customer_id }}/googleAds:searchStream",
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "googleApi",
+        "sendHeaders": true,
+        "specifyHeaders": "json",
+        "jsonHeaders": "={{ JSON.stringify($('Run Context').first().json.login_customer_id ? { 'login-customer-id': $('Run Context').first().json.login_customer_id } : {}) }}",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ query: \"SELECT campaign.id, campaign.name, campaign.status, campaign.advertising_channel_type, campaign.primary_status, campaign.bidding_strategy_type, campaign_budget.amount_micros, segments.date, metrics.impressions, metrics.clicks, metrics.cost_micros, metrics.conversions, metrics.conversions_value, metrics.search_impression_share, metrics.search_budget_lost_impression_share, metrics.search_rank_lost_impression_share, metrics.top_impression_percentage, metrics.absolute_top_impression_percentage FROM campaign WHERE segments.date BETWEEN '{FROM}' AND '{TO}'\".replace('{FROM}', $('Run Context').first().json.sync_from).replace('{TO}', $('Run Context').first().json.sync_to) }) }}",
+        "options": {}
+      },
+      "alwaysOutputData": true,
+      "executeOnce": true
+    },
+    {
+      "id": "ad0a41d9-4ff4-91ab-0db4-16ee2bd6bf68",
+      "name": "Map Campaign Rows",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1980,
+        120
+      ],
+      "parameters": {
+        "jsCode": "const cid = $('Run Context').first().json.customer_id;\nconst res = $input.all().flatMap(i => Array.isArray(i.json.results) ? i.json.results : []);\nconst n = v => (v === undefined || v === null ? 0 : Number(v));\nconst nn = v => (v === undefined || v === null ? null : Number(v));\nconst s = v => (v === undefined || v === null ? null : String(v));\nconst rows = res.map(r => ({\n    campaign_id: s(r.campaign?.id), name: s(r.campaign?.name), status: s(r.campaign?.status), channel_type: s(r.campaign?.advertisingChannelType),\n    primary_status: s(r.campaign?.primaryStatus), bidding_strategy_type: s(r.campaign?.biddingStrategyType),\n    daily_budget_micros: nn(r.campaignBudget?.amountMicros), date: r.segments?.date,\n    impressions: n(r.metrics?.impressions), clicks: n(r.metrics?.clicks), cost_micros: n(r.metrics?.costMicros),\n    conversions: n(r.metrics?.conversions), conversions_value: n(r.metrics?.conversionsValue),\n    search_impr_share: nn(r.metrics?.searchImpressionShare), search_budget_lost_is: nn(r.metrics?.searchBudgetLostImpressionShare),\n    search_rank_lost_is: nn(r.metrics?.searchRankLostImpressionShare), top_impr_pct: nn(r.metrics?.topImpressionPercentage),\n    abs_top_impr_pct: nn(r.metrics?.absoluteTopImpressionPercentage)\n  }));\n// แบ่งส่งครั้งละไม่เกิน 5,000 แถว (ข้อจำกัดของ Smartboss)\nconst out = [];\nfor (let i = 0; i < rows.length; i += 5000) out.push({ json: { customer_id: cid, rows: rows.slice(i, i + 5000) } });\nreturn out.length ? out : [{ json: { customer_id: cid, rows: [] } }];"
+      }
+    },
+    {
+      "id": "4c032396-3654-c6b5-ed53-5bf1ecd0645d",
+      "name": "Send Campaign Rows",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.4,
+      "position": [
+        2200,
+        120
+      ],
+      "parameters": {
+        "method": "POST",
+        "url": "={{ $('Pipeline Config').first().json.smartboss_base_url }}/api/agent/ads/ingest/campaigns",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify($json) }}",
+        "options": {}
+      },
+      "credentials": {
+        "httpHeaderAuth": {
+          "name": "Smartboss Ads API"
+        }
+      }
+    },
+    {
+      "id": "1e7a2681-5138-4466-5347-bf2253772fb9",
+      "name": "Fetch Ad Group Daily",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.4,
+      "position": [
+        2420,
+        120
+      ],
+      "parameters": {
+        "method": "POST",
+        "url": "=https://googleads.googleapis.com/{{ $('Pipeline Config').first().json.ads_api_version }}/customers/{{ $('Run Context').first().json.customer_id }}/googleAds:searchStream",
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "googleApi",
+        "sendHeaders": true,
+        "specifyHeaders": "json",
+        "jsonHeaders": "={{ JSON.stringify($('Run Context').first().json.login_customer_id ? { 'login-customer-id': $('Run Context').first().json.login_customer_id } : {}) }}",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ query: \"SELECT ad_group.id, ad_group.name, ad_group.status, campaign.id, segments.date, metrics.impressions, metrics.clicks, metrics.cost_micros, metrics.conversions, metrics.conversions_value, metrics.top_impression_percentage, metrics.absolute_top_impression_percentage FROM ad_group WHERE segments.date BETWEEN '{FROM}' AND '{TO}'\".replace('{FROM}', $('Run Context').first().json.sync_from).replace('{TO}', $('Run Context').first().json.sync_to) }) }}",
+        "options": {}
+      },
+      "alwaysOutputData": true,
+      "executeOnce": true
+    },
+    {
+      "id": "8f768749-5fcf-45dc-66e3-5003343e16c3",
+      "name": "Map Ad Group Rows",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        2640,
+        120
+      ],
+      "parameters": {
+        "jsCode": "const cid = $('Run Context').first().json.customer_id;\nconst res = $input.all().flatMap(i => Array.isArray(i.json.results) ? i.json.results : []);\nconst n = v => (v === undefined || v === null ? 0 : Number(v));\nconst nn = v => (v === undefined || v === null ? null : Number(v));\nconst s = v => (v === undefined || v === null ? null : String(v));\nconst rows = res.map(r => ({\n    ad_group_id: s(r.adGroup?.id), campaign_id: s(r.campaign?.id), name: s(r.adGroup?.name), status: s(r.adGroup?.status), date: r.segments?.date,\n    impressions: n(r.metrics?.impressions), clicks: n(r.metrics?.clicks), cost_micros: n(r.metrics?.costMicros),\n    conversions: n(r.metrics?.conversions), conversions_value: n(r.metrics?.conversionsValue),\n    top_impr_pct: nn(r.metrics?.topImpressionPercentage), abs_top_impr_pct: nn(r.metrics?.absoluteTopImpressionPercentage)\n  }));\n// แบ่งส่งครั้งละไม่เกิน 5,000 แถว (ข้อจำกัดของ Smartboss)\nconst out = [];\nfor (let i = 0; i < rows.length; i += 5000) out.push({ json: { customer_id: cid, rows: rows.slice(i, i + 5000) } });\nreturn out.length ? out : [{ json: { customer_id: cid, rows: [] } }];"
+      }
+    },
+    {
+      "id": "1b1030d5-3dea-f4fa-17f9-ac9c227b9b49",
+      "name": "Send Ad Group Rows",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.4,
+      "position": [
+        2860,
+        120
+      ],
+      "parameters": {
+        "method": "POST",
+        "url": "={{ $('Pipeline Config').first().json.smartboss_base_url }}/api/agent/ads/ingest/ad-groups",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify($json) }}",
+        "options": {}
+      },
+      "credentials": {
+        "httpHeaderAuth": {
+          "name": "Smartboss Ads API"
+        }
+      }
+    },
+    {
+      "id": "24e8c502-729c-ff3b-4ddb-d493d910e4f5",
+      "name": "Fetch Keyword Daily",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.4,
+      "position": [
+        3080,
+        120
+      ],
+      "parameters": {
+        "method": "POST",
+        "url": "=https://googleads.googleapis.com/{{ $('Pipeline Config').first().json.ads_api_version }}/customers/{{ $('Run Context').first().json.customer_id }}/googleAds:searchStream",
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "googleApi",
+        "sendHeaders": true,
+        "specifyHeaders": "json",
+        "jsonHeaders": "={{ JSON.stringify($('Run Context').first().json.login_customer_id ? { 'login-customer-id': $('Run Context').first().json.login_customer_id } : {}) }}",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ query: \"SELECT ad_group_criterion.criterion_id, ad_group_criterion.keyword.text, ad_group_criterion.keyword.match_type, ad_group_criterion.status, ad_group.id, campaign.id, segments.date, metrics.impressions, metrics.clicks, metrics.cost_micros, metrics.conversions, metrics.conversions_value FROM keyword_view WHERE segments.date BETWEEN '{FROM}' AND '{TO}' AND metrics.impressions > 0\".replace('{FROM}', $('Run Context').first().json.sync_from).replace('{TO}', $('Run Context').first().json.sync_to) }) }}",
+        "options": {}
+      },
+      "alwaysOutputData": true,
+      "executeOnce": true
+    },
+    {
+      "id": "4de94e2e-b7f3-de8e-cee0-259c28919cd9",
+      "name": "Map Keyword Rows",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        3300,
+        120
+      ],
+      "parameters": {
+        "jsCode": "const cid = $('Run Context').first().json.customer_id;\nconst res = $input.all().flatMap(i => Array.isArray(i.json.results) ? i.json.results : []);\nconst n = v => (v === undefined || v === null ? 0 : Number(v));\nconst nn = v => (v === undefined || v === null ? null : Number(v));\nconst s = v => (v === undefined || v === null ? null : String(v));\nconst rows = res.map(r => ({\n    criterion_id: s(r.adGroupCriterion?.criterionId), ad_group_id: s(r.adGroup?.id), campaign_id: s(r.campaign?.id),\n    text: s(r.adGroupCriterion?.keyword?.text), match_type: s(r.adGroupCriterion?.keyword?.matchType), status: s(r.adGroupCriterion?.status), date: r.segments?.date,\n    impressions: n(r.metrics?.impressions), clicks: n(r.metrics?.clicks), cost_micros: n(r.metrics?.costMicros),\n    conversions: n(r.metrics?.conversions), conversions_value: n(r.metrics?.conversionsValue)\n  }));\n// แบ่งส่งครั้งละไม่เกิน 5,000 แถว (ข้อจำกัดของ Smartboss)\nconst out = [];\nfor (let i = 0; i < rows.length; i += 5000) out.push({ json: { customer_id: cid, rows: rows.slice(i, i + 5000) } });\nreturn out.length ? out : [{ json: { customer_id: cid, rows: [] } }];"
+      }
+    },
+    {
+      "id": "f0987980-cdf6-b7a5-e369-dd4260cc3917",
+      "name": "Send Keyword Rows",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.4,
+      "position": [
+        3520,
+        120
+      ],
+      "parameters": {
+        "method": "POST",
+        "url": "={{ $('Pipeline Config').first().json.smartboss_base_url }}/api/agent/ads/ingest/keywords",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify($json) }}",
+        "options": {}
+      },
+      "credentials": {
+        "httpHeaderAuth": {
+          "name": "Smartboss Ads API"
+        }
+      }
+    },
+    {
+      "id": "2ad6ad23-1c84-ed67-6939-44546867cf78",
+      "name": "Fetch Search Terms Daily",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.4,
+      "position": [
+        3740,
+        120
+      ],
+      "parameters": {
+        "method": "POST",
+        "url": "=https://googleads.googleapis.com/{{ $('Pipeline Config').first().json.ads_api_version }}/customers/{{ $('Run Context').first().json.customer_id }}/googleAds:searchStream",
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "googleApi",
+        "sendHeaders": true,
+        "specifyHeaders": "json",
+        "jsonHeaders": "={{ JSON.stringify($('Run Context').first().json.login_customer_id ? { 'login-customer-id': $('Run Context').first().json.login_customer_id } : {}) }}",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ query: \"SELECT search_term_view.search_term, ad_group.id, campaign.id, segments.date, metrics.impressions, metrics.clicks, metrics.cost_micros, metrics.conversions, metrics.conversions_value FROM search_term_view WHERE segments.date BETWEEN '{FROM}' AND '{TO}' AND metrics.impressions > 0\".replace('{FROM}', $('Run Context').first().json.sync_from).replace('{TO}', $('Run Context').first().json.sync_to) }) }}",
+        "options": {}
+      },
+      "alwaysOutputData": true,
+      "executeOnce": true
+    },
+    {
+      "id": "00919c19-33e0-f3af-c06e-a366ada9368b",
+      "name": "Map Search Term Rows",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        3960,
+        120
+      ],
+      "parameters": {
+        "jsCode": "const cid = $('Run Context').first().json.customer_id;\nconst res = $input.all().flatMap(i => Array.isArray(i.json.results) ? i.json.results : []);\nconst n = v => (v === undefined || v === null ? 0 : Number(v));\nconst nn = v => (v === undefined || v === null ? null : Number(v));\nconst s = v => (v === undefined || v === null ? null : String(v));\nconst rows = res.map(r => ({\n    search_term: s(r.searchTermView?.searchTerm), ad_group_id: s(r.adGroup?.id), campaign_id: s(r.campaign?.id), date: r.segments?.date,\n    impressions: n(r.metrics?.impressions), clicks: n(r.metrics?.clicks), cost_micros: n(r.metrics?.costMicros),\n    conversions: n(r.metrics?.conversions), conversions_value: n(r.metrics?.conversionsValue)\n  }));\n// แบ่งส่งครั้งละไม่เกิน 5,000 แถว (ข้อจำกัดของ Smartboss)\nconst out = [];\nfor (let i = 0; i < rows.length; i += 5000) out.push({ json: { customer_id: cid, rows: rows.slice(i, i + 5000) } });\nreturn out.length ? out : [{ json: { customer_id: cid, rows: [] } }];"
+      }
+    },
+    {
+      "id": "ea7e7541-9721-0629-bf70-4909a06c0d49",
+      "name": "Send Search Term Rows",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.4,
+      "position": [
+        4180,
+        120
+      ],
+      "parameters": {
+        "method": "POST",
+        "url": "={{ $('Pipeline Config').first().json.smartboss_base_url }}/api/agent/ads/ingest/search-terms",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify($json) }}",
+        "options": {}
+      },
+      "credentials": {
+        "httpHeaderAuth": {
+          "name": "Smartboss Ads API"
+        }
+      }
+    },
+    {
+      "id": "8708a3e2-c46f-8d62-d979-7e8b74cdce44",
+      "name": "Summarize Sync",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        4400,
+        120
+      ],
+      "parameters": {
+        "jsCode": "const ctx = $('Run Context').first().json;\nconst count = name => $(name).all().reduce((sum, i) => sum + (i.json.rows || []).length, 0);\nconst rows = ['Map Campaign Rows', 'Map Ad Group Rows', 'Map Keyword Rows', 'Map Search Term Rows'].reduce((sum, n) => sum + count(n), 0);\nreturn [{ json: { platform: 'google', customer_id: ctx.customer_id, from: ctx.sync_from, to: ctx.sync_to, status: 'success', rows_upserted: rows, duration_ms: Date.now() - Date.parse(ctx.started_at) } }];"
+      },
+      "executeOnce": true
+    },
+    {
+      "id": "449e6a48-e3e4-28b4-1f8e-4377207dfc45",
+      "name": "Complete Sync",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.4,
+      "position": [
+        4620,
+        120
+      ],
+      "parameters": {
+        "method": "POST",
+        "url": "={{ $('Pipeline Config').first().json.smartboss_base_url }}/api/agent/ads/ingest/complete",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify($json) }}",
+        "options": {}
+      },
+      "credentials": {
+        "httpHeaderAuth": {
+          "name": "Smartboss Ads API"
+        }
+      }
+    },
+    {
+      "id": "a907fa6b-4e38-2cb2-74de-dc4d48dee47b",
+      "name": "Analysis Window",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1100,
+        480
+      ],
+      "parameters": {
+        "jsCode": "const ctx = $('Run Context').first().json;\nreturn [{ json: { customer_id: ctx.customer_id, from: ctx.analysis_from, to: ctx.analysis_to } }];"
+      },
+      "executeOnce": true
+    },
+    {
+      "id": "fb0dba61-3935-812a-b9b7-fe24b17f5766",
+      "name": "Get Google Report",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.4,
+      "position": [
+        1320,
+        480
+      ],
+      "parameters": {
+        "method": "GET",
+        "url": "={{ $('Pipeline Config').first().json.smartboss_base_url }}/api/agent/ads/report?customer_id={{ $json.customer_id }}&from={{ $json.from }}&to={{ $json.to }}&compare=previous",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "options": {}
+      },
+      "credentials": {
+        "httpHeaderAuth": {
+          "name": "Smartboss Ads API"
+        }
+      }
+    },
+    {
+      "id": "0fa2d4b1-604f-d813-e1fc-6ea8dd5516ec",
+      "name": "Analyze Ad Performance",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1540,
+        480
+      ],
+      "parameters": {
+        "jsCode": "// skill: ad-performance-report (.claude/skills/ad-performance-report/SKILL.md)\n// โค้ดนี้สร้างจาก workflows/code/ad-performance-analyze.js ด้วย scripts/build-step1-workflow.js ห้ามแก้ตรงนี้ ให้แก้ที่ไฟล์ต้นทางแล้ว build ใหม่\n// วิเคราะห์ผลโฆษณาตาม skill \"ad-performance-report\" (.claude/skills/ad-performance-report/SKILL.md)\n// ทำเฉพาะส่วนที่คิดจากตัวเลขได้: Phase 1 (gate), Phase 2 (core metrics, platform breakdown, benchmarks),\n// การจัดกลุ่มผู้ทำผลงานดี/แย่ และ Recovery flags · Phase 3–4 (คำแนะนำ, executive summary) เว้นไว้ให้ขั้น AI\n// ไม่มีการแต่งตัวเลข: ทุกค่ามาจาก /report ของ Smartboss · benchmark อุตสาหกรรมไม่มีในระบบจึงไม่เทียบ\n//\n// ใช้ได้ 2 ที่: require() ใน node (ทดสอบ) และฝังใน n8n Code node (scripts/build-step1-workflow.js)\n// input: { platforms: [{ platform: 'google', report: <GET /report> }], options: { primary_kpi: 'auto'|'ROAS'|'CPA' } }\n\nfunction analyzeAdPerformance(input) {\n  const SKILL = { name: 'ad-performance-report', version: '1.0', engine: 'rules-v1' };\n  const opts = Object.assign({ primary_kpi: 'auto', flat_pct: 1, star_ratio: 0.8, good_ratio: 1.2, high_ratio: 2, low_data_share: 0.01 }, input.options || {});\n  const platforms = (input.platforms || []).filter(p => p && p.report);\n  const r2 = v => (v === null || v === undefined || !isFinite(v) ? null : Math.round(v * 100) / 100);\n  const r4 = v => (v === null || v === undefined || !isFinite(v) ? null : Math.round(v * 10000) / 10000);\n  const div = (a, b) => (b ? a / b : null);\n  const pct = (a, b) => (a === null || b === null || b === undefined || b === 0 ? null : r2((a - b) / b * 100));\n\n  // ---------- รวมทุก platform (blended) ----------\n  function derive(t) {\n    return {\n      spend: r2(t.spend), revenue: r2(t.revenue), impressions: t.impressions, clicks: t.clicks, conversions: r2(t.conversions),\n      roas: r2(div(t.revenue, t.spend)), cpa: r2(div(t.spend, t.conversions)), ctr: r4(div(t.clicks, t.impressions)),\n      cpc: r2(div(t.spend, t.clicks)), cvr: r4(div(t.conversions, t.clicks))\n    };\n  }\n  const zero = () => ({ spend: 0, revenue: 0, impressions: 0, clicks: 0, conversions: 0 });\n  const cur = zero(), prev = zero();\n  const add = (acc, t) => { if (!t) return; acc.spend += +t.cost || 0; acc.revenue += +t.conversions_value || 0; acc.impressions += +t.impressions || 0; acc.clicks += +t.clicks || 0; acc.conversions += +t.conversions || 0; };\n  for (const p of platforms) { add(cur, p.report.totals); add(prev, p.report.totals && p.report.totals.previous); }\n  const C = derive(cur), P = derive(prev);\n  const first = platforms[0] ? platforms[0].report : {};\n  const goal = first.goal || {}, bench = first.benchmarks || {};\n\n  // ---------- Phase 1: gate + primary KPI ----------\n  // conversion value ถือว่า \"ไม่ได้ตั้ง\" ถ้าเป็น 0 หรือเฉลี่ยต่ำกว่า 1 หน่วยเงินต่อ conversion (เช่นทั้งบัญชีมี ฿20)\n  const revenueTracked = cur.revenue > 0 && (cur.conversions === 0 || cur.revenue / cur.conversions >= 1);\n  const primary = opts.primary_kpi === 'auto' ? (revenueTracked ? 'ROAS' : 'CPA') : opts.primary_kpi;\n  const flags = [];\n  const flag = (code, severity, message, extra) => flags.push(Object.assign({ code, severity, message }, extra || {}));\n  const missing = [];\n  if (!(cur.spend > 0)) missing.push('spend');\n  if (!(cur.conversions > 0) && !(cur.revenue > 0)) missing.push('conversions_or_revenue');\n  const gate = { passed: missing.length === 0, missing, rule: 'ต้องมีค่าใช้จ่าย และ conversion หรือรายได้ (Phase 1 GATE)' };\n  if (!platforms.length) flag('NO_DATA', 'critical', 'ไม่มีข้อมูลจาก platform ใดเลย');\n  if (missing.includes('spend')) flag('NO_SPEND', 'critical', 'ช่วงนี้ไม่มีค่าใช้จ่าย วิเคราะห์ไม่ได้');\n  else if (missing.includes('conversions_or_revenue')) flag('NO_CONVERSION_TRACKING', 'critical', `ใช้ไป ${r2(cur.spend)} แต่ไม่มี conversion และรายได้เลย ต้องตั้ง conversion tracking ก่อน`);\n  if (cur.conversions > 0 && !revenueTracked) flag('REVENUE_NOT_TRACKED', 'warn', `มูลค่า conversion รวม ${r2(cur.revenue)} จาก ${r2(cur.conversions)} conversion จึงคิด ROAS ไม่ได้ ใช้ CPA เป็น KPI หลักแทน ควรตั้งค่า conversion value`);\n  if (revenueTracked && C.roas !== null && C.roas < 1) flag('ROAS_BELOW_1', 'critical', `ROAS ${C.roas} ต่ำกว่า 1 (ขาดทุนค่าโฆษณา) ควรหยุดตัวที่แย่และย้ายงบก่อนรอบถัดไป`);\n  const hasPrev = prev.spend > 0;\n  if (!hasPrev) flag('NO_COMPARISON', 'info', 'ไม่มีข้อมูลช่วงก่อนหน้า เทียบได้แค่เป้าในตั้งค่า (ดึงข้อมูลย้อนหลังให้ยาวขึ้นจะเทียบได้)');\n  for (const p of platforms) {\n    const per = p.report.period || {};\n    const daysWith = (p.report.daily || []).length;\n    if (per.days && daysWith < per.days) flag('INCOMPLETE_DATA', 'warn', `${p.platform}: มีข้อมูล ${daysWith} จาก ${per.days} วัน`, { platform: p.platform, days_with_data: daysWith, period_days: per.days });\n  }\n  flag('NO_CREATIVE_DATA', 'info', 'ยังไม่ได้ดึงข้อมูลระดับโฆษณา (creative) จึงวิเคราะห์ระดับแคมเปญและคีย์เวิร์ดแทน');\n  if (!goal.target_cpa && primary === 'CPA') flag('NO_TARGET', 'info', 'ยังไม่ได้ตั้ง goal.target_cpa จึงเทียบ CPA กับเป้าไม่ได้');\n  if (!goal.target_roas && primary === 'ROAS') flag('NO_TARGET', 'info', 'ยังไม่ได้ตั้ง goal.target_roas จึงเทียบ ROAS กับเป้าไม่ได้');\n\n  // ---------- Phase 2: core metrics ----------\n  const DEF = [\n    ['spend', 'Total Spend', 'neutral'], ['revenue', 'Revenue (conversion value)', 'up'], ['roas', 'ROAS', 'up'], ['cpa', 'CPA', 'down'],\n    ['impressions', 'Impressions', 'up'], ['clicks', 'Clicks', 'up'], ['ctr', 'CTR', 'up'], ['cpc', 'CPC', 'down'],\n    ['conversions', 'Conversions', 'up'], ['cvr', 'Conversion Rate', 'up']\n  ];\n  const HINT = {\n    cpa: { worse: 'CPA แย่ลง: ดูคีย์เวิร์ด/คำค้นที่ใช้เงินแต่ไม่มี conversion', better: 'CPA ดีขึ้น: ดูว่าแคมเปญไหนดึงให้ดีขึ้นแล้วขยาย' },\n    roas: { worse: 'ROAS แย่ลง: ดูแคมเปญที่ ROAS ต่ำสุดก่อน', better: 'ROAS ดีขึ้น: พิจารณาขยายงบแคมเปญที่ ROAS สูง' },\n    ctr: { worse: 'CTR ลดลง: ตรวจข้อความโฆษณาและ match type', better: null },\n    cpc: { worse: 'CPC แพงขึ้น: ตรวจการแข่งขันและ bid strategy', better: null },\n    cvr: { worse: 'Conversion rate ลดลง: ตรวจหน้า landing page และคำค้นที่ไม่ตรง', better: null },\n    conversions: { worse: 'Conversion ลดลง: ดูว่าแคมเปญไหนหายไป', better: null }\n  };\n  const core = DEF.map(([key, label, better]) => {\n    const current = C[key], previous = hasPrev ? P[key] : null;\n    const change = previous === null ? null : pct(current, previous);\n    let verdict = 'n/a';\n    if (change !== null) verdict = Math.abs(change) < opts.flat_pct ? 'flat' : better === 'neutral' ? (change > 0 ? 'increased' : 'decreased') : (change > 0) === (better === 'up') ? 'better' : 'worse';\n    const usable = !((key === 'roas' || key === 'revenue') && !revenueTracked);\n    const hint = HINT[key] && (verdict === 'worse' || verdict === 'better') ? HINT[key][verdict] : null;\n    return { key, label, current, previous, change_pct: change, better, verdict, usable, primary: key === primary.toLowerCase(), action_hint: usable ? hint : null };\n  });\n\n  // ---------- platform breakdown ----------\n  const breakdown = platforms.map(p => {\n    const t = p.report.totals || {};\n    const d = derive({ spend: +t.cost || 0, revenue: +t.conversions_value || 0, impressions: +t.impressions || 0, clicks: +t.clicks || 0, conversions: +t.conversions || 0 });\n    return { platform: p.platform, spend: d.spend, revenue: d.revenue, roas: revenueTracked ? d.roas : null, cpa: d.cpa, ctr: d.ctr, conversions: d.conversions, share_of_spend: r4(div(d.spend, cur.spend)) };\n  });\n\n  // ---------- benchmarks: เป้าในตั้งค่า + ประวัติบัญชี (ไม่มี benchmark อุตสาหกรรม) ----------\n  const benchmarks = [];\n  if (goal.target_cpa && C.cpa !== null) benchmarks.push({ metric: 'cpa', value: C.cpa, benchmark: goal.target_cpa, source: 'goal.target_cpa', status: C.cpa <= goal.target_cpa ? 'meets' : 'misses', gap_pct: pct(C.cpa, goal.target_cpa) });\n  if (goal.target_roas && revenueTracked && C.roas !== null) benchmarks.push({ metric: 'roas', value: C.roas, benchmark: goal.target_roas, source: 'goal.target_roas', status: C.roas >= goal.target_roas ? 'meets' : 'misses', gap_pct: pct(C.roas, goal.target_roas) });\n  if (bench.ctr_min && C.ctr !== null) benchmarks.push({ metric: 'ctr', value: C.ctr, benchmark: bench.ctr_min, source: 'kpi.ctr_min', status: C.ctr >= bench.ctr_min ? 'meets' : 'misses', gap_pct: pct(C.ctr, bench.ctr_min) });\n  if (hasPrev) for (const k of ['cpa', 'ctr', 'cvr']) if (C[k] !== null && P[k] !== null) benchmarks.push({ metric: k, value: C[k], benchmark: P[k], source: 'account_history.previous_period', status: (k === 'cpa' ? C[k] <= P[k] : C[k] >= P[k]) ? 'meets' : 'misses', gap_pct: pct(C[k], P[k]) });\n  const benchmarkNote = 'ไม่มี benchmark อุตสาหกรรมในระบบ จึงเทียบกับเป้าในตั้งค่าและช่วงก่อนหน้าของบัญชีเท่านั้น';\n\n  // ---------- campaigns: ป้ายกำกับตาม KPI หลัก ----------\n  const avgCpa = C.cpa, avgRoas = C.roas;\n  const LABEL_TH = { star: 'ดาวเด่น', good: 'ผลดี', watch: 'เฝ้าดู', high_cost: 'ต้นทุนสูง', no_conversion: 'ใช้เงินแต่ไม่มี conversion', low_data: 'ข้อมูลน้อย', no_spend: 'ไม่มีค่าใช้จ่าย' };\n  const campaigns = [];\n  for (const p of platforms) for (const c of p.report.campaigns || []) {\n    const spend = +c.cost || 0, conv = +c.conversions || 0, rev = +c.conversions_value || 0;\n    const cpa = conv ? r2(spend / conv) : null, roas = spend ? r2(rev / spend) : null;\n    let label;\n    if (!spend) label = 'no_spend';\n    else if (!conv && spend < cur.spend * opts.low_data_share) label = 'low_data';\n    else if (!conv) label = 'no_conversion';\n    else if (primary === 'ROAS' && avgRoas) label = roas >= avgRoas / opts.star_ratio ? 'star' : roas >= avgRoas / opts.good_ratio ? 'good' : roas <= avgRoas / opts.high_ratio ? 'high_cost' : 'watch';\n    else if (avgCpa) label = cpa <= avgCpa * opts.star_ratio ? 'star' : cpa <= avgCpa * opts.good_ratio ? 'good' : cpa >= avgCpa * opts.high_ratio ? 'high_cost' : 'watch';\n    else label = 'watch';\n    const hint = {\n      star: c.search_budget_lost_is > 0.1 ? `เสีย impression share เพราะงบ ${r2(c.search_budget_lost_is * 100)}% ขยายงบได้` : 'ผลดีที่สุด ใช้เป็นต้นแบบ',\n      no_conversion: 'ตรวจคำค้น/คีย์เวิร์ด หรือพิจารณาหยุด', high_cost: `${primary} แย่กว่าค่าเฉลี่ยบัญชีมาก ตรวจคีย์เวิร์ดและ bid`, low_data: 'ข้อมูลน้อย รอเก็บเพิ่ม'\n    }[label] || null;\n    campaigns.push({\n      platform: p.platform, id: c.campaign_id, name: c.name, status: c.status, serving_status: c.primary_status || null, bidding_strategy_type: c.bidding_strategy_type || null,\n      daily_budget: c.daily_budget, spend: r2(spend), clicks: c.clicks, ctr: c.ctr, conversions: r2(conv), cpa, roas: revenueTracked ? roas : null,\n      share_of_spend: r4(div(spend, cur.spend)), share_of_conversions: r4(div(conv, cur.conversions)),\n      search_budget_lost_is: c.search_budget_lost_is ?? null, label, label_th: LABEL_TH[label], action_hint: hint\n    });\n  }\n  campaigns.sort((a, b) => b.spend - a.spend);\n  const byKpi = (a, b) => primary === 'ROAS' ? (b.roas ?? -1) - (a.roas ?? -1) : (a.cpa ?? Infinity) - (b.cpa ?? Infinity);\n  const top = campaigns.filter(c => c.conversions > 0 && (c.label === 'star' || c.label === 'good')).sort(byKpi).slice(0, 3);\n  const under = campaigns.filter(c => c.label === 'no_conversion' || c.label === 'high_cost').sort((a, b) => b.spend - a.spend).slice(0, 5);\n\n  // ---------- keywords / search terms (แทน creative จนกว่าจะดึงข้อมูลระดับโฆษณา) ----------\n  const kws = [];\n  for (const p of platforms) for (const k of p.report.keywords || []) kws.push({ platform: p.platform, id: k.criterion_id, ad_group_id: k.ad_group_id, campaign_id: k.campaign_id, text: k.text, match_type: k.match_type, spend: r2(+k.cost || 0), clicks: k.clicks, conversions: r2(+k.conversions || 0), cpa: k.cpa, roas: revenueTracked && +k.cost ? r2((+k.conversions_value || 0) / +k.cost) : null });\n  // \"ดีที่สุด\" ต้องดีกว่าหรือใกล้ค่าเฉลี่ยบัญชีจริง ไม่ใช่แค่มี conversion\n  const goodKw = k => primary === 'ROAS' ? (avgRoas ? k.roas !== null && k.roas >= avgRoas / opts.good_ratio : true) : (avgCpa ? k.cpa !== null && k.cpa <= avgCpa * opts.good_ratio : true);\n  const topKw = kws.filter(k => k.conversions > 0 && goodKw(k)).sort((a, b) => primary === 'ROAS' ? (b.roas ?? -1) - (a.roas ?? -1) : (a.cpa ?? Infinity) - (b.cpa ?? Infinity) || b.conversions - a.conversions).slice(0, 5);\n  const wasteKw = kws.filter(k => k.conversions === 0 && k.spend > 0).sort((a, b) => b.spend - a.spend).slice(0, 10);\n  const wasteSt = [];\n  for (const p of platforms) for (const s of p.report.wasted_search_terms || []) wasteSt.push({ platform: p.platform, search_term: s.search_term, ad_group_id: s.ad_group_id, campaign_id: s.campaign_id, spend: s.cost, clicks: s.clicks });\n  const sum = (a, f) => r2(a.reduce((x, y) => x + (+y[f] || 0), 0));\n\n  // ---------- สิ่งที่ขั้น AI ใช้เขียน executive summary (ข้อเท็จจริงล้วน) ----------\n  const biggestWin = top[0] ? { type: 'campaign', id: top[0].id, name: top[0].name, cpa: top[0].cpa, roas: top[0].roas, share_of_conversions: top[0].share_of_conversions } : null;\n  const concern = under[0] ? { type: 'campaign', id: under[0].id, name: under[0].name, spend: under[0].spend, conversions: under[0].conversions, label: under[0].label }\n    : wasteSt.length ? { type: 'search_terms', count: wasteSt.length, spend: sum(wasteSt, 'spend') } : null;\n\n  const status = !gate.passed ? 'blocked' : flags.some(f => f.severity === 'critical') ? 'critical' : flags.some(f => f.severity === 'warn') ? 'warn' : 'ok';\n  return {\n    skill: SKILL.name, skill_version: SKILL.version, engine: SKILL.engine,\n    status, primary_kpi: primary, revenue_tracked: revenueTracked,\n    customer_id: first.account ? String(first.account.customer_id || '').replace(/-/g, '') : (input.customer_id || null),\n    account: first.account || null,\n    platforms: platforms.map(p => p.platform),\n    period: first.period || null, compare: first.compare || null,\n    gate, flags,\n    core_metrics: core,\n    platform_breakdown: breakdown,\n    benchmarks, benchmark_note: benchmarkNote,\n    campaigns, active_campaigns: campaigns.filter(c => c.status === 'ENABLED' && c.spend > 0).length,\n    performers: { top, under, basis: primary },\n    keywords: { top: topKw, wasted: wasteKw, wasted_spend: sum(wasteKw, 'spend') },\n    search_terms: { wasted: wasteSt.slice(0, 10), wasted_count: wasteSt.length, wasted_spend: sum(wasteSt, 'spend') },\n    facts: { biggest_win: biggestWin, biggest_concern: concern },\n    // Phase 3–4: ให้ขั้น AI เติม (ยังไม่ทำในขั้นนี้)\n    recommendations: [], executive_summary: null, next_step: 'ai_suggestion'\n  };\n}\n\n\nconst cfg = $('Pipeline Config').first().json;\n// เพิ่ม platform ในอนาคต: ใส่ { platform: 'meta', report: $('Get Meta Report').first().json } ในรายการนี้\nconst platforms = [];\nif ($('Get Google Report').isExecuted) platforms.push({ platform: 'google', report: $('Get Google Report').first().json });\nconst out = analyzeAdPerformance({ platforms, customer_id: $('Run Context').first().json.customer_id, options: { primary_kpi: cfg.primary_kpi || 'auto' } });\nout.customer_id = out.customer_id || $('Run Context').first().json.customer_id;\nout.sync = { ran: $('Complete Sync').isExecuted, comparison_covered: $('Run Context').first().json.comparison_covered };\nreturn [{ json: out }];"
+      }
+    },
+    {
+      "id": "b6be04c7-a104-f407-ef3f-f5619419cd14",
+      "name": "Save Analysis",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.4,
+      "position": [
+        1760,
+        480
+      ],
+      "parameters": {
+        "method": "POST",
+        "url": "={{ $('Pipeline Config').first().json.smartboss_base_url }}/api/agent/ads/analyses",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify($json) }}",
+        "options": {}
+      },
+      "credentials": {
+        "httpHeaderAuth": {
+          "name": "Smartboss Ads API"
+        }
+      }
+    },
+    {
+      "id": "8890ea8d-92ac-3e37-d583-bb7ffdca3c2f",
+      "name": "Note Config",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        -40,
+        -80
+      ],
+      "parameters": {
+        "content": "## ตั้งค่า (ขั้นที่ 1)\n- **customer_id** เลขบัญชี 10 หลัก (ห้ามว่าง) · **login_customer_id** ใส่เมื่อเข้าผ่าน MCC\n- **smartboss_base_url** = `http://smartboss-mock:8080` ตอนใช้ mock\n- **sync_days** ย้อนหลังที่ดึง (ค่าเริ่มต้น 60) ควร ≥ analysis_days × 2 เพื่อให้มีช่วงเทียบ\n- **run_sync** = false เพื่อวิเคราะห์ใหม่จากข้อมูลที่มีอยู่โดยไม่ดึง Google\n- **primary_kpi** auto | ROAS | CPA (auto: ไม่มีมูลค่า conversion → CPA)",
+        "width": 680,
+        "height": 220,
+        "color": 4
+      }
+    },
+    {
+      "id": "b0e76895-ef02-2773-ac5d-c562e6ab022e",
+      "name": "Note Google Row",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        860,
+        -100
+      ],
+      "parameters": {
+        "content": "## แถว Google Ads: อ่านอย่างเดียว → ส่งเข้า Smartboss\nใช้ `googleAds:searchStream` (ไม่มี mutate) ลำดับตามเอกสาร: accounts → campaigns → ad-groups → keywords → search-terms → complete · ส่งซ้ำได้ (upsert) · credential: Google Service Account (googleApi) + Smartboss Ads API (Header Auth)\nถ้า Google ตอบ error workflow จะหยุดตรงนั้น ไม่ส่ง /ingest/complete จึงไม่มีรอบที่สำเร็จปลอม",
+        "width": 3980,
+        "height": 200,
+        "color": 5
+      }
+    },
+    {
+      "id": "4c4519b0-9aa0-0a37-5f0a-e4ab6cbe4475",
+      "name": "Note Analyze Row",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        1060,
+        340
+      ],
+      "parameters": {
+        "content": "## วิเคราะห์ตาม skill ad-performance-report\nอ่าน `/report` (ช่วง analysis_days เทียบช่วงก่อนหน้า) → คิด gate, core metrics, เทียบเป้า/ประวัติ, ป้ายรายแคมเปญ, คีย์เวิร์ด/คำค้นที่เสียเงิน, flags → `POST /analyses`\nไม่ใช้ AI และไม่แต่งตัวเลข · คำแนะนำและ executive summary (Phase 3–4) เว้นไว้ขั้นถัดไป\nโค้ดต้นทาง: `workflows/code/ad-performance-analyze.js`",
+        "width": 940,
+        "height": 300,
+        "color": 6
+      }
+    },
+    {
+      "id": "2c874c56-e15a-01fc-f2f7-1956e14940de",
+      "name": "Note Future Platforms",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        2060,
+        340
+      ],
+      "parameters": {
+        "content": "## เพิ่ม platform ภายหลัง (Meta / TikTok)\n1. เพิ่ม `enable_meta` ใน Pipeline Config\n2. คัดแถว Google เป็นแถวใหม่ (IF → Fetch → Map → Send `/ingest/meta/adsets`) ต่อระหว่าง Send Search Term Rows กับ Summarize Sync\n3. ในแถววิเคราะห์ เพิ่ม Get Meta Report แล้วใส่ใน `platforms` ของ Analyze Ad Performance\nตัววิเคราะห์รวมหลาย platform และทำตาราง Platform Breakdown ให้แล้ว",
+        "width": 620,
+        "height": 300,
+        "color": 2
+      }
+    }
+  ],
+  "connections": {
+    "Manual Run": {
+      "main": [
+        [
+          {
+            "node": "Pipeline Config",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Daily 06:00": {
+      "main": [
+        [
+          {
+            "node": "Pipeline Config",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Pipeline Config": {
+      "main": [
+        [
+          {
+            "node": "Run Context",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Run Context": {
+      "main": [
+        [
+          {
+            "node": "Run Sync?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Run Sync?": {
+      "main": [
+        [
+          {
+            "node": "Google Ads Enabled?",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Analysis Window",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Google Ads Enabled?": {
+      "main": [
+        [
+          {
+            "node": "Fetch Account",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Analysis Window",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Fetch Account": {
+      "main": [
+        [
+          {
+            "node": "Map Account",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Map Account": {
+      "main": [
+        [
+          {
+            "node": "Send Account",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Send Account": {
+      "main": [
+        [
+          {
+            "node": "Fetch Campaign Daily",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Fetch Campaign Daily": {
+      "main": [
+        [
+          {
+            "node": "Map Campaign Rows",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Map Campaign Rows": {
+      "main": [
+        [
+          {
+            "node": "Send Campaign Rows",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Send Campaign Rows": {
+      "main": [
+        [
+          {
+            "node": "Fetch Ad Group Daily",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Fetch Ad Group Daily": {
+      "main": [
+        [
+          {
+            "node": "Map Ad Group Rows",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Map Ad Group Rows": {
+      "main": [
+        [
+          {
+            "node": "Send Ad Group Rows",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Send Ad Group Rows": {
+      "main": [
+        [
+          {
+            "node": "Fetch Keyword Daily",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Fetch Keyword Daily": {
+      "main": [
+        [
+          {
+            "node": "Map Keyword Rows",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Map Keyword Rows": {
+      "main": [
+        [
+          {
+            "node": "Send Keyword Rows",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Send Keyword Rows": {
+      "main": [
+        [
+          {
+            "node": "Fetch Search Terms Daily",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Fetch Search Terms Daily": {
+      "main": [
+        [
+          {
+            "node": "Map Search Term Rows",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Map Search Term Rows": {
+      "main": [
+        [
+          {
+            "node": "Send Search Term Rows",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Send Search Term Rows": {
+      "main": [
+        [
+          {
+            "node": "Summarize Sync",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Summarize Sync": {
+      "main": [
+        [
+          {
+            "node": "Complete Sync",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Complete Sync": {
+      "main": [
+        [
+          {
+            "node": "Analysis Window",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Analysis Window": {
+      "main": [
+        [
+          {
+            "node": "Get Google Report",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Get Google Report": {
+      "main": [
+        [
+          {
+            "node": "Analyze Ad Performance",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Analyze Ad Performance": {
+      "main": [
+        [
+          {
+            "node": "Save Analysis",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "pinData": {},
+  "meta": {
+    "templateCredsSetupCompleted": false
+  },
+  "tags": []
+}

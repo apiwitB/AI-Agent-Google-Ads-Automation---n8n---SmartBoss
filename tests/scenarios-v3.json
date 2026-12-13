@@ -1,0 +1,1424 @@
+{
+  "_about": "Auto-test spec for Smartboss Ads Agent v3 merged single AI lane (Budget + Keyword share Analysis Agent, Optimization Agent, Manager Agent, Chat Summary; Split And Validate Proposals validates every proposal) in debug (MOCK) mode. First 13 = v2 scenarios with merged-lane node names + Attach Keyword Candidates checks; last 6 = keyword scenarios. Contract: docs/ads-agent-v3-merge-contract.md. Each scenario: how to trigger, and assertions checked against the n8n execution's runData.",
+  "workflow_id": "TvoYkvc6ZEyBnTZU",
+  "mock_workflow_id": "wiF7S9j0QUFGkJgx",
+  "audit_table_id": "sPRBeIFeD9Rrb3Ig",
+  "project_id": "UxEsYMPQPPdryIyA",
+  "mock_scenario_param_path": "/assignments/assignments/13/value (node 'Workflow Config')",
+  "webhook_signing": "X-Smartboss-Signature = 'sha256=' + hex(HMAC_SHA256(secret, ts + '.' + raw)); raw = JSON of body with separators (',',':'), ensure_ascii=False; secret = SMARTBOSS_WEBHOOK_SECRET in D:\\n8n\\.env (never print it); ts = unix seconds right before sending",
+  "assertion_types": {
+    "eq": "value at node output path equals expected; run index default 0; optional `where` {field: value} picks the first item (first non-empty output first) whose json matches all fields, otherwise the first item; `where` keys may be dotted paths (e.g. received.type) when the item has no such top-level field; `path` may be nested incl. list indexes (a.0.b)",
+    "branch": "node output index `branch` has >= 1 item (other outputs may be empty)",
+    "ran": "node has runData (executed)",
+    "not_ran": "node has no runData",
+    "runs": "number of runs of node equals expected",
+    "error_at": "execution status is error and the failing node is `node`",
+    "exec_status": "execution status equals expected",
+    "items": "total item count across all outputs of run `run` (default 0) of node equals `expected`; optional `branch` counts only that output"
+  },
+  "scenarios": [
+    {
+      "id": "auto",
+      "title": "มั่นใจ 92% → ปรับอัตโนมัติ",
+      "kind": "daily",
+      "mock_scenario": "auto",
+      "asserts": [
+        {
+          "type": "items",
+          "node": "Split Daily Rows",
+          "expected": 126
+        },
+        {
+          "type": "items",
+          "node": "Total Per Campaign",
+          "expected": 5
+        },
+        {
+          "type": "items",
+          "node": "Compute KPI",
+          "expected": 5
+        },
+        {
+          "type": "branch",
+          "node": "Enough Data?",
+          "branch": 1,
+          "label": "False (promo)"
+        },
+        {
+          "type": "ran",
+          "node": "Show Not Enough Data On Dashboard"
+        },
+        {
+          "type": "items",
+          "node": "Analysis Agent",
+          "run": 0,
+          "expected": 4
+        },
+        {
+          "type": "items",
+          "node": "Split And Validate Proposals",
+          "run": 0,
+          "expected": 1
+        },
+        {
+          "type": "items",
+          "node": "Proposal Valid?",
+          "run": 0,
+          "branch": 0,
+          "expected": 1
+        },
+        {
+          "type": "eq",
+          "node": "Split And Validate Proposals",
+          "path": "change_type",
+          "expected": "set_campaign_budget"
+        },
+        {
+          "type": "eq",
+          "node": "Split And Validate Proposals",
+          "path": "proposed_amount",
+          "expected": 1800
+        },
+        {
+          "type": "eq",
+          "node": "Compute KPI",
+          "path": "roas",
+          "expected": 6.2,
+          "where": {
+            "campaign_id": "900001"
+          }
+        },
+        {
+          "type": "eq",
+          "node": "Compute KPI",
+          "path": "budget_lost_is_pct",
+          "expected": 38,
+          "where": {
+            "campaign_id": "900001"
+          }
+        },
+        {
+          "type": "eq",
+          "node": "Manager Agent",
+          "path": "output.confidence",
+          "expected": 92
+        },
+        {
+          "type": "branch",
+          "node": "Confidence ≥ 80%?",
+          "branch": 0,
+          "label": "True"
+        },
+        {
+          "type": "eq",
+          "node": "Result: Applied",
+          "path": "status",
+          "expected": "applied"
+        },
+        {
+          "type": "eq",
+          "node": "Result: Applied",
+          "path": "after_amount",
+          "expected": 1800
+        },
+        {
+          "type": "branch",
+          "node": "Route Outcome",
+          "branch": 1,
+          "label": "auto applied"
+        },
+        {
+          "type": "ran",
+          "node": "Offer Undo Card"
+        },
+        {
+          "type": "not_ran",
+          "node": "Apply Change"
+        },
+        {
+          "type": "items",
+          "node": "Build Keyword Candidates",
+          "expected": 0,
+          "label": "v2 mock has no keyword rows"
+        },
+        {
+          "type": "items",
+          "node": "Attach Keyword Candidates",
+          "expected": 5
+        },
+        {
+          "type": "eq",
+          "node": "Attach Keyword Candidates",
+          "path": "budget_eligible",
+          "expected": true,
+          "where": {
+            "campaign_id": "900001"
+          }
+        }
+      ]
+    },
+    {
+      "id": "human",
+      "title": "มั่นใจ 67% → ส่งการ์ดให้คน",
+      "kind": "daily",
+      "mock_scenario": "human",
+      "asserts": [
+        {
+          "type": "items",
+          "node": "Split Daily Rows",
+          "expected": 126
+        },
+        {
+          "type": "items",
+          "node": "Total Per Campaign",
+          "expected": 5
+        },
+        {
+          "type": "items",
+          "node": "Compute KPI",
+          "expected": 5
+        },
+        {
+          "type": "branch",
+          "node": "Enough Data?",
+          "branch": 1,
+          "label": "False (promo)"
+        },
+        {
+          "type": "ran",
+          "node": "Show Not Enough Data On Dashboard"
+        },
+        {
+          "type": "items",
+          "node": "Analysis Agent",
+          "run": 0,
+          "expected": 4
+        },
+        {
+          "type": "items",
+          "node": "Split And Validate Proposals",
+          "run": 0,
+          "expected": 1
+        },
+        {
+          "type": "items",
+          "node": "Proposal Valid?",
+          "run": 0,
+          "branch": 0,
+          "expected": 1
+        },
+        {
+          "type": "eq",
+          "node": "Split And Validate Proposals",
+          "path": "change_type",
+          "expected": "set_campaign_budget"
+        },
+        {
+          "type": "eq",
+          "node": "Split And Validate Proposals",
+          "path": "proposed_amount",
+          "expected": 2400
+        },
+        {
+          "type": "eq",
+          "node": "Manager Agent",
+          "path": "output.confidence",
+          "expected": 67
+        },
+        {
+          "type": "branch",
+          "node": "Confidence ≥ 80%?",
+          "branch": 1,
+          "label": "False"
+        },
+        {
+          "type": "eq",
+          "node": "Create Approval Card",
+          "path": "received.proposed.amount",
+          "expected": 2400
+        },
+        {
+          "type": "not_ran",
+          "node": "Kill Switch Off?"
+        },
+        {
+          "type": "items",
+          "node": "Build Keyword Candidates",
+          "expected": 0,
+          "label": "v2 mock has no keyword rows"
+        },
+        {
+          "type": "items",
+          "node": "Attach Keyword Candidates",
+          "expected": 5
+        },
+        {
+          "type": "eq",
+          "node": "Attach Keyword Candidates",
+          "path": "budget_eligible",
+          "expected": true,
+          "where": {
+            "campaign_id": "900001"
+          }
+        }
+      ]
+    },
+    {
+      "id": "stale",
+      "title": "ค่าใน Google เปลี่ยนระหว่างทาง",
+      "kind": "daily",
+      "mock_scenario": "stale",
+      "asserts": [
+        {
+          "type": "items",
+          "node": "Split Daily Rows",
+          "expected": 126
+        },
+        {
+          "type": "items",
+          "node": "Total Per Campaign",
+          "expected": 5
+        },
+        {
+          "type": "items",
+          "node": "Compute KPI",
+          "expected": 5
+        },
+        {
+          "type": "branch",
+          "node": "Enough Data?",
+          "branch": 1,
+          "label": "False (promo)"
+        },
+        {
+          "type": "ran",
+          "node": "Show Not Enough Data On Dashboard"
+        },
+        {
+          "type": "items",
+          "node": "Analysis Agent",
+          "run": 0,
+          "expected": 4
+        },
+        {
+          "type": "items",
+          "node": "Split And Validate Proposals",
+          "run": 0,
+          "expected": 1
+        },
+        {
+          "type": "items",
+          "node": "Proposal Valid?",
+          "run": 0,
+          "branch": 0,
+          "expected": 1
+        },
+        {
+          "type": "eq",
+          "node": "Split And Validate Proposals",
+          "path": "change_type",
+          "expected": "set_campaign_budget"
+        },
+        {
+          "type": "eq",
+          "node": "Split And Validate Proposals",
+          "path": "proposed_amount",
+          "expected": 1800
+        },
+        {
+          "type": "branch",
+          "node": "Value Still Matches?",
+          "branch": 1,
+          "label": "False"
+        },
+        {
+          "type": "eq",
+          "node": "Result: Stale",
+          "path": "status",
+          "expected": "stale"
+        },
+        {
+          "type": "not_ran",
+          "node": "MOCK · Apply Change"
+        },
+        {
+          "type": "eq",
+          "node": "Ask Human With New Value",
+          "path": "received.before.amount",
+          "expected": 1650
+        },
+        {
+          "type": "items",
+          "node": "Build Keyword Candidates",
+          "expected": 0,
+          "label": "v2 mock has no keyword rows"
+        },
+        {
+          "type": "items",
+          "node": "Attach Keyword Candidates",
+          "expected": 5
+        },
+        {
+          "type": "eq",
+          "node": "Attach Keyword Candidates",
+          "path": "budget_eligible",
+          "expected": true,
+          "where": {
+            "campaign_id": "900001"
+          }
+        }
+      ]
+    },
+    {
+      "id": "revise",
+      "title": "Manager ตีกลับให้แก้ 1 รอบ",
+      "kind": "daily",
+      "mock_scenario": "revise",
+      "asserts": [
+        {
+          "type": "items",
+          "node": "Split Daily Rows",
+          "expected": 126
+        },
+        {
+          "type": "items",
+          "node": "Total Per Campaign",
+          "expected": 5
+        },
+        {
+          "type": "items",
+          "node": "Compute KPI",
+          "expected": 5
+        },
+        {
+          "type": "branch",
+          "node": "Enough Data?",
+          "branch": 1,
+          "label": "False (promo)"
+        },
+        {
+          "type": "ran",
+          "node": "Show Not Enough Data On Dashboard"
+        },
+        {
+          "type": "items",
+          "node": "Analysis Agent",
+          "run": 0,
+          "expected": 4
+        },
+        {
+          "type": "items",
+          "node": "Split And Validate Proposals",
+          "run": 0,
+          "expected": 1
+        },
+        {
+          "type": "items",
+          "node": "Proposal Valid?",
+          "run": 0,
+          "branch": 0,
+          "expected": 1
+        },
+        {
+          "type": "eq",
+          "node": "Split And Validate Proposals",
+          "path": "change_type",
+          "expected": "set_campaign_budget"
+        },
+        {
+          "type": "eq",
+          "node": "Split And Validate Proposals",
+          "path": "proposed_amount",
+          "expected": 1800
+        },
+        {
+          "type": "runs",
+          "node": "Manager Agent",
+          "expected": 2
+        },
+        {
+          "type": "runs",
+          "node": "Split And Validate Proposals",
+          "expected": 2
+        },
+        {
+          "type": "eq",
+          "node": "Manager Agent",
+          "run": 0,
+          "path": "output.verdict",
+          "expected": "revise"
+        },
+        {
+          "type": "eq",
+          "node": "Manager Agent",
+          "run": 1,
+          "path": "output.confidence",
+          "expected": 92
+        },
+        {
+          "type": "runs",
+          "node": "Optimization Agent",
+          "expected": 2
+        },
+        {
+          "type": "eq",
+          "node": "Result: Applied",
+          "path": "status",
+          "expected": "applied"
+        },
+        {
+          "type": "items",
+          "node": "Build Keyword Candidates",
+          "expected": 0,
+          "label": "v2 mock has no keyword rows"
+        },
+        {
+          "type": "items",
+          "node": "Attach Keyword Candidates",
+          "expected": 5
+        },
+        {
+          "type": "eq",
+          "node": "Attach Keyword Candidates",
+          "path": "budget_eligible",
+          "expected": true,
+          "where": {
+            "campaign_id": "900001"
+          }
+        }
+      ]
+    },
+    {
+      "id": "nodata",
+      "title": "ข้อมูล KPI ไม่พอ",
+      "kind": "daily",
+      "mock_scenario": "nodata",
+      "asserts": [
+        {
+          "type": "eq",
+          "node": "Compute KPI",
+          "path": "days_with_data",
+          "expected": 6,
+          "where": {
+            "campaign_id": "900002"
+          }
+        },
+        {
+          "type": "branch",
+          "node": "Enough Data?",
+          "branch": 1,
+          "label": "False"
+        },
+        {
+          "type": "not_ran",
+          "node": "Analysis Agent"
+        },
+        {
+          "type": "ran",
+          "node": "Show Not Enough Data On Dashboard"
+        },
+        {
+          "type": "items",
+          "node": "Build Keyword Candidates",
+          "expected": 0,
+          "label": "v2 mock has no keyword rows"
+        },
+        {
+          "type": "items",
+          "node": "Attach Keyword Candidates",
+          "expected": 1
+        }
+      ]
+    },
+    {
+      "id": "approve",
+      "title": "คนกด Approve ตามที่เสนอ",
+      "kind": "webhook",
+      "mock_scenario": "human",
+      "event": "proposal.approved",
+      "proposal_id": "MOCK-P-0001",
+      "asserts": [
+        {
+          "type": "branch",
+          "node": "Route Trigger",
+          "branch": 2,
+          "label": "approved"
+        },
+        {
+          "type": "eq",
+          "node": "Prepare Approved Change",
+          "path": "new_amount",
+          "expected": 2400
+        },
+        {
+          "type": "eq",
+          "node": "Result: Applied",
+          "path": "status",
+          "expected": "applied"
+        },
+        {
+          "type": "eq",
+          "node": "Result: Applied",
+          "path": "after_amount",
+          "expected": 2400
+        },
+        {
+          "type": "eq",
+          "node": "Report Result To Smartboss",
+          "path": "received.status",
+          "expected": "applied"
+        }
+      ]
+    },
+    {
+      "id": "approve_edit",
+      "title": "Approve แต่คนแก้ตัวเลขเป็น 2,000",
+      "kind": "webhook",
+      "mock_scenario": "human",
+      "event": "proposal.approved",
+      "proposal_id": "MOCK-P-EDIT-0002",
+      "asserts": [
+        {
+          "type": "eq",
+          "node": "Prepare Approved Change",
+          "path": "new_amount",
+          "expected": 2000
+        },
+        {
+          "type": "eq",
+          "node": "Result: Applied",
+          "path": "after_amount",
+          "expected": 2000
+        }
+      ]
+    },
+    {
+      "id": "approve_stale",
+      "title": "Approve แต่ค่าใน Google เปลี่ยนแล้ว",
+      "kind": "webhook",
+      "mock_scenario": "stale",
+      "event": "proposal.approved",
+      "proposal_id": "MOCK-P-0003",
+      "asserts": [
+        {
+          "type": "branch",
+          "node": "Value Still Matches?",
+          "branch": 1,
+          "label": "False"
+        },
+        {
+          "type": "not_ran",
+          "node": "MOCK · Apply Change"
+        },
+        {
+          "type": "eq",
+          "node": "Report Result To Smartboss",
+          "path": "received.status",
+          "expected": "stale"
+        }
+      ]
+    },
+    {
+      "id": "claim_409",
+      "title": "Approve แต่จอง (claim) ไม่ได้",
+      "kind": "webhook",
+      "mock_scenario": "human",
+      "event": "proposal.approved",
+      "proposal_id": "MOCK-P-409-0004",
+      "asserts": [
+        {
+          "type": "branch",
+          "node": "Claim Proposal",
+          "branch": 1,
+          "label": "error"
+        },
+        {
+          "type": "ran",
+          "node": "Log Claim Refused"
+        },
+        {
+          "type": "not_ran",
+          "node": "Prepare Approved Change"
+        }
+      ]
+    },
+    {
+      "id": "reject",
+      "title": "คนกด Reject",
+      "kind": "webhook",
+      "mock_scenario": "reject",
+      "event": "proposal.rejected",
+      "proposal_id": "MOCK-P-0005",
+      "reason": "MOCK reject: +60% too much",
+      "asserts": [
+        {
+          "type": "branch",
+          "node": "Route Trigger",
+          "branch": 3,
+          "label": "rejected"
+        },
+        {
+          "type": "eq",
+          "node": "Close Rejected Proposal",
+          "path": "status",
+          "expected": "rejected"
+        },
+        {
+          "type": "not_ran",
+          "node": "Claim Proposal"
+        }
+      ]
+    },
+    {
+      "id": "ping",
+      "title": "Ping จากหน้าการเชื่อมต่อ",
+      "kind": "webhook",
+      "mock_scenario": "auto",
+      "event": "ping",
+      "proposal_id": null,
+      "asserts": [
+        {
+          "type": "ran",
+          "node": "Verify Signature"
+        },
+        {
+          "type": "not_ran",
+          "node": "Claim Proposal"
+        },
+        {
+          "type": "not_ran",
+          "node": "Fetch Campaign Metrics 30 Days"
+        },
+        {
+          "type": "exec_status",
+          "expected": "success"
+        }
+      ]
+    },
+    {
+      "id": "forged",
+      "title": "ลายเซ็นปลอม",
+      "kind": "webhook",
+      "mock_scenario": "auto",
+      "event": "proposal.approved",
+      "proposal_id": "MOCK-P-FORGED",
+      "sign": "forged",
+      "asserts": [
+        {
+          "type": "error_at",
+          "node": "Verify Signature"
+        },
+        {
+          "type": "not_ran",
+          "node": "Claim Proposal"
+        }
+      ]
+    },
+    {
+      "id": "old",
+      "title": "Timestamp เก่าเกิน 5 นาที",
+      "kind": "webhook",
+      "mock_scenario": "auto",
+      "event": "proposal.approved",
+      "proposal_id": "MOCK-P-OLD",
+      "sign": "old",
+      "asserts": [
+        {
+          "type": "error_at",
+          "node": "Verify Signature"
+        },
+        {
+          "type": "not_ran",
+          "node": "Claim Proposal"
+        }
+      ]
+    },
+    {
+      "id": "kw_auto",
+      "title": "Keyword: มั่นใจ 92% → pause + negatives อัตโนมัติ",
+      "kind": "daily",
+      "mock_scenario": "kw_auto",
+      "asserts": [
+        {
+          "type": "items",
+          "node": "Build Keyword Candidates",
+          "expected": 2
+        },
+        {
+          "type": "eq",
+          "node": "Build Keyword Candidates",
+          "path": "pause_candidates_count",
+          "expected": 1,
+          "where": {
+            "campaign_id": "900001"
+          }
+        },
+        {
+          "type": "eq",
+          "node": "Build Keyword Candidates",
+          "path": "negative_candidates_count",
+          "expected": 0,
+          "where": {
+            "campaign_id": "900001"
+          }
+        },
+        {
+          "type": "eq",
+          "node": "Build Keyword Candidates",
+          "path": "pause_candidates_count",
+          "expected": 0,
+          "where": {
+            "campaign_id": "900003"
+          }
+        },
+        {
+          "type": "eq",
+          "node": "Build Keyword Candidates",
+          "path": "negative_candidates_count",
+          "expected": 2,
+          "where": {
+            "campaign_id": "900003"
+          }
+        },
+        {
+          "type": "items",
+          "node": "Optimization Agent",
+          "run": 0,
+          "expected": 4
+        },
+        {
+          "type": "items",
+          "node": "Split And Validate Proposals",
+          "expected": 2
+        },
+        {
+          "type": "eq",
+          "node": "Analysis Agent",
+          "path": "output.keyword_findings.0.metric",
+          "expected": "pause_candidate"
+        },
+        {
+          "type": "eq",
+          "node": "Split And Validate Proposals",
+          "path": "criterion_id",
+          "expected": "80022",
+          "where": {
+            "change_type": "pause_keyword"
+          }
+        },
+        {
+          "type": "eq",
+          "node": "Split And Validate Proposals",
+          "path": "negatives_count",
+          "expected": 2,
+          "where": {
+            "change_type": "add_negative_keywords"
+          }
+        },
+        {
+          "type": "items",
+          "node": "Proposal Valid?",
+          "expected": 2,
+          "run": 0,
+          "branch": 0
+        },
+        {
+          "type": "items",
+          "node": "Pass Business Rules?",
+          "expected": 2,
+          "run": 0,
+          "branch": 0
+        },
+        {
+          "type": "runs",
+          "node": "Manager Agent",
+          "expected": 1
+        },
+        {
+          "type": "items",
+          "node": "Manager Agent",
+          "run": 0,
+          "expected": 2
+        },
+        {
+          "type": "eq",
+          "node": "Manager Agent",
+          "path": "output.confidence",
+          "expected": 92
+        },
+        {
+          "type": "items",
+          "node": "Confidence ≥ 80%?",
+          "expected": 2,
+          "run": 0,
+          "branch": 0
+        },
+        {
+          "type": "not_ran",
+          "node": "Create Approval Card"
+        },
+        {
+          "type": "not_ran",
+          "node": "Apply Change"
+        },
+        {
+          "type": "ran",
+          "node": "MOCK · Apply Change"
+        },
+        {
+          "type": "items",
+          "node": "Result: Applied",
+          "expected": 2
+        },
+        {
+          "type": "eq",
+          "node": "Result: Applied",
+          "path": "status",
+          "expected": "applied",
+          "where": {
+            "change_type": "pause_keyword"
+          }
+        },
+        {
+          "type": "eq",
+          "node": "Result: Applied",
+          "path": "after_value",
+          "expected": "PAUSED",
+          "where": {
+            "change_type": "pause_keyword"
+          }
+        },
+        {
+          "type": "eq",
+          "node": "Result: Applied",
+          "path": "status",
+          "expected": "applied",
+          "where": {
+            "change_type": "add_negative_keywords"
+          }
+        },
+        {
+          "type": "eq",
+          "node": "Result: Applied",
+          "path": "after_value",
+          "expected": "เพิ่มคำเชิงลบ 2 คำ",
+          "where": {
+            "change_type": "add_negative_keywords"
+          }
+        },
+        {
+          "type": "items",
+          "node": "Can Undo?",
+          "expected": 1,
+          "run": 0,
+          "branch": 0
+        },
+        {
+          "type": "items",
+          "node": "Offer Undo Card",
+          "expected": 1
+        },
+        {
+          "type": "items",
+          "node": "Prepare Auto Change",
+          "expected": 2
+        },
+        {
+          "type": "not_ran",
+          "node": "Chat Summary"
+        }
+      ]
+    },
+    {
+      "id": "kw_human",
+      "title": "Keyword: มั่นใจ 67% → ส่งการ์ดให้คน",
+      "kind": "daily",
+      "mock_scenario": "kw_human",
+      "asserts": [
+        {
+          "type": "items",
+          "node": "Build Keyword Candidates",
+          "expected": 2
+        },
+        {
+          "type": "eq",
+          "node": "Build Keyword Candidates",
+          "path": "pause_candidates_count",
+          "expected": 1,
+          "where": {
+            "campaign_id": "900001"
+          }
+        },
+        {
+          "type": "eq",
+          "node": "Build Keyword Candidates",
+          "path": "negative_candidates_count",
+          "expected": 0,
+          "where": {
+            "campaign_id": "900001"
+          }
+        },
+        {
+          "type": "eq",
+          "node": "Build Keyword Candidates",
+          "path": "pause_candidates_count",
+          "expected": 0,
+          "where": {
+            "campaign_id": "900003"
+          }
+        },
+        {
+          "type": "eq",
+          "node": "Build Keyword Candidates",
+          "path": "negative_candidates_count",
+          "expected": 2,
+          "where": {
+            "campaign_id": "900003"
+          }
+        },
+        {
+          "type": "items",
+          "node": "Optimization Agent",
+          "run": 0,
+          "expected": 4
+        },
+        {
+          "type": "items",
+          "node": "Split And Validate Proposals",
+          "expected": 2
+        },
+        {
+          "type": "eq",
+          "node": "Analysis Agent",
+          "path": "output.keyword_findings.0.metric",
+          "expected": "pause_candidate"
+        },
+        {
+          "type": "eq",
+          "node": "Split And Validate Proposals",
+          "path": "criterion_id",
+          "expected": "80022",
+          "where": {
+            "change_type": "pause_keyword"
+          }
+        },
+        {
+          "type": "eq",
+          "node": "Split And Validate Proposals",
+          "path": "negatives_count",
+          "expected": 2,
+          "where": {
+            "change_type": "add_negative_keywords"
+          }
+        },
+        {
+          "type": "items",
+          "node": "Proposal Valid?",
+          "expected": 2,
+          "run": 0,
+          "branch": 0
+        },
+        {
+          "type": "items",
+          "node": "Pass Business Rules?",
+          "expected": 2,
+          "run": 0,
+          "branch": 0
+        },
+        {
+          "type": "runs",
+          "node": "Manager Agent",
+          "expected": 1
+        },
+        {
+          "type": "items",
+          "node": "Manager Agent",
+          "run": 0,
+          "expected": 2
+        },
+        {
+          "type": "eq",
+          "node": "Manager Agent",
+          "path": "output.confidence",
+          "expected": 67
+        },
+        {
+          "type": "items",
+          "node": "Confidence ≥ 80%?",
+          "expected": 0,
+          "run": 0,
+          "branch": 0
+        },
+        {
+          "type": "items",
+          "node": "Confidence ≥ 80%?",
+          "expected": 2,
+          "run": 0,
+          "branch": 1
+        },
+        {
+          "type": "items",
+          "node": "Create Approval Card",
+          "expected": 2
+        },
+        {
+          "type": "eq",
+          "node": "Create Approval Card",
+          "path": "received.target_id",
+          "expected": "80022",
+          "where": {
+            "received.type": "pause_keyword"
+          }
+        },
+        {
+          "type": "eq",
+          "node": "Create Approval Card",
+          "path": "received.before.status",
+          "expected": "ENABLED",
+          "where": {
+            "received.type": "pause_keyword"
+          }
+        },
+        {
+          "type": "eq",
+          "node": "Create Approval Card",
+          "path": "received.proposed.level",
+          "expected": "campaign",
+          "where": {
+            "received.type": "add_negative_keywords"
+          }
+        },
+        {
+          "type": "eq",
+          "node": "Create Approval Card",
+          "path": "received.source",
+          "expected": "ai",
+          "where": {
+            "received.type": "add_negative_keywords"
+          }
+        },
+        {
+          "type": "not_ran",
+          "node": "Kill Switch Off?"
+        },
+        {
+          "type": "not_ran",
+          "node": "MOCK · Apply Change"
+        },
+        {
+          "type": "items",
+          "node": "Chat Summary",
+          "expected": 2
+        }
+      ]
+    },
+    {
+      "id": "kw_stale",
+      "title": "Keyword: ค่าใน Google เปลี่ยนระหว่างทาง (80022 PAUSED แล้ว, negatives มีครบแล้ว)",
+      "kind": "daily",
+      "mock_scenario": "kw_stale",
+      "asserts": [
+        {
+          "type": "items",
+          "node": "Build Keyword Candidates",
+          "expected": 2
+        },
+        {
+          "type": "items",
+          "node": "Optimization Agent",
+          "run": 0,
+          "expected": 4
+        },
+        {
+          "type": "items",
+          "node": "Split And Validate Proposals",
+          "expected": 2
+        },
+        {
+          "type": "eq",
+          "node": "Analysis Agent",
+          "path": "output.keyword_findings.0.metric",
+          "expected": "pause_candidate"
+        },
+        {
+          "type": "eq",
+          "node": "Split And Validate Proposals",
+          "path": "criterion_id",
+          "expected": "80022",
+          "where": {
+            "change_type": "pause_keyword"
+          }
+        },
+        {
+          "type": "eq",
+          "node": "Split And Validate Proposals",
+          "path": "negatives_count",
+          "expected": 2,
+          "where": {
+            "change_type": "add_negative_keywords"
+          }
+        },
+        {
+          "type": "items",
+          "node": "Confidence ≥ 80%?",
+          "expected": 2,
+          "run": 0,
+          "branch": 0
+        },
+        {
+          "type": "items",
+          "node": "Value Still Matches?",
+          "expected": 2,
+          "run": 0,
+          "branch": 1
+        },
+        {
+          "type": "items",
+          "node": "Result: Stale",
+          "expected": 2
+        },
+        {
+          "type": "eq",
+          "node": "Result: Stale",
+          "path": "status",
+          "expected": "stale",
+          "where": {
+            "change_type": "pause_keyword"
+          }
+        },
+        {
+          "type": "eq",
+          "node": "Result: Stale",
+          "path": "status",
+          "expected": "stale",
+          "where": {
+            "change_type": "add_negative_keywords"
+          }
+        },
+        {
+          "type": "items",
+          "node": "Route Outcome",
+          "expected": 2,
+          "run": 0,
+          "branch": 4
+        },
+        {
+          "type": "ran",
+          "node": "Post Auto Stale In Chat"
+        },
+        {
+          "type": "not_ran",
+          "node": "MOCK · Apply Change"
+        },
+        {
+          "type": "not_ran",
+          "node": "Result: Applied"
+        }
+      ]
+    },
+    {
+      "id": "kw_approve",
+      "title": "Keyword: คนกด Approve pause_keyword",
+      "kind": "webhook",
+      "mock_scenario": "kw_human",
+      "event": "proposal.approved",
+      "proposal_id": "MOCK-P-KW-0010",
+      "type": "pause_keyword",
+      "asserts": [
+        {
+          "type": "branch",
+          "node": "Route Trigger",
+          "branch": 2,
+          "label": "approved"
+        },
+        {
+          "type": "eq",
+          "node": "Prepare Approved Change",
+          "path": "change_type",
+          "expected": "pause_keyword"
+        },
+        {
+          "type": "eq",
+          "node": "Prepare Approved Change",
+          "path": "criterion_id",
+          "expected": "80022"
+        },
+        {
+          "type": "ran",
+          "node": "MOCK · Apply Change"
+        },
+        {
+          "type": "eq",
+          "node": "Result: Applied",
+          "path": "status",
+          "expected": "applied"
+        },
+        {
+          "type": "eq",
+          "node": "Result: Applied",
+          "path": "after_value",
+          "expected": "PAUSED"
+        },
+        {
+          "type": "eq",
+          "node": "Report Result To Smartboss",
+          "path": "received.status",
+          "expected": "applied"
+        }
+      ]
+    },
+    {
+      "id": "neg_approve_edit",
+      "title": "Negatives: Approve แต่คนเหลือ 1 คำจาก 2",
+      "kind": "webhook",
+      "mock_scenario": "kw_human",
+      "event": "proposal.approved",
+      "proposal_id": "MOCK-P-NEG-EDIT-0011",
+      "type": "add_negative_keywords",
+      "asserts": [
+        {
+          "type": "eq",
+          "node": "Prepare Approved Change",
+          "path": "change_type",
+          "expected": "add_negative_keywords"
+        },
+        {
+          "type": "eq",
+          "node": "Prepare Approved Change",
+          "path": "campaign_id",
+          "expected": "900003"
+        },
+        {
+          "type": "ran",
+          "node": "MOCK · Apply Change"
+        },
+        {
+          "type": "eq",
+          "node": "Result: Applied",
+          "path": "status",
+          "expected": "applied"
+        },
+        {
+          "type": "eq",
+          "node": "Result: Applied",
+          "path": "after_value",
+          "expected": "เพิ่มคำเชิงลบ 1 คำ"
+        },
+        {
+          "type": "eq",
+          "node": "Report Result To Smartboss",
+          "path": "received.status",
+          "expected": "applied"
+        }
+      ]
+    },
+    {
+      "id": "kw_undo",
+      "title": "Keyword: Undo (enable_keyword 80022)",
+      "kind": "webhook",
+      "mock_scenario": "kw_undo",
+      "event": "proposal.approved",
+      "proposal_id": "MOCK-P-KWUNDO-0012",
+      "type": "enable_keyword",
+      "asserts": [
+        {
+          "type": "eq",
+          "node": "Prepare Approved Change",
+          "path": "change_type",
+          "expected": "enable_keyword"
+        },
+        {
+          "type": "eq",
+          "node": "Prepare Approved Change",
+          "path": "criterion_id",
+          "expected": "80022"
+        },
+        {
+          "type": "ran",
+          "node": "MOCK · Apply Change"
+        },
+        {
+          "type": "eq",
+          "node": "Result: Applied",
+          "path": "status",
+          "expected": "applied"
+        },
+        {
+          "type": "eq",
+          "node": "Result: Applied",
+          "path": "after_value",
+          "expected": "ENABLED"
+        },
+        {
+          "type": "eq",
+          "node": "Report Result To Smartboss",
+          "path": "received.status",
+          "expected": "applied"
+        }
+      ]
+    }
+  ],
+  "results_schema": {
+    "file": "tests/results/results.json",
+    "shape": {
+      "run_at": "ISO time",
+      "workflow_id": "string",
+      "summary": {
+        "total": 0,
+        "passed": 0,
+        "failed": 0
+      },
+      "scenarios": [
+        {
+          "id": "auto",
+          "title": "…",
+          "kind": "daily|webhook",
+          "mock_scenario": "auto",
+          "execution_id": "210",
+          "status": "success|error",
+          "duration_ms": 2300,
+          "error": {
+            "node": "Verify Signature",
+            "message": "…"
+          },
+          "pass": true,
+          "checks": [
+            {
+              "type": "eq",
+              "node": "Compute KPI",
+              "path": "roas",
+              "run": 0,
+              "expected": 6.2,
+              "actual": 6.2,
+              "pass": true,
+              "label": "optional"
+            }
+          ],
+          "nodes": [
+            {
+              "name": "Compute KPI",
+              "order": 12,
+              "run": 0,
+              "status": "success|error",
+              "outputs": [
+                1
+              ],
+              "sample": {
+                "…": "first item json of first non-empty output, long arrays cut to 3 items, strings cut to 300 chars"
+              },
+              "error": null
+            }
+          ],
+          "audit_rows": [
+            {
+              "event": "budget_change",
+              "status": "applied",
+              "…": "rows created by this execution (createdAt >= start)"
+            }
+          ]
+        }
+      ]
+    }
+  },
+  "webhook_path": "smartboss-ads-agent-v3"
+}

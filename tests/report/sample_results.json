@@ -1,0 +1,3760 @@
+{
+ "run_at": "2026-11-25T06:05:00+07:00",
+ "workflow_id": "Nk4HLrDdbDySfY9Z",
+ "_mock": true,
+ "summary": {
+  "total": 13,
+  "passed": 11,
+  "failed": 2
+ },
+ "scenarios": [
+  {
+   "id": "auto",
+   "title": "มั่นใจ 92% → ปรับอัตโนมัติ",
+   "kind": "daily",
+   "mock_scenario": "auto",
+   "execution_id": "210",
+   "status": "success",
+   "duration_ms": 1800,
+   "error": null,
+   "checks": [
+    {
+     "type": "eq",
+     "node": "Compute KPI",
+     "path": "roas",
+     "expected": 6.2,
+     "actual": 6.2,
+     "pass": true
+    },
+    {
+     "type": "eq",
+     "node": "Compute KPI",
+     "path": "budget_lost_is_pct",
+     "expected": 38,
+     "actual": 38,
+     "pass": true
+    },
+    {
+     "type": "eq",
+     "node": "Manager Agent",
+     "path": "output.confidence",
+     "expected": 92,
+     "actual": 92,
+     "pass": true
+    },
+    {
+     "type": "branch",
+     "node": "Confidence ≥ 80%?",
+     "label": "True",
+     "branch": 0,
+     "actual": 1,
+     "pass": true
+    },
+    {
+     "type": "eq",
+     "node": "Result: Applied",
+     "path": "status",
+     "expected": "applied",
+     "actual": "applied",
+     "pass": true
+    },
+    {
+     "type": "eq",
+     "node": "Result: Applied",
+     "path": "after_amount",
+     "expected": 1800,
+     "actual": 1800,
+     "pass": true
+    },
+    {
+     "type": "branch",
+     "node": "Route Outcome",
+     "label": "auto applied",
+     "branch": 1,
+     "actual": 1,
+     "pass": true
+    },
+    {
+     "type": "ran",
+     "node": "Offer Undo Card",
+     "actual": true,
+     "pass": true
+    },
+    {
+     "type": "not_ran",
+     "node": "Apply New Budget",
+     "actual": "not ran",
+     "pass": true
+    }
+   ],
+   "nodes": [
+    {
+     "name": "Daily 06:00",
+     "run": 0,
+     "status": "success",
+     "outputs": [
+      1
+     ],
+     "sample": {
+      "timestamp": "2026-11-25T06:00:00+07:00"
+     },
+     "error": null,
+     "order": 1
+    },
+    {
+     "name": "Workflow Config",
+     "run": 0,
+     "status": "success",
+     "outputs": [
+      1
+     ],
+     "sample": {
+      "debug_mode": true,
+      "kill_switch": false,
+      "mock_scenario": "auto"
+     },
+     "error": null,
+     "order": 2
+    },
+    {
+     "name": "Route Trigger",
+     "run": 0,
+     "status": "success",
+     "outputs": [
+      1,
+      0,
+      0,
+      0
+     ],
+     "sample": {
+      "_mock": true
+     },
+     "error": null,
+     "order": 3
+    },
+    {
+     "name": "Debug Mode? (Fetch)",
+     "run": 0,
+     "status": "success",
+     "outputs": [
+      1,
+      0
+     ],
+     "sample": {
+      "_mock": true
+     },
+     "error": null,
+     "order": 4
+    },
+    {
+     "name": "MOCK · Fetch Campaign Metrics",
+     "run": 0,
+     "status": "success",
+     "outputs": [
+      1
+     ],
+     "sample": {
+      "results": [
+       {
+        "campaign": {
+         "name": "[MOCK] ค้นหา — แบรนด์"
+        },
+        "metrics": {
+         "costMicros": "623700000"
+        }
+       }
+      ],
+      "_mock": true
+     },
+     "error": null,
+     "order": 5
+    },
+    {
+     "name": "Split Daily Rows",
+     "run": 0,
+     "status": "success",
+     "outputs": [
+      1
+     ],
+     "sample": {
+      "date": "2026-11-24",
+      "campaign": "[MOCK] ค้นหา — แบรนด์",
+      "cost": 623.7,
+      "conversions_value": 3867.0,
+      "_mock": true
+     },
+     "error": null,
+     "order": 6
+    },
+    {
+     "name": "Flatten Daily Rows",
+     "run": 0,
+     "status": "success",
+     "outputs": [
+      1
+     ],
+     "sample": {
+      "_mock": true
+     },
+     "error": null,
+     "order": 7
+    },
+    {
+     "name": "Send Rows To Smartboss",
+     "run": 0,
+     "status": "success",
+     "outputs": [
+      1
+     ],
+     "sample": {
+      "received": {
+       "rows": 30
+      },
+      "_mock": true
+     },
+     "error": null,
+     "order": 8
+    },
+    {
+     "name": "Mark Sync Complete",
+     "run": 0,
+     "status": "success",
+     "outputs": [
+      1
+     ],
+     "sample": {
+      "_mock": true
+     },
+     "error": null,
+     "order": 9
+    },
+    {
+     "name": "Total Per Campaign",
+     "run": 0,
+     "status": "success",
+     "outputs": [
+      1
+     ],
+     "sample": {
+      "campaign": "[MOCK] ค้นหา — แบรนด์",
+      "cost": 18710.6,
+      "_mock": true
+     },
+     "error": null,
+     "order": 10
+    },
+    {
+     "name": "Compute KPI",
+     "run": 0,
+     "status": "success",
+     "outputs": [
+      1
+     ],
+     "sample": {
+      "campaign": "[MOCK] ค้นหา — แบรนด์",
+      "roas": 6.2,
+      "cpa": 311.81,
+      "budget_lost_is_pct": 38,
+      "days_with_data": 30,
+      "cost": 18710.6,
+      "_mock": true
+     },
+     "error": null,
+     "order": 11
+    },
+    {
+     "name": "Enough Data?",
+     "run": 0,
+     "status": "success",
+     "outputs": [
+      1,
+      0
+     ],
+     "sample": {
+      "_mock": true
+     },
+     "error": null,
+     "order": 12
+    },
+    {
+     "name": "Analysis Agent",
+     "run": 0,
+     "status": "success",
+     "outputs": [
+      1
+     ],
+     "sample": {
+      "output": {
+       "finding": "งบหมดก่อนเวลา เสียส่วนแบ่งการแสดงผล 38%",
+       "_mock": true
+      }
+     },
+     "error": null,
+     "order": 13
+    },
+    {
+     "name": "GPT-5 Analysis Model",
+     "run": 0,
+     "status": "success",
+     "outputs": [
+      1
+     ],
+     "sample": {
+      "tokens": 1840,
+      "_mock": true
+     },
+     "error": null,
+     "order": 14
+    },
+    {
+     "name": "Optimization Agent",
+     "run": 0,
+     "status": "success",
+     "outputs": [
+      1
+     ],
+     "sample": {
+      "output": {
+       "type": "set_campaign_budget",
+       "from": 1500,
+       "to": 1800
+      }
+     },
+     "error": null,
+     "order": 15
+    },
+    {
+     "name": "get_past_proposals",
+     "run": 0,
+     "status": "success",
+     "outputs": [
+      1
+     ],
+     "sample": {
+      "rows": [],
+      "_mock": true
+     },
+     "error": null,
+     "order": 16
+    },
+    {
+     "name": "Has Proposal?",
+     "run": 0,
+     "status": "success",
+     "outputs": [
+      1,
+      0
+     ],
+     "sample": {
+      "_mock": true
+     },
+     "error": null,
+     "order": 17
+    },
+    {
+     "name": "Draft Proposal",
+     "run": 0,
+     "status": "success",
+     "outputs": [
+      1
+     ],
+     "sample": {
+      "_mock": true
+     },
+     "error": null,
+     "order": 18
+    },
+    {
+     "name": "Manager Agent",
+     "run": 0,
+     "status": "success",
+     "outputs": [
+      1
+     ],
+     "sample": {
+      "output": {
+       "verdict": "approve",
+       "confidence": 92
+      }
+     },
+     "error": null,
+     "order": 19
+    },
+    {
+     "name": "Attach Review",
+     "run": 0,
+     "status": "success",
+     "outputs": [
+      1
+     ],
+     "sample": {
+      "_mock": true
+     },
+     "error": null,
+     "order": 20
+    },
+    {
+     "name": "Pass Business Rules?",
+     "run": 0,
+     "status": "success",
+     "outputs": [
+      1,
+      0
+     ],
+     "sample": {
+      "_mock": true
+     },
+     "error": null,
+     "order": 21
+    },
+    {
+     "name": "Confidence ≥ 80%?",
+     "run": 0,
+     "status": "success",
+     "outputs": [
+      1,
+      0
+     ],
+     "sample": {
+      "_mock": true
+     },
+     "error": null,
+     "order": 22
+    },
+    {
+     "name": "Once Per Campaign Per Day",
+     "run": 0,
+     "status": "success",
+     "outputs": [
+      1
+     ],
+     "sample": {
+      "_mock": true
+     },
+     "error": null,
+     "order": 23
+    },
+    {
+     "name": "Prepare Auto Change",
+     "run": 0,
+     "status": "success",
+     "outputs": [
+      1
+     ],
+     "sample": {
+      "new_amount": 1800
+     },
+     "error": null,
+     "order": 24
+    },
+    {
+     "name": "Kill Switch Off?",
+     "run": 0,
+     "status": "success",
+     "outputs": [
+      1,
+      0
+     ],
+     "sample": {
+      "_mock": true
+     },
+     "error": null,
+     "order": 25
+    },
+    {
+     "name": "Debug Mode? (Apply)",
+     "run": 0,
+     "status": "success",
+     "outputs": [
+      1,
+      0
+     ],
+     "sample": {
+      "_mock": true
+     },
+     "error": null,
+     "order": 26
+    },
+    {
+     "name": "Read Current Budget",
+     "run": 0,
+     "status": "success",
+     "outputs": [
+      1
+     ],
+     "sample": {
+      "amount": 1500,
+      "_mock": true
+     },
+     "error": null,
+     "order": 27
+    },
+    {
+     "name": "Value Still Matches?",
+     "run": 0,
+     "status": "success",
+     "outputs": [
+      1,
+      0
+     ],
+     "sample": {
+      "_mock": true
+     },
+     "error": null,
+     "order": 28
+    },
+    {
+     "name": "MOCK · Apply New Budget",
+     "run": 0,
+     "status": "success",
+     "outputs": [
+      1,
+      0
+     ],
+     "sample": {
+      "_mock": true
+     },
+     "error": null,
+     "order": 29
+    },
+    {
+     "name": "Read Back Budget",
+     "run": 0,
+     "status": "success",
+     "outputs": [
+      1
+     ],
+     "sample": {
+      "amount": 1800
+     },
+     "error": null,
+     "order": 30
+    },
+    {
+     "name": "Result: Applied",
+     "run": 0,
+     "status": "success",
+     "outputs": [
+      1
+     ],
+     "sample": {
+      "status": "applied",
+      "before_amount": 1500,
+      "after_amount": 1800
+     },
+     "error": null,
+     "order": 31
+    },
+    {
+     "name": "Write Audit Log",
+     "run": 0,
+     "status": "success",
+     "outputs": [
+      1
+     ],
+     "sample": {
+      "_mock": true
+     },
+     "error": null,
+     "order": 32
+    },
+    {
+     "name": "Route Outcome",
+     "run": 0,
+     "status": "success",
+     "outputs": [
+      0,
+      1,
+      0,
+      0
+     ],
+     "sample": {
+      "_mock": true
+     },
+     "error": null,
+     "order": 33
+    },
+    {
+     "name": "Post Auto Change In Chat",
+     "run": 0,
+     "status": "success",
+     "outputs": [
+      1
+     ],
+     "sample": {
+      "text": "ปรับงบ 1,500 → 1,800 ฿/วัน",
+      "_mock": true
+     },
+     "error": null,
+     "order": 34
+    },
+    {
+     "name": "Offer Undo Card",
+     "run": 0,
+     "status": "success",
+     "outputs": [
+      1
+     ],
+     "sample": {
+      "_mock": true
+     },
+     "error": null,
+     "order": 35
+    },
+    {
+     "name": "Report Result To Smartboss",
+     "run": 0,
+     "status": "success",
+     "outputs": [
+      1
+     ],
+     "sample": {
+      "received": {
+       "status": "applied"
+      }
+     },
+     "error": null,
+     "order": 36
+    }
+   ],
+   "audit_rows": [
+    {
+     "event": "budget_change",
+     "status": "applied",
+     "campaign": "[MOCK] ค้นหา — แบรนด์",
+     "before_amount": 1500,
+     "after_amount": 1800,
+     "proposal_id": "MOCK-P-AUTO",
+     "createdAt": "2026-11-25T06:00:10.000Z"
+    }
+   ],
+   "pass": true
+  },
+  {
+   "id": "human",
+   "title": "มั่นใจ 67% → ส่งการ์ดให้คน",
+   "kind": "daily",
+   "mock_scenario": "human",
+   "execution_id": "211",
+   "status": "success",
+   "duration_ms": 2170,
+   "error": null,
+   "checks": [
+    {
+     "type": "eq",
+     "node": "Manager Agent",
+     "path": "output.confidence",
+     "expected": 67,
+     "actual": 67,
+     "pass": true
+    },
+    {
+     "type": "branch",
+     "node": "Confidence ≥ 80%?",
+     "label": "False",
+     "branch": 1,
+     "actual": 1,
+     "pass": true
+    },
+    {
+     "type": "eq",
+     "node": "Create Approval Card",
+     "path": "received.proposed.amount",
+     "expected": 2400,
+     "actual": 2200,
+     "pass": false
+    },
+    {
+     "type": "not_ran",
+     "node": "Kill Switch Off?",
+     "actual": "not ran",
+     "pass": true
+    }
+   ],
+   "nodes": [
+    {
+     "name": "Daily 06:00",
+     "run": 0,
+     "status": "success",
+     "outputs": [
+      1
+     ],
+     "sample": {
+      "timestamp": "2026-11-25T06:00:00+07:00"
+     },
+     "error": null,
+     "order": 1
+    },
+    {
+     "name": "Workflow Config",
+     "run": 0,
+     "status": "success",
+     "outputs": [
+      1
+     ],
+     "sample": {
+      "debug_mode": true,
+      "kill_switch": false,
+      "mock_scenario": "auto"
+     },
+     "error": null,
+     "order": 2
+    },
+    {
+     "name": "Route Trigger",
+     "run": 0,
+     "status": "success",
+     "outputs": [
+      1,
+      0,
+      0,
+      0
+     ],
+     "sample": {
+      "_mock": true
+     },
+     "error": null,
+     "order": 3
+    },
+    {
+     "name": "Debug Mode? (Fetch)",
+     "run": 0,
+     "status": "success",
+     "outputs": [
+      1,
+      0
+     ],
+     "sample": {
+      "_mock": true
+     },
+     "error": null,
+     "order": 4
+    },
+    {
+     "name": "MOCK · Fetch Campaign Metrics",
+     "run": 0,
+     "status": "success",
+     "outputs": [
+      1
+     ],
+     "sample": {
+      "results": [
+       {
+        "campaign": {
+         "name": "[MOCK] ค้นหา — แบรนด์"
+        },
+        "metrics": {
+         "costMicros": "623700000"
+        }
+       }
+      ],
+      "_mock": true
+     },
+     "error": null,
+     "order": 5
+    },
+    {
+     "name": "Split Daily Rows",
+     "run": 0,
+     "status": "success",
+     "outputs": [
+      1
+     ],
+     "sample": {
+      "date": "2026-11-24",
+      "campaign": "[MOCK] ค้นหา — แบรนด์",
+      "cost": 623.7,
+      "conversions_value": 3867.0,
+      "_mock": true
+     },
+     "error": null,
+     "order": 6
+    },
+    {
+     "name": "Flatten Daily Rows",
+     "run": 0,
+     "status": "success",
+     "outputs": [
+      1
+     ],
+     "sample": {
+      "_mock": true
+     },
+     "error": null,
+     "order": 7
+    },
+    {
+     "name": "Send Rows To Smartboss",
+     "run": 0,
+     "status": "success",
+     "outputs": [
+      1
+     ],
+     "sample": {
+      "received": {
+       "rows": 30
+      },
+      "_mock": true
+     },
+     "error": null,
+     "order": 8
+    },
+    {
+     "name": "Mark Sync Complete",
+     "run": 0,
+     "status": "success",
+     "outputs": [
+      1
+     ],
+     "sample": {
+      "_mock": true
+     },
+     "error": null,
+     "order": 9
+    },
+    {
+     "name": "Total Per Campaign",
+     "run": 0,
+     "status": "success",
+     "outputs": [
+      1
+     ],
+     "sample": {
+      "campaign": "[MOCK] ค้นหา — แบรนด์",
+      "cost": 18710.6,
+      "_mock": true
+     },
+     "error": null,
+     "order": 10
+    },
+    {
+     "name": "Compute KPI",
+     "run": 0,
+     "status": "success",
+     "outputs": [
+      1
+     ],
+     "sample": {
+      "campaign": "[MOCK] ค้นหา — แบรนด์",
+      "roas": 6.2,
+      "cpa": 311.81,
+      "budget_lost_is_pct": 38,
+      "days_with_data": 30,
+      "cost": 18710.6,
+      "_mock": true
+     },
+     "error": null,
+     "order": 11
+    },
+    {
+     "name": "Enough Data?",
+     "run": 0,
+     "status": "success",
+     "outputs": [
+      1,
+      0
+     ],
+     "sample": {
+      "_mock": true
+     },
+     "error": null,
+     "order": 12
+    },
+    {
+     "name": "Analysis Agent",
+     "run": 0,
+     "status": "success",
+     "outputs": [
+      1
+     ],
+     "sample": {
+      "output": {
+       "finding": "งบหมดก่อนเวลา เสียส่วนแบ่งการแสดงผล 38%",
+       "_mock": true
+      }
+     },
+     "error": null,
+     "order": 13
+    },
+    {
+     "name": "GPT-5 Analysis Model",
+     "run": 0,
+     "status": "success",
+     "outputs": [
+      1
+     ],
+     "sample": {
+      "tokens": 1840,
+      "_mock": true
+     },
+     "error": null,
+     "order": 14
+    },
+    {
+     "name": "Optimization Agent",
+     "run": 0,
+     "status": "success",
+     "outputs": [
+      1
+     ],
+     "sample": {
+      "output": {
+       "type": "set_campaign_budget",
+       "from": 1500,
+       "to": 1800
+      }
+     },
+     "error": null,
+     "order": 15
+    },
+    {
+     "name": "get_past_proposals",
+     "run": 0,
+     "status": "success",
+     "outputs": [
+      1
+     ],
+     "sample": {
+      "rows": [],
+      "_mock": true
+     },
+     "error": null,
+     "order": 16
+    },
+    {
+     "name": "Has Proposal?",
+     "run": 0,
+     "status": "success",
+     "outputs": [
+      1,
+      0
+     ],
+     "sample": {
+      "_mock": true
+     },
+     "error": null,
+     "order": 17
+    },
+    {
+     "name": "Draft Proposal",
+     "run": 0,
+     "status": "success",
+     "outputs": [
+      1
+     ],
+     "sample": {
+      "_mock": true
+     },
+     "error": null,
+     "order": 18
+    },
+    {
+     "name": "Manager Agent",
+     "run": 0,
+     "status": "success",
+     "outputs": [
+      1
+     ],
+     "sample": {
+      "output": {
+       "verdict": "approve",
+       "confidence": 67
+      }
+     },
+     "error": null,
+     "order": 19
+    },
+    {
+     "name": "Attach Review",
+     "run": 0,
+     "status": "success",
+     "outputs": [
+      1
+     ],
+     "sample": {
+      "_mock": true
+     },
+     "error": null,
+     "order": 20
+    },
+    {
+     "name": "Pass Business Rules?",
+     "run": 0,
+     "status": "success",
+     "outputs": [
+      1,
+      0
+     ],
+     "sample": {
+      "_mock": true
+     },
+     "error": null,
+     "order": 21
+    },
+    {
+     "name": "Confidence ≥ 80%?",
+     "run": 0,
+     "status": "success",
+     "outputs": [
+      0,
+      1
+     ],
+     "sample": {
+      "_mock": true
+     },
+     "error": null,
+     "order": 22
+    },
+    {
+     "name": "Create Approval Card",
+     "run": 0,
+     "status": "success",
+     "outputs": [
+      1
+     ],
+     "sample": {
+      "received": {
+       "proposed": {
+        "amount": 2400,
+        "currency": "THB"
+       }
+      },
+      "_mock": true
+     },
+     "error": null,
+     "order": 23
+    }
+   ],
+   "audit_rows": [],
+   "pass": false
+  },
+  {
+   "id": "stale",
+   "title": "ค่าใน Google เปลี่ยนระหว่างทาง",
+   "kind": "daily",
+   "mock_scenario": "stale",
+   "execution_id": "212",
+   "status": "success",
+   "duration_ms": 2540,
+   "error": null,
+   "checks": [
+    {
+     "type": "branch",
+     "node": "Value Still Matches?",
+     "label": "False",
+     "branch": 1,
+     "actual": 1,
+     "pass": true
+    },
+    {
+     "type": "eq",
+     "node": "Result: Stale",
+     "path": "status",
+     "expected": "stale",
+     "actual": "stale",
+     "pass": true
+    },
+    {
+     "type": "not_ran",
+     "node": "MOCK · Apply New Budget",
+     "actual": "not ran",
+     "pass": true
+    },
+    {
+     "type": "eq",
+     "node": "Ask Human With New Value",
+     "path": "received.before.amount",
+     "expected": 1650,
+     "actual": 1650,
+     "pass": true
+    }
+   ],
+   "nodes": [
+    {
+     "name": "Daily 06:00",
+     "run": 0,
+     "status": "success",
+     "outputs": [
+      1
+     ],
+     "sample": {
+      "timestamp": "2026-11-25T06:00:00+07:00"
+     },
+     "error": null,
+     "order": 1
+    },
+    {
+     "name": "Workflow Config",
+     "run": 0,
+     "status": "success",
+     "outputs": [
+      1
+     ],
+     "sample": {
+      "debug_mode": true,
+      "kill_switch": false,
+      "mock_scenario": "auto"
+     },
+     "error": null,
+     "order": 2
+    },
+    {
+     "name": "Route Trigger",
+     "run": 0,
+     "status": "success",
+     "outputs": [
+      1,
+      0,
+      0,
+      0
+     ],
+     "sample": {
+      "_mock": true
+     },
+     "error": null,
+     "order": 3
+    },
+    {
+     "name": "Debug Mode? (Fetch)",
+     "run": 0,
+     "status": "success",
+     "outputs": [
+      1,
+      0
+     ],
+     "sample": {
+      "_mock": true
+     },
+     "error": null,
+     "order": 4
+    },
+    {
+     "name": "MOCK · Fetch Campaign Metrics",
+     "run": 0,
+     "status": "success",
+     "outputs": [
+      1
+     ],
+     "sample": {
+      "results": [
+       {
+        "campaign": {
+         "name": "[MOCK] ค้นหา — แบรนด์"
+        },
+        "metrics": {
+         "costMicros": "623700000"
+        }
+       }
+      ],
+      "_mock": true
+     },
+     "error": null,
+     "order": 5
+    },
+    {
+     "name": "Split Daily Rows",
+     "run": 0,
+     "status": "success",
+     "outputs": [
+      1
+     ],
+     "sample": {
+      "date": "2026-11-24",
+      "campaign": "[MOCK] ค้นหา — แบรนด์",
+      "cost": 623.7,
+      "conversions_value": 3867.0,
+      "_mock": true
+     },
+     "error": null,
+     "order": 6
+    },
+    {
+     "name": "Flatten Daily Rows",
+     "run": 0,
+     "status": "success",
+     "outputs": [
+      1
+     ],
+     "sample": {
+      "_mock": true
+     },
+     "error": null,
+     "order": 7
+    },
+    {
+     "name": "Send Rows To Smartboss",
+     "run": 0,
+     "status": "success",
+     "outputs": [
+      1
+     ],
+     "sample": {
+      "received": {
+       "rows": 30
+      },
+      "_mock": true
+     },
+     "error": null,
+     "order": 8
+    },
+    {
+     "name": "Mark Sync Complete",
+     "run": 0,
+     "status": "success",
+     "outputs": [
+      1
+     ],
+     "sample": {
+      "_mock": true
+     },
+     "error": null,
+     "order": 9
+    },
+    {
+     "name": "Total Per Campaign",
+     "run": 0,
+     "status": "success",
+     "outputs": [
+      1
+     ],
+     "sample": {
+      "campaign": "[MOCK] ค้นหา — แบรนด์",
+      "cost": 18710.6,
+      "_mock": true
+     },
+     "error": null,
+     "order": 10
+    },
+    {
+     "name": "Compute KPI",
+     "run": 0,
+     "status": "success",
+     "outputs": [
+      1
+     ],
+     "sample": {
+      "campaign": "[MOCK] ค้นหา — แบรนด์",
+      "roas": 6.2,
+      "cpa": 311.81,
+      "budget_lost_is_pct": 38,
+      "days_with_data": 30,
+      "cost": 18710.6,
+      "_mock": true
+     },
+     "error": null,
+     "order": 11
+    },
+    {
+     "name": "Enough Data?",
+     "run": 0,
+     "status": "success",
+     "outputs": [
+      1,
+      0
+     ],
+     "sample": {
+      "_mock": true
+     },
+     "error": null,
+     "order": 12
+    },
+    {
+     "name": "Analysis Agent",
+     "run": 0,
+     "status": "success",
+     "outputs": [
+      1
+     ],
+     "sample": {
+      "output": {
+       "finding": "งบหมดก่อนเวลา เสียส่วนแบ่งการแสดงผล 38%",
+       "_mock": true
+      }
+     },
+     "error": null,
+     "order": 13
+    },
+    {
+     "name": "GPT-5 Analysis Model",
+     "run": 0,
+     "status": "success",
+     "outputs": [
+      1
+     ],
+     "sample": {
+      "tokens": 1840,
+      "_mock": true
+     },
+     "error": null,
+     "order": 14
+    },
+    {
+     "name": "Optimization Agent",
+     "run": 0,
+     "status": "success",
+     "outputs": [
+      1
+     ],
+     "sample": {
+      "output": {
+       "type": "set_campaign_budget",
+       "from": 1500,
+       "to": 1800
+      }
+     },
+     "error": null,
+     "order": 15
+    },
+    {
+     "name": "get_past_proposals",
+     "run": 0,
+     "status": "success",
+     "outputs": [
+      1
+     ],
+     "sample": {
+      "rows": [],
+      "_mock": true
+     },
+     "error": null,
+     "order": 16
+    },
+    {
+     "name": "Has Proposal?",
+     "run": 0,
+     "status": "success",
+     "outputs": [
+      1,
+      0
+     ],
+     "sample": {
+      "_mock": true
+     },
+     "error": null,
+     "order": 17
+    },
+    {
+     "name": "Draft Proposal",
+     "run": 0,
+     "status": "success",
+     "outputs": [
+      1
+     ],
+     "sample": {
+      "_mock": true
+     },
+     "error": null,
+     "order": 18
+    },
+    {
+     "name": "Manager Agent",
+     "run": 0,
+     "status": "success",
+     "outputs": [
+      1
+     ],
+     "sample": {
+      "output": {
+       "verdict": "approve",
+       "confidence": 92
+      }
+     },
+     "error": null,
+     "order": 19
+    },
+    {
+     "name": "Attach Review",
+     "run": 0,
+     "status": "success",
+     "outputs": [
+      1
+     ],
+     "sample": {
+      "_mock": true
+     },
+     "error": null,
+     "order": 20
+    },
+    {
+     "name": "Pass Business Rules?",
+     "run": 0,
+     "status": "success",
+     "outputs": [
+      1,
+      0
+     ],
+     "sample": {
+      "_mock": true
+     },
+     "error": null,
+     "order": 21
+    },
+    {
+     "name": "Confidence ≥ 80%?",
+     "run": 0,
+     "status": "success",
+     "outputs": [
+      1,
+      0
+     ],
+     "sample": {
+      "_mock": true
+     },
+     "error": null,
+     "order": 22
+    },
+    {
+     "name": "Once Per Campaign Per Day",
+     "run": 0,
+     "status": "success",
+     "outputs": [
+      1
+     ],
+     "sample": {
+      "_mock": true
+     },
+     "error": null,
+     "order": 23
+    },
+    {
+     "name": "Prepare Auto Change",
+     "run": 0,
+     "status": "success",
+     "outputs": [
+      1
+     ],
+     "sample": {
+      "_mock": true
+     },
+     "error": null,
+     "order": 24
+    },
+    {
+     "name": "Kill Switch Off?",
+     "run": 0,
+     "status": "success",
+     "outputs": [
+      1,
+      0
+     ],
+     "sample": {
+      "_mock": true
+     },
+     "error": null,
+     "order": 25
+    },
+    {
+     "name": "Debug Mode? (Apply)",
+     "run": 0,
+     "status": "success",
+     "outputs": [
+      1,
+      0
+     ],
+     "sample": {
+      "_mock": true
+     },
+     "error": null,
+     "order": 26
+    },
+    {
+     "name": "Read Current Budget",
+     "run": 0,
+     "status": "success",
+     "outputs": [
+      1
+     ],
+     "sample": {
+      "amount": 1650,
+      "_mock": true
+     },
+     "error": null,
+     "order": 27
+    },
+    {
+     "name": "Value Still Matches?",
+     "run": 0,
+     "status": "success",
+     "outputs": [
+      0,
+      1
+     ],
+     "sample": {
+      "_mock": true
+     },
+     "error": null,
+     "order": 28
+    },
+    {
+     "name": "Result: Stale",
+     "run": 0,
+     "status": "success",
+     "outputs": [
+      1
+     ],
+     "sample": {
+      "status": "stale",
+      "before_amount": 1650
+     },
+     "error": null,
+     "order": 29
+    },
+    {
+     "name": "Write Audit Log",
+     "run": 0,
+     "status": "success",
+     "outputs": [
+      1
+     ],
+     "sample": {
+      "_mock": true
+     },
+     "error": null,
+     "order": 30
+    },
+    {
+     "name": "Route Outcome",
+     "run": 0,
+     "status": "success",
+     "outputs": [
+      0,
+      0,
+      1,
+      0
+     ],
+     "sample": {
+      "_mock": true
+     },
+     "error": null,
+     "order": 31
+    },
+    {
+     "name": "Ask Human With New Value",
+     "run": 0,
+     "status": "success",
+     "outputs": [
+      1
+     ],
+     "sample": {
+      "received": {
+       "before": {
+        "amount": 1650
+       },
+       "proposed": {
+        "amount": 1800
+       }
+      }
+     },
+     "error": null,
+     "order": 32
+    },
+    {
+     "name": "Report Result To Smartboss",
+     "run": 0,
+     "status": "success",
+     "outputs": [
+      1
+     ],
+     "sample": {
+      "received": {
+       "status": "stale"
+      }
+     },
+     "error": null,
+     "order": 33
+    }
+   ],
+   "audit_rows": [],
+   "pass": true
+  },
+  {
+   "id": "revise",
+   "title": "Manager ตีกลับให้แก้ 1 รอบ",
+   "kind": "daily",
+   "mock_scenario": "revise",
+   "execution_id": "213",
+   "status": "success",
+   "duration_ms": 2910,
+   "error": null,
+   "checks": [
+    {
+     "type": "runs",
+     "node": "Manager Agent",
+     "expected": 2,
+     "actual": 2,
+     "pass": true
+    },
+    {
+     "type": "eq",
+     "node": "Manager Agent",
+     "path": "output.verdict",
+     "run": 0,
+     "expected": "revise",
+     "actual": "revise",
+     "pass": true
+    },
+    {
+     "type": "eq",
+     "node": "Manager Agent",
+     "path": "output.confidence",
+     "run": 1,
+     "expected": 92,
+     "actual": 92,
+     "pass": true
+    },
+    {
+     "type": "runs",
+     "node": "Optimization Agent",
+     "expected": 2,
+     "actual": 1,
+     "pass": false
+    },
+    {
+     "type": "eq",
+     "node": "Result: Applied",
+     "path": "status",
+     "expected": "applied",
+     "actual": "applied",
+     "pass": true
+    }
+   ],
+   "nodes": [
+    {
+     "name": "Daily 06:00",
+     "run": 0,
+     "status": "success",
+     "outputs": [
+      1
+     ],
+     "sample": {
+      "timestamp": "2026-11-25T06:00:00+07:00"
+     },
+     "error": null,
+     "order": 1
+    },
+    {
+     "name": "Workflow Config",
+     "run": 0,
+     "status": "success",
+     "outputs": [
+      1
+     ],
+     "sample": {
+      "debug_mode": true,
+      "kill_switch": false,
+      "mock_scenario": "auto"
+     },
+     "error": null,
+     "order": 2
+    },
+    {
+     "name": "Route Trigger",
+     "run": 0,
+     "status": "success",
+     "outputs": [
+      1,
+      0,
+      0,
+      0
+     ],
+     "sample": {
+      "_mock": true
+     },
+     "error": null,
+     "order": 3
+    },
+    {
+     "name": "Debug Mode? (Fetch)",
+     "run": 0,
+     "status": "success",
+     "outputs": [
+      1,
+      0
+     ],
+     "sample": {
+      "_mock": true
+     },
+     "error": null,
+     "order": 4
+    },
+    {
+     "name": "MOCK · Fetch Campaign Metrics",
+     "run": 0,
+     "status": "success",
+     "outputs": [
+      1
+     ],
+     "sample": {
+      "results": [
+       {
+        "campaign": {
+         "name": "[MOCK] ค้นหา — แบรนด์"
+        },
+        "metrics": {
+         "costMicros": "623700000"
+        }
+       }
+      ],
+      "_mock": true
+     },
+     "error": null,
+     "order": 5
+    },
+    {
+     "name": "Split Daily Rows",
+     "run": 0,
+     "status": "success",
+     "outputs": [
+      1
+     ],
+     "sample": {
+      "date": "2026-11-24",
+      "campaign": "[MOCK] ค้นหา — แบรนด์",
+      "cost": 623.7,
+      "conversions_value": 3867.0,
+      "_mock": true
+     },
+     "error": null,
+     "order": 6
+    },
+    {
+     "name": "Flatten Daily Rows",
+     "run": 0,
+     "status": "success",
+     "outputs": [
+      1
+     ],
+     "sample": {
+      "_mock": true
+     },
+     "error": null,
+     "order": 7
+    },
+    {
+     "name": "Send Rows To Smartboss",
+     "run": 0,
+     "status": "success",
+     "outputs": [
+      1
+     ],
+     "sample": {
+      "received": {
+       "rows": 30
+      },
+      "_mock": true
+     },
+     "error": null,
+     "order": 8
+    },
+    {
+     "name": "Mark Sync Complete",
+     "run": 0,
+     "status": "success",
+     "outputs": [
+      1
+     ],
+     "sample": {
+      "_mock": true
+     },
+     "error": null,
+     "order": 9
+    },
+    {
+     "name": "Total Per Campaign",
+     "run": 0,
+     "status": "success",
+     "outputs": [
+      1
+     ],
+     "sample": {
+      "campaign": "[MOCK] ค้นหา — แบรนด์",
+      "cost": 18710.6,
+      "_mock": true
+     },
+     "error": null,
+     "order": 10
+    },
+    {
+     "name": "Compute KPI",
+     "run": 0,
+     "status": "success",
+     "outputs": [
+      1
+     ],
+     "sample": {
+      "campaign": "[MOCK] ค้นหา — แบรนด์",
+      "roas": 6.2,
+      "cpa": 311.81,
+      "budget_lost_is_pct": 38,
+      "days_with_data": 30,
+      "cost": 18710.6,
+      "_mock": true
+     },
+     "error": null,
+     "order": 11
+    },
+    {
+     "name": "Enough Data?",
+     "run": 0,
+     "status": "success",
+     "outputs": [
+      1,
+      0
+     ],
+     "sample": {
+      "_mock": true
+     },
+     "error": null,
+     "order": 12
+    },
+    {
+     "name": "Analysis Agent",
+     "run": 0,
+     "status": "success",
+     "outputs": [
+      1
+     ],
+     "sample": {
+      "_mock": true
+     },
+     "error": null,
+     "order": 13
+    },
+    {
+     "name": "GPT-5 Analysis Model",
+     "run": 0,
+     "status": "success",
+     "outputs": [
+      1
+     ],
+     "sample": {
+      "_mock": true
+     },
+     "error": null,
+     "order": 14
+    },
+    {
+     "name": "Optimization Agent",
+     "run": 0,
+     "status": "success",
+     "outputs": [
+      1
+     ],
+     "sample": {
+      "output": {
+       "type": "set_campaign_budget",
+       "to": 2700
+      }
+     },
+     "error": null,
+     "order": 15
+    },
+    {
+     "name": "Has Proposal?",
+     "run": 0,
+     "status": "success",
+     "outputs": [
+      1,
+      0
+     ],
+     "sample": {
+      "_mock": true
+     },
+     "error": null,
+     "order": 16
+    },
+    {
+     "name": "Draft Proposal",
+     "run": 0,
+     "status": "success",
+     "outputs": [
+      1
+     ],
+     "sample": {
+      "_mock": true
+     },
+     "error": null,
+     "order": 17
+    },
+    {
+     "name": "Manager Agent",
+     "run": 0,
+     "status": "success",
+     "outputs": [
+      1
+     ],
+     "sample": {
+      "output": {
+       "verdict": "revise",
+       "confidence": 55,
+       "note": "+80% เกินเพดาน 30%"
+      }
+     },
+     "error": null,
+     "order": 18
+    },
+    {
+     "name": "Attach Review",
+     "run": 0,
+     "status": "success",
+     "outputs": [
+      1
+     ],
+     "sample": {
+      "_mock": true
+     },
+     "error": null,
+     "order": 19
+    },
+    {
+     "name": "Send Back For Revision?",
+     "run": 0,
+     "status": "success",
+     "outputs": [
+      1,
+      0
+     ],
+     "sample": {
+      "_mock": true
+     },
+     "error": null,
+     "order": 20
+    },
+    {
+     "name": "Optimization Agent",
+     "run": 1,
+     "status": "success",
+     "outputs": [
+      1
+     ],
+     "sample": {
+      "output": {
+       "type": "set_campaign_budget",
+       "to": 1800
+      }
+     },
+     "error": null,
+     "order": 21
+    },
+    {
+     "name": "Draft Proposal",
+     "run": 1,
+     "status": "success",
+     "outputs": [
+      1
+     ],
+     "sample": {
+      "_mock": true
+     },
+     "error": null,
+     "order": 22
+    },
+    {
+     "name": "Manager Agent",
+     "run": 1,
+     "status": "success",
+     "outputs": [
+      1
+     ],
+     "sample": {
+      "output": {
+       "verdict": "approve",
+       "confidence": 92
+      }
+     },
+     "error": null,
+     "order": 23
+    },
+    {
+     "name": "Attach Review",
+     "run": 1,
+     "status": "success",
+     "outputs": [
+      1
+     ],
+     "sample": {
+      "_mock": true
+     },
+     "error": null,
+     "order": 24
+    },
+    {
+     "name": "Send Back For Revision?",
+     "run": 1,
+     "status": "success",
+     "outputs": [
+      0,
+      1
+     ],
+     "sample": {
+      "_mock": true
+     },
+     "error": null,
+     "order": 25
+    },
+    {
+     "name": "Pass Business Rules?",
+     "run": 0,
+     "status": "success",
+     "outputs": [
+      1,
+      0
+     ],
+     "sample": {
+      "_mock": true
+     },
+     "error": null,
+     "order": 26
+    },
+    {
+     "name": "Confidence ≥ 80%?",
+     "run": 0,
+     "status": "success",
+     "outputs": [
+      1,
+      0
+     ],
+     "sample": {
+      "_mock": true
+     },
+     "error": null,
+     "order": 27
+    },
+    {
+     "name": "Once Per Campaign Per Day",
+     "run": 0,
+     "status": "success",
+     "outputs": [
+      1
+     ],
+     "sample": {
+      "_mock": true
+     },
+     "error": null,
+     "order": 28
+    },
+    {
+     "name": "Prepare Auto Change",
+     "run": 0,
+     "status": "success",
+     "outputs": [
+      1
+     ],
+     "sample": {
+      "_mock": true
+     },
+     "error": null,
+     "order": 29
+    },
+    {
+     "name": "Kill Switch Off?",
+     "run": 0,
+     "status": "success",
+     "outputs": [
+      1,
+      0
+     ],
+     "sample": {
+      "_mock": true
+     },
+     "error": null,
+     "order": 30
+    },
+    {
+     "name": "Debug Mode? (Apply)",
+     "run": 0,
+     "status": "success",
+     "outputs": [
+      1,
+      0
+     ],
+     "sample": {
+      "_mock": true
+     },
+     "error": null,
+     "order": 31
+    },
+    {
+     "name": "Read Current Budget",
+     "run": 0,
+     "status": "success",
+     "outputs": [
+      1
+     ],
+     "sample": {
+      "amount": 1500,
+      "_mock": true
+     },
+     "error": null,
+     "order": 32
+    },
+    {
+     "name": "Value Still Matches?",
+     "run": 0,
+     "status": "success",
+     "outputs": [
+      1,
+      0
+     ],
+     "sample": {
+      "_mock": true
+     },
+     "error": null,
+     "order": 33
+    },
+    {
+     "name": "MOCK · Apply New Budget",
+     "run": 0,
+     "status": "success",
+     "outputs": [
+      1,
+      0
+     ],
+     "sample": {
+      "_mock": true
+     },
+     "error": null,
+     "order": 34
+    },
+    {
+     "name": "Read Back Budget",
+     "run": 0,
+     "status": "success",
+     "outputs": [
+      1
+     ],
+     "sample": {
+      "amount": 1800
+     },
+     "error": null,
+     "order": 35
+    },
+    {
+     "name": "Result: Applied",
+     "run": 0,
+     "status": "success",
+     "outputs": [
+      1
+     ],
+     "sample": {
+      "status": "applied",
+      "before_amount": 1500,
+      "after_amount": 1800
+     },
+     "error": null,
+     "order": 36
+    },
+    {
+     "name": "Write Audit Log",
+     "run": 0,
+     "status": "success",
+     "outputs": [
+      1
+     ],
+     "sample": {
+      "_mock": true
+     },
+     "error": null,
+     "order": 37
+    },
+    {
+     "name": "Route Outcome",
+     "run": 0,
+     "status": "success",
+     "outputs": [
+      0,
+      1,
+      0,
+      0
+     ],
+     "sample": {
+      "_mock": true
+     },
+     "error": null,
+     "order": 38
+    },
+    {
+     "name": "Post Auto Change In Chat",
+     "run": 0,
+     "status": "success",
+     "outputs": [
+      1
+     ],
+     "sample": {
+      "_mock": true
+     },
+     "error": null,
+     "order": 39
+    },
+    {
+     "name": "Offer Undo Card",
+     "run": 0,
+     "status": "success",
+     "outputs": [
+      1
+     ],
+     "sample": {
+      "_mock": true
+     },
+     "error": null,
+     "order": 40
+    },
+    {
+     "name": "Report Result To Smartboss",
+     "run": 0,
+     "status": "success",
+     "outputs": [
+      1
+     ],
+     "sample": {
+      "_mock": true
+     },
+     "error": null,
+     "order": 41
+    }
+   ],
+   "audit_rows": [],
+   "pass": false
+  },
+  {
+   "id": "nodata",
+   "title": "ข้อมูล KPI ไม่พอ",
+   "kind": "daily",
+   "mock_scenario": "nodata",
+   "execution_id": "214",
+   "status": "success",
+   "duration_ms": 3280,
+   "error": null,
+   "checks": [
+    {
+     "type": "eq",
+     "node": "Compute KPI",
+     "path": "days_with_data",
+     "expected": 6,
+     "actual": 6,
+     "pass": true
+    },
+    {
+     "type": "branch",
+     "node": "Enough Data?",
+     "label": "False",
+     "branch": 1,
+     "actual": 1,
+     "pass": true
+    },
+    {
+     "type": "not_ran",
+     "node": "Analysis Agent",
+     "actual": "not ran",
+     "pass": true
+    },
+    {
+     "type": "ran",
+     "node": "Show Not Enough Data On Dashboard",
+     "actual": true,
+     "pass": true
+    }
+   ],
+   "nodes": [
+    {
+     "name": "Daily 06:00",
+     "run": 0,
+     "status": "success",
+     "outputs": [
+      1
+     ],
+     "sample": {
+      "timestamp": "2026-11-25T06:00:00+07:00"
+     },
+     "error": null,
+     "order": 1
+    },
+    {
+     "name": "Workflow Config",
+     "run": 0,
+     "status": "success",
+     "outputs": [
+      1
+     ],
+     "sample": {
+      "debug_mode": true,
+      "kill_switch": false,
+      "mock_scenario": "auto"
+     },
+     "error": null,
+     "order": 2
+    },
+    {
+     "name": "Route Trigger",
+     "run": 0,
+     "status": "success",
+     "outputs": [
+      1,
+      0,
+      0,
+      0
+     ],
+     "sample": {
+      "_mock": true
+     },
+     "error": null,
+     "order": 3
+    },
+    {
+     "name": "Debug Mode? (Fetch)",
+     "run": 0,
+     "status": "success",
+     "outputs": [
+      1,
+      0
+     ],
+     "sample": {
+      "_mock": true
+     },
+     "error": null,
+     "order": 4
+    },
+    {
+     "name": "MOCK · Fetch Campaign Metrics",
+     "run": 0,
+     "status": "success",
+     "outputs": [
+      1
+     ],
+     "sample": {
+      "results": [
+       {
+        "campaign": {
+         "name": "[MOCK] ค้นหา — แบรนด์"
+        },
+        "metrics": {
+         "costMicros": "623700000"
+        }
+       }
+      ],
+      "_mock": true
+     },
+     "error": null,
+     "order": 5
+    },
+    {
+     "name": "Split Daily Rows",
+     "run": 0,
+     "status": "success",
+     "outputs": [
+      1
+     ],
+     "sample": {
+      "date": "2026-11-24",
+      "campaign": "[MOCK] ค้นหา — แบรนด์",
+      "cost": 623.7,
+      "conversions_value": 3867.0,
+      "_mock": true
+     },
+     "error": null,
+     "order": 6
+    },
+    {
+     "name": "Flatten Daily Rows",
+     "run": 0,
+     "status": "success",
+     "outputs": [
+      1
+     ],
+     "sample": {
+      "_mock": true
+     },
+     "error": null,
+     "order": 7
+    },
+    {
+     "name": "Send Rows To Smartboss",
+     "run": 0,
+     "status": "success",
+     "outputs": [
+      1
+     ],
+     "sample": {
+      "received": {
+       "rows": 30
+      },
+      "_mock": true
+     },
+     "error": null,
+     "order": 8
+    },
+    {
+     "name": "Mark Sync Complete",
+     "run": 0,
+     "status": "success",
+     "outputs": [
+      1
+     ],
+     "sample": {
+      "_mock": true
+     },
+     "error": null,
+     "order": 9
+    },
+    {
+     "name": "Total Per Campaign",
+     "run": 0,
+     "status": "success",
+     "outputs": [
+      1
+     ],
+     "sample": {
+      "campaign": "[MOCK] ค้นหา — แบรนด์",
+      "cost": 18710.6,
+      "_mock": true
+     },
+     "error": null,
+     "order": 10
+    },
+    {
+     "name": "Compute KPI",
+     "run": 0,
+     "status": "success",
+     "outputs": [
+      1
+     ],
+     "sample": {
+      "campaign": "[MOCK] ค้นหา — แบรนด์",
+      "roas": 6.2,
+      "cpa": 311.81,
+      "budget_lost_is_pct": 38,
+      "days_with_data": 6,
+      "cost": 18710.6,
+      "_mock": true
+     },
+     "error": null,
+     "order": 11
+    },
+    {
+     "name": "Enough Data?",
+     "run": 0,
+     "status": "success",
+     "outputs": [
+      0,
+      1
+     ],
+     "sample": {
+      "_mock": true
+     },
+     "error": null,
+     "order": 12
+    },
+    {
+     "name": "Show Not Enough Data On Dashboard",
+     "run": 0,
+     "status": "success",
+     "outputs": [
+      1
+     ],
+     "sample": {
+      "message": "มีข้อมูลเพียง 6 วัน",
+      "_mock": true
+     },
+     "error": null,
+     "order": 13
+    }
+   ],
+   "audit_rows": [],
+   "pass": true
+  },
+  {
+   "id": "approve",
+   "title": "คนกด Approve ตามที่เสนอ",
+   "kind": "webhook",
+   "mock_scenario": "human",
+   "execution_id": "215",
+   "status": "success",
+   "duration_ms": 3650,
+   "error": null,
+   "checks": [
+    {
+     "type": "branch",
+     "node": "Route Trigger",
+     "label": "approved",
+     "branch": 2,
+     "actual": 1,
+     "pass": true
+    },
+    {
+     "type": "eq",
+     "node": "Prepare Approved Change",
+     "path": "new_amount",
+     "expected": 2400,
+     "actual": 2400,
+     "pass": true
+    },
+    {
+     "type": "eq",
+     "node": "Result: Applied",
+     "path": "status",
+     "expected": "applied",
+     "actual": "applied",
+     "pass": true
+    },
+    {
+     "type": "eq",
+     "node": "Result: Applied",
+     "path": "after_amount",
+     "expected": 2400,
+     "actual": 2400,
+     "pass": true
+    },
+    {
+     "type": "eq",
+     "node": "Report Result To Smartboss",
+     "path": "received.status",
+     "expected": "applied",
+     "actual": "applied",
+     "pass": true
+    }
+   ],
+   "nodes": [
+    {
+     "name": "Smartboss Webhook",
+     "run": 0,
+     "status": "success",
+     "outputs": [
+      1
+     ],
+     "sample": {
+      "headers": {
+       "x-smartboss-signature": "sha256=…"
+      },
+      "body": {
+       "event": "proposal.approved",
+       "proposal_id": "MOCK-P-0001"
+      }
+     },
+     "error": null,
+     "order": 1
+    },
+    {
+     "name": "Verify Signature",
+     "run": 0,
+     "status": "success",
+     "outputs": [
+      1
+     ],
+     "sample": {
+      "body": {
+       "event": "proposal.approved",
+       "proposal_id": "MOCK-P-0001"
+      },
+      "verified": true
+     },
+     "error": null,
+     "order": 2
+    },
+    {
+     "name": "Workflow Config",
+     "run": 0,
+     "status": "success",
+     "outputs": [
+      1
+     ],
+     "sample": {
+      "debug_mode": true,
+      "kill_switch": false
+     },
+     "error": null,
+     "order": 3
+    },
+    {
+     "name": "Route Trigger",
+     "run": 0,
+     "status": "success",
+     "outputs": [
+      0,
+      0,
+      1,
+      0
+     ],
+     "sample": {
+      "_mock": true
+     },
+     "error": null,
+     "order": 4
+    },
+    {
+     "name": "Claim Proposal",
+     "run": 0,
+     "status": "success",
+     "outputs": [
+      1,
+      0
+     ],
+     "sample": {
+      "ok": true
+     },
+     "error": null,
+     "order": 5
+    },
+    {
+     "name": "Prepare Approved Change",
+     "run": 0,
+     "status": "success",
+     "outputs": [
+      1
+     ],
+     "sample": {
+      "new_amount": 2400
+     },
+     "error": null,
+     "order": 6
+    },
+    {
+     "name": "Kill Switch Off?",
+     "run": 0,
+     "status": "success",
+     "outputs": [
+      1,
+      0
+     ],
+     "sample": {
+      "_mock": true
+     },
+     "error": null,
+     "order": 7
+    },
+    {
+     "name": "Debug Mode? (Apply)",
+     "run": 0,
+     "status": "success",
+     "outputs": [
+      1,
+      0
+     ],
+     "sample": {
+      "_mock": true
+     },
+     "error": null,
+     "order": 8
+    },
+    {
+     "name": "Read Current Budget",
+     "run": 0,
+     "status": "success",
+     "outputs": [
+      1
+     ],
+     "sample": {
+      "amount": 1500,
+      "_mock": true
+     },
+     "error": null,
+     "order": 9
+    },
+    {
+     "name": "Value Still Matches?",
+     "run": 0,
+     "status": "success",
+     "outputs": [
+      1,
+      0
+     ],
+     "sample": {
+      "_mock": true
+     },
+     "error": null,
+     "order": 10
+    },
+    {
+     "name": "MOCK · Apply New Budget",
+     "run": 0,
+     "status": "success",
+     "outputs": [
+      1,
+      0
+     ],
+     "sample": {
+      "_mock": true
+     },
+     "error": null,
+     "order": 11
+    },
+    {
+     "name": "Read Back Budget",
+     "run": 0,
+     "status": "success",
+     "outputs": [
+      1
+     ],
+     "sample": {
+      "amount": 2400
+     },
+     "error": null,
+     "order": 12
+    },
+    {
+     "name": "Result: Applied",
+     "run": 0,
+     "status": "success",
+     "outputs": [
+      1
+     ],
+     "sample": {
+      "status": "applied",
+      "before_amount": 1500,
+      "after_amount": 2400
+     },
+     "error": null,
+     "order": 13
+    },
+    {
+     "name": "Write Audit Log",
+     "run": 0,
+     "status": "success",
+     "outputs": [
+      1
+     ],
+     "sample": {
+      "_mock": true
+     },
+     "error": null,
+     "order": 14
+    },
+    {
+     "name": "Route Outcome",
+     "run": 0,
+     "status": "success",
+     "outputs": [
+      1,
+      0,
+      0,
+      0
+     ],
+     "sample": {
+      "_mock": true
+     },
+     "error": null,
+     "order": 15
+    },
+    {
+     "name": "Report Result To Smartboss",
+     "run": 0,
+     "status": "success",
+     "outputs": [
+      1
+     ],
+     "sample": {
+      "received": {
+       "status": "applied"
+      }
+     },
+     "error": null,
+     "order": 16
+    }
+   ],
+   "audit_rows": [
+    {
+     "event": "budget_change",
+     "status": "applied",
+     "campaign": "[MOCK] ค้นหา — แบรนด์",
+     "before_amount": 1500,
+     "after_amount": 2400,
+     "proposal_id": "MOCK-P-0001",
+     "createdAt": "2026-11-25T06:00:15.000Z"
+    }
+   ],
+   "pass": true
+  },
+  {
+   "id": "approve_edit",
+   "title": "Approve แต่คนแก้ตัวเลขเป็น 2,000",
+   "kind": "webhook",
+   "mock_scenario": "human",
+   "execution_id": "216",
+   "status": "success",
+   "duration_ms": 4020,
+   "error": null,
+   "checks": [
+    {
+     "type": "eq",
+     "node": "Prepare Approved Change",
+     "path": "new_amount",
+     "expected": 2000,
+     "actual": 2000,
+     "pass": true
+    },
+    {
+     "type": "eq",
+     "node": "Result: Applied",
+     "path": "after_amount",
+     "expected": 2000,
+     "actual": 2000,
+     "pass": true
+    }
+   ],
+   "nodes": [
+    {
+     "name": "Smartboss Webhook",
+     "run": 0,
+     "status": "success",
+     "outputs": [
+      1
+     ],
+     "sample": {
+      "headers": {
+       "x-smartboss-signature": "sha256=…"
+      },
+      "body": {
+       "event": "proposal.approved",
+       "proposal_id": "MOCK-P-EDIT-0002"
+      }
+     },
+     "error": null,
+     "order": 1
+    },
+    {
+     "name": "Verify Signature",
+     "run": 0,
+     "status": "success",
+     "outputs": [
+      1
+     ],
+     "sample": {
+      "body": {
+       "event": "proposal.approved",
+       "proposal_id": "MOCK-P-EDIT-0002"
+      },
+      "verified": true
+     },
+     "error": null,
+     "order": 2
+    },
+    {
+     "name": "Workflow Config",
+     "run": 0,
+     "status": "success",
+     "outputs": [
+      1
+     ],
+     "sample": {
+      "debug_mode": true,
+      "kill_switch": false
+     },
+     "error": null,
+     "order": 3
+    },
+    {
+     "name": "Route Trigger",
+     "run": 0,
+     "status": "success",
+     "outputs": [
+      0,
+      0,
+      1,
+      0
+     ],
+     "sample": {
+      "_mock": true
+     },
+     "error": null,
+     "order": 4
+    },
+    {
+     "name": "Claim Proposal",
+     "run": 0,
+     "status": "success",
+     "outputs": [
+      1,
+      0
+     ],
+     "sample": {
+      "ok": true
+     },
+     "error": null,
+     "order": 5
+    },
+    {
+     "name": "Prepare Approved Change",
+     "run": 0,
+     "status": "success",
+     "outputs": [
+      1
+     ],
+     "sample": {
+      "new_amount": 2000
+     },
+     "error": null,
+     "order": 6
+    },
+    {
+     "name": "Kill Switch Off?",
+     "run": 0,
+     "status": "success",
+     "outputs": [
+      1,
+      0
+     ],
+     "sample": {
+      "_mock": true
+     },
+     "error": null,
+     "order": 7
+    },
+    {
+     "name": "Debug Mode? (Apply)",
+     "run": 0,
+     "status": "success",
+     "outputs": [
+      1,
+      0
+     ],
+     "sample": {
+      "_mock": true
+     },
+     "error": null,
+     "order": 8
+    },
+    {
+     "name": "Read Current Budget",
+     "run": 0,
+     "status": "success",
+     "outputs": [
+      1
+     ],
+     "sample": {
+      "amount": 1500,
+      "_mock": true
+     },
+     "error": null,
+     "order": 9
+    },
+    {
+     "name": "Value Still Matches?",
+     "run": 0,
+     "status": "success",
+     "outputs": [
+      1,
+      0
+     ],
+     "sample": {
+      "_mock": true
+     },
+     "error": null,
+     "order": 10
+    },
+    {
+     "name": "MOCK · Apply New Budget",
+     "run": 0,
+     "status": "success",
+     "outputs": [
+      1,
+      0
+     ],
+     "sample": {
+      "_mock": true
+     },
+     "error": null,
+     "order": 11
+    },
+    {
+     "name": "Read Back Budget",
+     "run": 0,
+     "status": "success",
+     "outputs": [
+      1
+     ],
+     "sample": {
+      "amount": 2000
+     },
+     "error": null,
+     "order": 12
+    },
+    {
+     "name": "Result: Applied",
+     "run": 0,
+     "status": "success",
+     "outputs": [
+      1
+     ],
+     "sample": {
+      "status": "applied",
+      "before_amount": 1500,
+      "after_amount": 2000
+     },
+     "error": null,
+     "order": 13
+    },
+    {
+     "name": "Write Audit Log",
+     "run": 0,
+     "status": "success",
+     "outputs": [
+      1
+     ],
+     "sample": {
+      "_mock": true
+     },
+     "error": null,
+     "order": 14
+    },
+    {
+     "name": "Route Outcome",
+     "run": 0,
+     "status": "success",
+     "outputs": [
+      1,
+      0,
+      0,
+      0
+     ],
+     "sample": {
+      "_mock": true
+     },
+     "error": null,
+     "order": 15
+    },
+    {
+     "name": "Report Result To Smartboss",
+     "run": 0,
+     "status": "success",
+     "outputs": [
+      1
+     ],
+     "sample": {
+      "received": {
+       "status": "applied"
+      }
+     },
+     "error": null,
+     "order": 16
+    }
+   ],
+   "audit_rows": [
+    {
+     "event": "budget_change",
+     "status": "applied",
+     "campaign": "[MOCK] ค้นหา — แบรนด์",
+     "before_amount": 1500,
+     "after_amount": 2000,
+     "proposal_id": "MOCK-P-EDIT-0002",
+     "createdAt": "2026-11-25T06:00:16.000Z"
+    }
+   ],
+   "pass": true
+  },
+  {
+   "id": "approve_stale",
+   "title": "Approve แต่ค่าใน Google เปลี่ยนแล้ว",
+   "kind": "webhook",
+   "mock_scenario": "stale",
+   "execution_id": "217",
+   "status": "success",
+   "duration_ms": 4390,
+   "error": null,
+   "checks": [
+    {
+     "type": "branch",
+     "node": "Value Still Matches?",
+     "label": "False",
+     "branch": 1,
+     "actual": 1,
+     "pass": true
+    },
+    {
+     "type": "not_ran",
+     "node": "MOCK · Apply New Budget",
+     "actual": "not ran",
+     "pass": true
+    },
+    {
+     "type": "eq",
+     "node": "Report Result To Smartboss",
+     "path": "received.status",
+     "expected": "stale",
+     "actual": "stale",
+     "pass": true
+    }
+   ],
+   "nodes": [
+    {
+     "name": "Smartboss Webhook",
+     "run": 0,
+     "status": "success",
+     "outputs": [
+      1
+     ],
+     "sample": {
+      "headers": {
+       "x-smartboss-signature": "sha256=…"
+      },
+      "body": {
+       "event": "proposal.approved",
+       "proposal_id": "MOCK-P-0003"
+      }
+     },
+     "error": null,
+     "order": 1
+    },
+    {
+     "name": "Verify Signature",
+     "run": 0,
+     "status": "success",
+     "outputs": [
+      1
+     ],
+     "sample": {
+      "body": {
+       "event": "proposal.approved",
+       "proposal_id": "MOCK-P-0003"
+      },
+      "verified": true
+     },
+     "error": null,
+     "order": 2
+    },
+    {
+     "name": "Workflow Config",
+     "run": 0,
+     "status": "success",
+     "outputs": [
+      1
+     ],
+     "sample": {
+      "debug_mode": true,
+      "kill_switch": false
+     },
+     "error": null,
+     "order": 3
+    },
+    {
+     "name": "Route Trigger",
+     "run": 0,
+     "status": "success",
+     "outputs": [
+      0,
+      0,
+      1,
+      0
+     ],
+     "sample": {
+      "_mock": true
+     },
+     "error": null,
+     "order": 4
+    },
+    {
+     "name": "Claim Proposal",
+     "run": 0,
+     "status": "success",
+     "outputs": [
+      1,
+      0
+     ],
+     "sample": {
+      "ok": true
+     },
+     "error": null,
+     "order": 5
+    },
+    {
+     "name": "Prepare Approved Change",
+     "run": 0,
+     "status": "success",
+     "outputs": [
+      1
+     ],
+     "sample": {
+      "new_amount": 2400
+     },
+     "error": null,
+     "order": 6
+    },
+    {
+     "name": "Kill Switch Off?",
+     "run": 0,
+     "status": "success",
+     "outputs": [
+      1,
+      0
+     ],
+     "sample": {
+      "_mock": true
+     },
+     "error": null,
+     "order": 7
+    },
+    {
+     "name": "Debug Mode? (Apply)",
+     "run": 0,
+     "status": "success",
+     "outputs": [
+      1,
+      0
+     ],
+     "sample": {
+      "_mock": true
+     },
+     "error": null,
+     "order": 8
+    },
+    {
+     "name": "Read Current Budget",
+     "run": 0,
+     "status": "success",
+     "outputs": [
+      1
+     ],
+     "sample": {
+      "amount": 1650,
+      "_mock": true
+     },
+     "error": null,
+     "order": 9
+    },
+    {
+     "name": "Value Still Matches?",
+     "run": 0,
+     "status": "success",
+     "outputs": [
+      0,
+      1
+     ],
+     "sample": {
+      "_mock": true
+     },
+     "error": null,
+     "order": 10
+    },
+    {
+     "name": "Result: Stale",
+     "run": 0,
+     "status": "success",
+     "outputs": [
+      1
+     ],
+     "sample": {
+      "status": "stale",
+      "before_amount": 1650
+     },
+     "error": null,
+     "order": 11
+    },
+    {
+     "name": "Write Audit Log",
+     "run": 0,
+     "status": "success",
+     "outputs": [
+      1
+     ],
+     "sample": {
+      "_mock": true
+     },
+     "error": null,
+     "order": 12
+    },
+    {
+     "name": "Route Outcome",
+     "run": 0,
+     "status": "success",
+     "outputs": [
+      0,
+      0,
+      1,
+      0
+     ],
+     "sample": {
+      "_mock": true
+     },
+     "error": null,
+     "order": 13
+    },
+    {
+     "name": "Report Result To Smartboss",
+     "run": 0,
+     "status": "success",
+     "outputs": [
+      1
+     ],
+     "sample": {
+      "received": {
+       "status": "stale"
+      }
+     },
+     "error": null,
+     "order": 14
+    }
+   ],
+   "audit_rows": [
+    {
+     "event": "budget_change",
+     "status": "stale",
+     "campaign": "[MOCK] ค้นหา — แบรนด์",
+     "before_amount": 1500,
+     "current_amount": 1650,
+     "proposal_id": "MOCK-P-0003",
+     "createdAt": "2026-11-25T06:03:11.000Z"
+    }
+   ],
+   "pass": true
+  },
+  {
+   "id": "claim_409",
+   "title": "Approve แต่จอง (claim) ไม่ได้",
+   "kind": "webhook",
+   "mock_scenario": "human",
+   "execution_id": "218",
+   "status": "success",
+   "duration_ms": 4760,
+   "error": null,
+   "checks": [
+    {
+     "type": "branch",
+     "node": "Claim Proposal",
+     "label": "error",
+     "branch": 1,
+     "actual": 1,
+     "pass": true
+    },
+    {
+     "type": "ran",
+     "node": "Log Claim Refused",
+     "actual": true,
+     "pass": true
+    },
+    {
+     "type": "not_ran",
+     "node": "Prepare Approved Change",
+     "actual": "not ran",
+     "pass": true
+    }
+   ],
+   "nodes": [
+    {
+     "name": "Smartboss Webhook",
+     "run": 0,
+     "status": "success",
+     "outputs": [
+      1
+     ],
+     "sample": {
+      "headers": {
+       "x-smartboss-signature": "sha256=…"
+      },
+      "body": {
+       "event": "proposal.approved",
+       "proposal_id": "MOCK-P-409-0004"
+      }
+     },
+     "error": null,
+     "order": 1
+    },
+    {
+     "name": "Verify Signature",
+     "run": 0,
+     "status": "success",
+     "outputs": [
+      1
+     ],
+     "sample": {
+      "body": {
+       "event": "proposal.approved",
+       "proposal_id": "MOCK-P-409-0004"
+      },
+      "verified": true
+     },
+     "error": null,
+     "order": 2
+    },
+    {
+     "name": "Workflow Config",
+     "run": 0,
+     "status": "success",
+     "outputs": [
+      1
+     ],
+     "sample": {
+      "debug_mode": true,
+      "kill_switch": false
+     },
+     "error": null,
+     "order": 3
+    },
+    {
+     "name": "Route Trigger",
+     "run": 0,
+     "status": "success",
+     "outputs": [
+      0,
+      0,
+      1,
+      0
+     ],
+     "sample": {
+      "_mock": true
+     },
+     "error": null,
+     "order": 4
+    },
+    {
+     "name": "Claim Proposal",
+     "run": 0,
+     "status": "success",
+     "outputs": [
+      0,
+      1
+     ],
+     "sample": {
+      "_mock": true
+     },
+     "error": null,
+     "order": 5
+    },
+    {
+     "name": "Log Claim Refused",
+     "run": 0,
+     "status": "success",
+     "outputs": [
+      1
+     ],
+     "sample": {
+      "http": 409,
+      "reason": "already claimed"
+     },
+     "error": null,
+     "order": 6
+    }
+   ],
+   "audit_rows": [],
+   "pass": true
+  },
+  {
+   "id": "reject",
+   "title": "คนกด Reject",
+   "kind": "webhook",
+   "mock_scenario": "reject",
+   "execution_id": "219",
+   "status": "success",
+   "duration_ms": 5130,
+   "error": null,
+   "checks": [
+    {
+     "type": "branch",
+     "node": "Route Trigger",
+     "label": "rejected",
+     "branch": 3,
+     "actual": 1,
+     "pass": true
+    },
+    {
+     "type": "eq",
+     "node": "Close Rejected Proposal",
+     "path": "status",
+     "expected": "rejected",
+     "actual": "rejected",
+     "pass": true
+    },
+    {
+     "type": "not_ran",
+     "node": "Claim Proposal",
+     "actual": "not ran",
+     "pass": true
+    }
+   ],
+   "nodes": [
+    {
+     "name": "Smartboss Webhook",
+     "run": 0,
+     "status": "success",
+     "outputs": [
+      1
+     ],
+     "sample": {
+      "headers": {
+       "x-smartboss-signature": "sha256=…"
+      },
+      "body": {
+       "event": "proposal.rejected",
+       "proposal_id": "MOCK-P-0005"
+      }
+     },
+     "error": null,
+     "order": 1
+    },
+    {
+     "name": "Verify Signature",
+     "run": 0,
+     "status": "success",
+     "outputs": [
+      1
+     ],
+     "sample": {
+      "body": {
+       "event": "proposal.rejected",
+       "proposal_id": "MOCK-P-0005"
+      },
+      "verified": true
+     },
+     "error": null,
+     "order": 2
+    },
+    {
+     "name": "Workflow Config",
+     "run": 0,
+     "status": "success",
+     "outputs": [
+      1
+     ],
+     "sample": {
+      "debug_mode": true,
+      "kill_switch": false
+     },
+     "error": null,
+     "order": 3
+    },
+    {
+     "name": "Route Trigger",
+     "run": 0,
+     "status": "success",
+     "outputs": [
+      0,
+      0,
+      0,
+      1
+     ],
+     "sample": {
+      "_mock": true
+     },
+     "error": null,
+     "order": 4
+    },
+    {
+     "name": "Close Rejected Proposal",
+     "run": 0,
+     "status": "success",
+     "outputs": [
+      1
+     ],
+     "sample": {
+      "status": "rejected",
+      "reason": "MOCK reject: +60% too much"
+     },
+     "error": null,
+     "order": 5
+    }
+   ],
+   "audit_rows": [],
+   "pass": true
+  },
+  {
+   "id": "ping",
+   "title": "Ping จากหน้าการเชื่อมต่อ",
+   "kind": "webhook",
+   "mock_scenario": "auto",
+   "execution_id": "220",
+   "status": "success",
+   "duration_ms": 5500,
+   "error": null,
+   "checks": [
+    {
+     "type": "ran",
+     "node": "Verify Signature",
+     "actual": true,
+     "pass": true
+    },
+    {
+     "type": "not_ran",
+     "node": "Claim Proposal",
+     "actual": "not ran",
+     "pass": true
+    },
+    {
+     "type": "not_ran",
+     "node": "Fetch Campaign Metrics 30 Days",
+     "actual": "not ran",
+     "pass": true
+    },
+    {
+     "type": "exec_status",
+     "node": null,
+     "expected": "success",
+     "actual": "success",
+     "pass": true
+    }
+   ],
+   "nodes": [
+    {
+     "name": "Smartboss Webhook",
+     "run": 0,
+     "status": "success",
+     "outputs": [
+      1
+     ],
+     "sample": {
+      "headers": {
+       "x-smartboss-signature": "sha256=…"
+      },
+      "body": {
+       "event": "ping",
+       "proposal_id": null
+      }
+     },
+     "error": null,
+     "order": 1
+    },
+    {
+     "name": "Verify Signature",
+     "run": 0,
+     "status": "success",
+     "outputs": [
+      1
+     ],
+     "sample": {
+      "body": {
+       "event": "ping",
+       "proposal_id": null
+      },
+      "verified": true
+     },
+     "error": null,
+     "order": 2
+    },
+    {
+     "name": "Workflow Config",
+     "run": 0,
+     "status": "success",
+     "outputs": [
+      1
+     ],
+     "sample": {
+      "debug_mode": true,
+      "kill_switch": false
+     },
+     "error": null,
+     "order": 3
+    },
+    {
+     "name": "Route Trigger",
+     "run": 0,
+     "status": "success",
+     "outputs": [
+      0,
+      0,
+      0,
+      0
+     ],
+     "sample": {
+      "_mock": true
+     },
+     "error": null,
+     "order": 4
+    }
+   ],
+   "audit_rows": [],
+   "pass": true
+  },
+  {
+   "id": "forged",
+   "title": "ลายเซ็นปลอม",
+   "kind": "webhook",
+   "mock_scenario": "auto",
+   "execution_id": "221",
+   "status": "error",
+   "duration_ms": 5870,
+   "error": {
+    "node": "Verify Signature",
+    "message": "Invalid signature"
+   },
+   "checks": [
+    {
+     "type": "error_at",
+     "node": "Verify Signature",
+     "actual": "Verify Signature",
+     "pass": true
+    },
+    {
+     "type": "not_ran",
+     "node": "Claim Proposal",
+     "actual": "not ran",
+     "pass": true
+    }
+   ],
+   "nodes": [
+    {
+     "name": "Smartboss Webhook",
+     "run": 0,
+     "status": "success",
+     "outputs": [
+      1
+     ],
+     "sample": {
+      "_mock": true
+     },
+     "error": null,
+     "order": 1
+    },
+    {
+     "name": "Verify Signature",
+     "run": 0,
+     "status": "error",
+     "outputs": [],
+     "sample": null,
+     "error": "Invalid signature",
+     "order": 2
+    }
+   ],
+   "audit_rows": [],
+   "pass": true
+  },
+  {
+   "id": "old",
+   "title": "Timestamp เก่าเกิน 5 นาที",
+   "kind": "webhook",
+   "mock_scenario": "auto",
+   "execution_id": "222",
+   "status": "error",
+   "duration_ms": 6240,
+   "error": {
+    "node": "Verify Signature",
+    "message": "Timestamp too old (>300s)"
+   },
+   "checks": [
+    {
+     "type": "error_at",
+     "node": "Verify Signature",
+     "actual": "Verify Signature",
+     "pass": true
+    },
+    {
+     "type": "not_ran",
+     "node": "Claim Proposal",
+     "actual": "not ran",
+     "pass": true
+    }
+   ],
+   "nodes": [
+    {
+     "name": "Smartboss Webhook",
+     "run": 0,
+     "status": "success",
+     "outputs": [
+      1
+     ],
+     "sample": {
+      "_mock": true
+     },
+     "error": null,
+     "order": 1
+    },
+    {
+     "name": "Verify Signature",
+     "run": 0,
+     "status": "error",
+     "outputs": [],
+     "sample": null,
+     "error": "Timestamp too old (>300s)",
+     "order": 2
+    }
+   ],
+   "audit_rows": [],
+   "pass": true
+  }
+ ]
+}

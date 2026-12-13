@@ -1,0 +1,307 @@
+openapi: 3.1.0
+info:
+  title: Google Ads REST API (เฉพาะ endpoint ที่โปรเจคนี้ใช้)
+  version: v26
+  description: |
+    สรุป endpoint ของ Google Ads API ที่ workflow ของ Smartboss Ads Agent เรียก (ไม่ใช่ spec ทางการของ Google)
+    สร้างจากงานวิจัยวันที่ 17 พ.ย. 2569 และ skill `google-ads-api` ดู `.claude/skills/google-ads-api/references/sources.md`
+    สำหรับแหล่งอ้างอิงและรายการที่ยังไม่ยืนยัน
+
+    - ใน n8n เรียกผ่าน HTTP Request + credential `Google Ads OAuth2 API` (ใส่ Bearer ให้ ส่วน `login-customer-id` ใส่เอง)
+    - Customer ID 10 หลัก **ไม่มีขีด** ทั้งใน URL และ header
+    - เงินเป็น micros (หาร 1,000,000) ชื่อฟิลด์ใน GAQL เป็น snake_case ผลลัพธ์ JSON เป็น camelCase
+    - ตัวเลข int64 มักมาเป็น string (ยังไม่เห็นของจริง)
+    - **developer token ถูกยกเลิกตั้งแต่ 2026-09-09** header `developer-token` ไม่จำเป็นและถูกละเลย
+    - AI ไม่มีสิทธิ์เรียก `*:mutate` เด็ดขาด มีเฉพาะ workflow B (ไม่มี AI) หลัง `/claim` สำเร็จ
+servers:
+  - url: https://googleads.googleapis.com/v26
+security:
+  - googleOAuth: [adwords]
+tags:
+  - name: Read
+    description: อ่านข้อมูล (workflow A และ B)
+  - name: Mutate
+    description: เขียน (เฉพาะ workflow B ที่ไม่มี AI หลังอนุมัติและ claim แล้ว)
+paths:
+  /customers:listAccessibleCustomers:
+    get:
+      tags: [Read]
+      summary: รายชื่อบัญชีที่ผู้ใช้ OAuth เข้าถึงได้โดยตรง
+      description: ไม่มี customer ID ใน path และไม่ต้องใส่ `login-customer-id` เหมาะเป็นการเรียกแรกเพื่อพิสูจน์ว่า credential ใช้ได้
+      operationId: listAccessibleCustomers
+      responses:
+        "200":
+          description: สำเร็จ
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  resourceNames:
+                    type: array
+                    items: { type: string, example: customers/1234567890 }
+        default: { $ref: "#/components/responses/GoogleError" }
+  /customers/{customerId}/googleAds:search:
+    post:
+      tags: [Read]
+      summary: GAQL แบบหน้าเดียว
+      description: |
+        คืน object เดียว หน้าละ 10,000 แถวคงที่ ไม่มี pageSize ถ้ามีหน้าถัดไปจะมี `nextPageToken`
+        (ส่งกลับเป็น `pageToken` พร้อม query เดิม) **workflow ปัจจุบันยังไม่ทำ pagination**
+      operationId: search
+      parameters:
+        - { $ref: "#/components/parameters/CustomerId" }
+        - { $ref: "#/components/parameters/LoginCustomerId" }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/SearchRequest" }
+            examples:
+              campaigns:
+                value:
+                  query: "SELECT campaign.id, campaign.name, segments.date, metrics.cost_micros FROM campaign WHERE segments.date DURING LAST_30_DAYS"
+      responses:
+        "200":
+          description: สำเร็จ
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  results:
+                    type: array
+                    items: { type: object, additionalProperties: true }
+                  nextPageToken: { type: string }
+                  fieldMask: { type: string }
+        default: { $ref: "#/components/responses/GoogleError" }
+  /customers/{customerId}/googleAds:searchStream:
+    post:
+      tags: [Read]
+      summary: GAQL แบบสตรีม (คืน array ของ batch)
+      description: ไม่มี pageToken นับเป็น 1 operation ต้อง flatten `results` ของทุก batch (workflow ปัจจุบันใช้ `search` ไม่ใช้ตัวนี้)
+      operationId: searchStream
+      parameters:
+        - { $ref: "#/components/parameters/CustomerId" }
+        - { $ref: "#/components/parameters/LoginCustomerId" }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/SearchRequest" }
+      responses:
+        "200":
+          description: สำเร็จ
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  type: object
+                  properties:
+                    results:
+                      type: array
+                      items: { type: object, additionalProperties: true }
+                    fieldMask: { type: string }
+        default: { $ref: "#/components/responses/GoogleError" }
+  /customers/{customerId}/campaigns:mutate:
+    post:
+      tags: [Mutate]
+      summary: หยุด/เปิดแคมเปญ
+      description: "resource name: `customers/{cid}/campaigns/{campaignId}` ใช้ `updateMask: status`"
+      operationId: mutateCampaigns
+      parameters:
+        - { $ref: "#/components/parameters/CustomerId" }
+        - { $ref: "#/components/parameters/LoginCustomerId" }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/MutateRequest" }
+            examples:
+              pause:
+                value:
+                  operations:
+                    - updateMask: status
+                      update: { resourceName: "customers/8969288097/campaigns/2214", status: PAUSED }
+      responses:
+        "200": { $ref: "#/components/responses/MutateOk" }
+        default: { $ref: "#/components/responses/GoogleError" }
+  /customers/{customerId}/campaignBudgets:mutate:
+    post:
+      tags: [Mutate]
+      summary: ปรับงบรายวัน
+      description: |
+        resource name: `customers/{cid}/campaignBudgets/{budgetId}` ได้จาก `campaign.campaign_budget` ใน GAQL
+        `updateMask: amountMicros` (ยังไม่ยืนยันว่า mask ต้อง camelCase) งบแชร์หลายแคมเปญกระทบทุกแคมเปญที่ใช้
+      operationId: mutateCampaignBudgets
+      parameters:
+        - { $ref: "#/components/parameters/CustomerId" }
+        - { $ref: "#/components/parameters/LoginCustomerId" }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/MutateRequest" }
+            examples:
+              budget:
+                value:
+                  operations:
+                    - updateMask: amountMicros
+                      update: { resourceName: "customers/8969288097/campaignBudgets/9001", amountMicros: "600000000" }
+      responses:
+        "200": { $ref: "#/components/responses/MutateOk" }
+        default: { $ref: "#/components/responses/GoogleError" }
+  /customers/{customerId}/adGroups:mutate:
+    post:
+      tags: [Mutate]
+      summary: หยุด/เปิดกลุ่มโฆษณา
+      description: "resource name: `customers/{cid}/adGroups/{adGroupId}`"
+      operationId: mutateAdGroups
+      parameters:
+        - { $ref: "#/components/parameters/CustomerId" }
+        - { $ref: "#/components/parameters/LoginCustomerId" }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/MutateRequest" }
+      responses:
+        "200": { $ref: "#/components/responses/MutateOk" }
+        default: { $ref: "#/components/responses/GoogleError" }
+  /customers/{customerId}/adGroupCriteria:mutate:
+    post:
+      tags: [Mutate]
+      summary: หยุด/เปิดคีย์เวิร์ด ปรับบิด หรือเพิ่ม negative ระดับกลุ่ม
+      description: |
+        resource name: `customers/{cid}/adGroupCriteria/{adGroupId}~{criterionId}`
+        - หยุด/เปิด: `updateMask: status`
+        - ปรับบิด: `updateMask: cpcBidMicros` (มีผลเมื่อใช้กลยุทธ์บิดแบบ manual CPC เท่านั้น ยังไม่ยืนยัน)
+        - เพิ่ม negative ระดับกลุ่ม: `create` ด้วย `adGroup`, `negative: true`, `keyword`
+      operationId: mutateAdGroupCriteria
+      parameters:
+        - { $ref: "#/components/parameters/CustomerId" }
+        - { $ref: "#/components/parameters/LoginCustomerId" }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/MutateRequest" }
+      responses:
+        "200": { $ref: "#/components/responses/MutateOk" }
+        default: { $ref: "#/components/responses/GoogleError" }
+  /customers/{customerId}/campaignCriteria:mutate:
+    post:
+      tags: [Mutate]
+      summary: เพิ่ม negative keyword ระดับแคมเปญ
+      description: "`create` ด้วย `campaign`, `negative: true`, `keyword: { text, matchType }` (immutable หลังสร้าง)"
+      operationId: mutateCampaignCriteria
+      parameters:
+        - { $ref: "#/components/parameters/CustomerId" }
+        - { $ref: "#/components/parameters/LoginCustomerId" }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/MutateRequest" }
+            examples:
+              negative:
+                value:
+                  operations:
+                    - create:
+                        campaign: "customers/8969288097/campaigns/2214"
+                        negative: true
+                        keyword: { text: ฟรี, matchType: PHRASE }
+      responses:
+        "200": { $ref: "#/components/responses/MutateOk" }
+        default: { $ref: "#/components/responses/GoogleError" }
+
+components:
+  securitySchemes:
+    googleOAuth:
+      type: oauth2
+      description: Web application OAuth client (consent screen แบบ External สถานะ Testing หมดอายุทุก 7 วัน)
+      flows:
+        authorizationCode:
+          authorizationUrl: https://accounts.google.com/o/oauth2/v2/auth
+          tokenUrl: https://oauth2.googleapis.com/token
+          scopes:
+            adwords: https://www.googleapis.com/auth/adwords
+  parameters:
+    CustomerId:
+      name: customerId
+      in: path
+      required: true
+      description: 10 หลัก ไม่มีขีด (มีขีดจะได้ CLIENT_CUSTOMER_ID_INVALID)
+      schema: { type: string, pattern: "^[0-9]{10}$" }
+    LoginCustomerId:
+      name: login-customer-id
+      in: header
+      required: false
+      description: เลข manager (MCC) 10 หลัก ไม่มีขีด จำเป็นเมื่อเข้าบัญชีลูกผ่าน manager ไม่ใส่จะได้ USER_PERMISSION_DENIED
+      schema: { type: string, pattern: "^[0-9]{10}$" }
+  responses:
+    MutateOk:
+      description: สำเร็จ (รูปแบบนี้ยังไม่ยืนยันกับของจริง)
+      content:
+        application/json:
+          schema:
+            type: object
+            properties:
+              results:
+                type: array
+                items:
+                  type: object
+                  properties:
+                    resourceName: { type: string }
+              partialFailureError: { type: object, additionalProperties: true }
+    GoogleError:
+      description: |
+        ผิดพลาด ดู `error.details[].errors[].errorCode` (object คีย์เดียว เช่น `{ "authorizationError": "USER_PERMISSION_DENIED" }`)
+        ที่พบบ่อย: USER_PERMISSION_DENIED, NOT_ADS_USER, CLOUD_PROJECT_NOT_APPROVED_FOR_PRODUCTION,
+        CLIENT_CUSTOMER_ID_INVALID, RESOURCE_EXHAUSTED (429), invalid_grant (จาก token endpoint)
+      content:
+        application/json:
+          schema:
+            type: object
+            properties:
+              error:
+                type: object
+                properties:
+                  code: { type: integer }
+                  message: { type: string }
+                  status: { type: string }
+                  details:
+                    type: array
+                    items: { type: object, additionalProperties: true }
+  schemas:
+    SearchRequest:
+      type: object
+      required: [query]
+      properties:
+        query: { type: string, description: GAQL }
+        pageToken: { type: string, description: ใช้กับ search เท่านั้น ส่ง query เดิม }
+    MutateRequest:
+      type: object
+      required: [operations]
+      properties:
+        operations:
+          type: array
+          maxItems: 10000
+          items:
+            type: object
+            description: หนึ่งใน create / update (+ updateMask) / remove
+            properties:
+              create: { type: object, additionalProperties: true }
+              update: { type: object, additionalProperties: true }
+              updateMask: { type: string, example: status }
+              remove: { type: string }
+        validateOnly:
+          type: boolean
+          description: ตรวจโดยไม่เปลี่ยนจริง (ขั้นทดลองยิงก่อนส่งการ์ด ยังไม่ได้ต่อใน workflow ปัจจุบัน)
+        partialFailure:
+          type: boolean
+          description: ใช้ operation ที่ valid ส่วนที่ผิดอยู่ใน partialFailureError
+        responseContentType:
+          type: string
+          enum: [RESOURCE_NAME_ONLY, MUTABLE_RESOURCE]

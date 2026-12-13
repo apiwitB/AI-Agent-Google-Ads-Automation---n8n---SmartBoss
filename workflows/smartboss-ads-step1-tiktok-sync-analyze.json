@@ -1,0 +1,1040 @@
+{
+  "name": "Smartboss Ads - Step 1 TikTok Sync + Analyze",
+  "nodes": [
+    {
+      "id": "fb5b72ac-666d-9f8b-133e-fd0aa8a18266",
+      "name": "Manual Run",
+      "type": "n8n-nodes-base.manualTrigger",
+      "typeVersion": 1,
+      "position": [
+        0,
+        220
+      ],
+      "parameters": {}
+    },
+    {
+      "id": "87feb56a-a23c-7e2a-ca58-d681fc775d13",
+      "name": "Daily 15:00 Bangkok",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.2,
+      "position": [
+        0,
+        420
+      ],
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "triggerAtHour": 15
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "2483ab67-5783-193d-4da3-3b7f3aa66f9b",
+      "name": "Pipeline Config",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        220,
+        320
+      ],
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "tc0",
+              "name": "smartboss_base_url",
+              "value": "http://smartboss-mock:8080",
+              "type": "string"
+            },
+            {
+              "id": "tc1",
+              "name": "enable_tiktok",
+              "value": false,
+              "type": "boolean"
+            },
+            {
+              "id": "tc2",
+              "name": "tiktok_api_base",
+              "value": "https://sandbox-ads.tiktok.com/open_api",
+              "type": "string"
+            },
+            {
+              "id": "tc3",
+              "name": "tiktok_api_version",
+              "value": "v1.3",
+              "type": "string"
+            },
+            {
+              "id": "tc4",
+              "name": "tiktok_advertiser_id",
+              "value": "",
+              "type": "string"
+            },
+            {
+              "id": "tc5",
+              "name": "tiktok_time_zone",
+              "value": "Asia/Bangkok",
+              "type": "string"
+            },
+            {
+              "id": "tc6",
+              "name": "tiktok_result_metric",
+              "value": "conversion",
+              "type": "string"
+            },
+            {
+              "id": "tc7",
+              "name": "tiktok_value_metric",
+              "value": "total_complete_payment_rate",
+              "type": "string"
+            },
+            {
+              "id": "tc8",
+              "name": "sync_days",
+              "value": 30,
+              "type": "number"
+            },
+            {
+              "id": "tc9",
+              "name": "primary_kpi",
+              "value": "auto",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      }
+    },
+    {
+      "id": "1156f3ef-0def-2753-00f2-2e3cb4968db5",
+      "name": "Run Context",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        440,
+        320
+      ],
+      "parameters": {
+        "jsCode": "// TikTok ID เป็น string เพื่อป้องกันเลข 19 หลักเสีย precision · ใช้ timezone ของบัญชีโฆษณ\nconst cfg = $('Pipeline Config').first().json;\nconst advertiser_id = String(cfg.tiktok_advertiser_id ?? '').trim();\nif (!/^\\d+$/.test(advertiser_id)) throw new Error('ใส่ tiktok_advertiser_id เป็นข้อความตัวเลขใน Pipeline Config ก่อน');\nconst days = Math.min(30, Math.max(1, Math.floor(Number(cfg.sync_days) || 30)));\nconst tz = String(cfg.tiktok_time_zone || 'Asia/Bangkok');\nconst today = $now.setZone(tz).startOf('day');\nif (!today.isValid) throw new Error('tiktok_time_zone ไม่ถูกต้อง: ' + tz);\nconst d = n => today.minus({ days: n }).toFormat('yyyy-MM-dd');\nreturn [{ json: { advertiser_id, time_zone: tz, sync_from: d(days), sync_to: d(1), analysis_from: d(days), analysis_to: d(1), compare_from: d(days * 2), compare_to: d(days + 1), analysis_days: days, started_at: $now.toISO() } }];"
+      }
+    },
+    {
+      "id": "93f83159-20c8-ee8f-f15c-14172be23979",
+      "name": "TikTok Enabled?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        660,
+        320
+      ],
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "tte",
+              "leftValue": "={{ $('Pipeline Config').first().json.enable_tiktok }}",
+              "rightValue": true,
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      }
+    },
+    {
+      "id": "5c479101-bfc7-2739-0cb7-e685a51e19ee",
+      "name": "Fetch TikTok Advertiser",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.4,
+      "position": [
+        880,
+        120
+      ],
+      "parameters": {
+        "method": "GET",
+        "url": "={{ $('Pipeline Config').first().json.tiktok_api_base }}/{{ $('Pipeline Config').first().json.tiktok_api_version }}/advertiser/info/",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendQuery": true,
+        "queryParameters": {
+          "parameters": [
+            {
+              "name": "advertiser_ids",
+              "value": "={{ JSON.stringify([String($('Pipeline Config').first().json.tiktok_advertiser_id ?? '').trim()]) }}"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "credentials": {
+        "httpHeaderAuth": {
+          "name": "TikTok Business API"
+        }
+      },
+      "alwaysOutputData": true,
+      "executeOnce": true,
+      "onError": "continueRegularOutput",
+      "notes": "อ่านอย่างเดียว · TikTok ตอบ HTTP 200 แม้ API error จึงตรวจ code ใน Build TikTok Data"
+    },
+    {
+      "id": "702c3e69-a93c-dc45-5281-6fba94676bb7",
+      "name": "Fetch TikTok Campaigns",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.4,
+      "position": [
+        1100,
+        120
+      ],
+      "parameters": {
+        "method": "GET",
+        "url": "={{ $('Pipeline Config').first().json.tiktok_api_base }}/{{ $('Pipeline Config').first().json.tiktok_api_version }}/campaign/get/",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendQuery": true,
+        "queryParameters": {
+          "parameters": [
+            {
+              "name": "advertiser_id",
+              "value": "={{ String($('Pipeline Config').first().json.tiktok_advertiser_id ?? '').trim() }}"
+            },
+            {
+              "name": "fields",
+              "value": "[\"campaign_id\",\"campaign_name\",\"advertiser_id\",\"budget\",\"budget_mode\",\"operation_status\",\"secondary_status\",\"objective_type\"]"
+            },
+            {
+              "name": "page",
+              "value": "1"
+            },
+            {
+              "name": "page_size",
+              "value": "1000"
+            }
+          ]
+        },
+        "options": {
+          "pagination": {
+            "pagination": {
+              "paginationMode": "updateAParameterInEachRequest",
+              "parameters": {
+                "parameters": [
+                  {
+                    "type": "qs",
+                    "name": "page",
+                    "value": "={{ Number($response.body.data?.page_info?.page ?? 1) + 1 }}"
+                  }
+                ]
+              },
+              "paginationCompleteWhen": "other",
+              "completeExpression": "={{ Number($response.body.code) !== 0 || !$response.body.data?.page_info || Number($response.body.data.page_info.page) >= Number($response.body.data.page_info.total_page ?? 1) }}",
+              "limitPagesFetched": true,
+              "maxRequests": 50
+            }
+          }
+        }
+      },
+      "credentials": {
+        "httpHeaderAuth": {
+          "name": "TikTok Business API"
+        }
+      },
+      "alwaysOutputData": true,
+      "executeOnce": true,
+      "onError": "continueRegularOutput",
+      "notes": "อ่านอย่างเดียว · TikTok ตอบ HTTP 200 แม้ API error จึงตรวจ code ใน Build TikTok Data"
+    },
+    {
+      "id": "4a40b7ce-bf7d-6552-0bfb-355699994d21",
+      "name": "Fetch TikTok Ad Groups",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.4,
+      "position": [
+        1320,
+        120
+      ],
+      "parameters": {
+        "method": "GET",
+        "url": "={{ $('Pipeline Config').first().json.tiktok_api_base }}/{{ $('Pipeline Config').first().json.tiktok_api_version }}/adgroup/get/",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendQuery": true,
+        "queryParameters": {
+          "parameters": [
+            {
+              "name": "advertiser_id",
+              "value": "={{ String($('Pipeline Config').first().json.tiktok_advertiser_id ?? '').trim() }}"
+            },
+            {
+              "name": "fields",
+              "value": "[\"adgroup_id\",\"adgroup_name\",\"advertiser_id\",\"campaign_id\",\"budget\",\"budget_mode\",\"operation_status\",\"secondary_status\"]"
+            },
+            {
+              "name": "page",
+              "value": "1"
+            },
+            {
+              "name": "page_size",
+              "value": "1000"
+            }
+          ]
+        },
+        "options": {
+          "pagination": {
+            "pagination": {
+              "paginationMode": "updateAParameterInEachRequest",
+              "parameters": {
+                "parameters": [
+                  {
+                    "type": "qs",
+                    "name": "page",
+                    "value": "={{ Number($response.body.data?.page_info?.page ?? 1) + 1 }}"
+                  }
+                ]
+              },
+              "paginationCompleteWhen": "other",
+              "completeExpression": "={{ Number($response.body.code) !== 0 || !$response.body.data?.page_info || Number($response.body.data.page_info.page) >= Number($response.body.data.page_info.total_page ?? 1) }}",
+              "limitPagesFetched": true,
+              "maxRequests": 50
+            }
+          }
+        }
+      },
+      "credentials": {
+        "httpHeaderAuth": {
+          "name": "TikTok Business API"
+        }
+      },
+      "alwaysOutputData": true,
+      "executeOnce": true,
+      "onError": "continueRegularOutput",
+      "notes": "อ่านอย่างเดียว · TikTok ตอบ HTTP 200 แม้ API error จึงตรวจ code ใน Build TikTok Data"
+    },
+    {
+      "id": "75044e93-a776-907b-f506-963e9d01f997",
+      "name": "Fetch TikTok Current Report",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.4,
+      "position": [
+        1540,
+        120
+      ],
+      "parameters": {
+        "method": "GET",
+        "url": "={{ $('Pipeline Config').first().json.tiktok_api_base }}/{{ $('Pipeline Config').first().json.tiktok_api_version }}/report/integrated/get/",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendQuery": true,
+        "queryParameters": {
+          "parameters": [
+            {
+              "name": "advertiser_id",
+              "value": "={{ String($('Pipeline Config').first().json.tiktok_advertiser_id ?? '').trim() }}"
+            },
+            {
+              "name": "service_type",
+              "value": "AUCTION"
+            },
+            {
+              "name": "report_type",
+              "value": "BASIC"
+            },
+            {
+              "name": "data_level",
+              "value": "AUCTION_ADGROUP"
+            },
+            {
+              "name": "dimensions",
+              "value": "[\"adgroup_id\",\"stat_time_day\"]"
+            },
+            {
+              "name": "metrics",
+              "value": "={{ JSON.stringify([...new Set(['campaign_id', 'campaign_name', 'adgroup_name', 'spend', 'impressions', 'clicks', 'reach', 'frequency', String($('Pipeline Config').first().json.tiktok_result_metric || 'conversion'), String($('Pipeline Config').first().json.tiktok_value_metric || 'total_complete_payment_rate')])]) }}"
+            },
+            {
+              "name": "start_date",
+              "value": "={{ $('Run Context').first().json.sync_from }}"
+            },
+            {
+              "name": "end_date",
+              "value": "={{ $('Run Context').first().json.sync_to }}"
+            },
+            {
+              "name": "page",
+              "value": "1"
+            },
+            {
+              "name": "page_size",
+              "value": "1000"
+            }
+          ]
+        },
+        "options": {
+          "pagination": {
+            "pagination": {
+              "paginationMode": "updateAParameterInEachRequest",
+              "parameters": {
+                "parameters": [
+                  {
+                    "type": "qs",
+                    "name": "page",
+                    "value": "={{ Number($response.body.data?.page_info?.page ?? 1) + 1 }}"
+                  }
+                ]
+              },
+              "paginationCompleteWhen": "other",
+              "completeExpression": "={{ Number($response.body.code) !== 0 || !$response.body.data?.page_info || Number($response.body.data.page_info.page) >= Number($response.body.data.page_info.total_page ?? 1) }}",
+              "limitPagesFetched": true,
+              "maxRequests": 50
+            }
+          }
+        }
+      },
+      "credentials": {
+        "httpHeaderAuth": {
+          "name": "TikTok Business API"
+        }
+      },
+      "alwaysOutputData": true,
+      "executeOnce": true,
+      "onError": "continueRegularOutput",
+      "notes": "อ่านอย่างเดียว · TikTok ตอบ HTTP 200 แม้ API error จึงตรวจ code ใน Build TikTok Data"
+    },
+    {
+      "id": "178ee209-aa8f-1fa7-ac3f-37a11eafc7c1",
+      "name": "Fetch TikTok Previous Report",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.4,
+      "position": [
+        1760,
+        120
+      ],
+      "parameters": {
+        "method": "GET",
+        "url": "={{ $('Pipeline Config').first().json.tiktok_api_base }}/{{ $('Pipeline Config').first().json.tiktok_api_version }}/report/integrated/get/",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendQuery": true,
+        "queryParameters": {
+          "parameters": [
+            {
+              "name": "advertiser_id",
+              "value": "={{ String($('Pipeline Config').first().json.tiktok_advertiser_id ?? '').trim() }}"
+            },
+            {
+              "name": "service_type",
+              "value": "AUCTION"
+            },
+            {
+              "name": "report_type",
+              "value": "BASIC"
+            },
+            {
+              "name": "data_level",
+              "value": "AUCTION_ADGROUP"
+            },
+            {
+              "name": "dimensions",
+              "value": "[\"adgroup_id\",\"stat_time_day\"]"
+            },
+            {
+              "name": "metrics",
+              "value": "={{ JSON.stringify([...new Set(['campaign_id', 'campaign_name', 'adgroup_name', 'spend', 'impressions', 'clicks', 'reach', 'frequency', String($('Pipeline Config').first().json.tiktok_result_metric || 'conversion'), String($('Pipeline Config').first().json.tiktok_value_metric || 'total_complete_payment_rate')])]) }}"
+            },
+            {
+              "name": "start_date",
+              "value": "={{ $('Run Context').first().json.compare_from }}"
+            },
+            {
+              "name": "end_date",
+              "value": "={{ $('Run Context').first().json.compare_to }}"
+            },
+            {
+              "name": "page",
+              "value": "1"
+            },
+            {
+              "name": "page_size",
+              "value": "1000"
+            }
+          ]
+        },
+        "options": {
+          "pagination": {
+            "pagination": {
+              "paginationMode": "updateAParameterInEachRequest",
+              "parameters": {
+                "parameters": [
+                  {
+                    "type": "qs",
+                    "name": "page",
+                    "value": "={{ Number($response.body.data?.page_info?.page ?? 1) + 1 }}"
+                  }
+                ]
+              },
+              "paginationCompleteWhen": "other",
+              "completeExpression": "={{ Number($response.body.code) !== 0 || !$response.body.data?.page_info || Number($response.body.data.page_info.page) >= Number($response.body.data.page_info.total_page ?? 1) }}",
+              "limitPagesFetched": true,
+              "maxRequests": 50
+            }
+          }
+        }
+      },
+      "credentials": {
+        "httpHeaderAuth": {
+          "name": "TikTok Business API"
+        }
+      },
+      "alwaysOutputData": true,
+      "executeOnce": true,
+      "onError": "continueRegularOutput",
+      "notes": "อ่านอย่างเดียว · TikTok ตอบ HTTP 200 แม้ API error จึงตรวจ code ใน Build TikTok Data"
+    },
+    {
+      "id": "8e5eaab3-1c2e-8182-2af8-4b1812c9d86c",
+      "name": "Build TikTok Data",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1980,
+        120
+      ],
+      "parameters": {
+        "jsCode": "// Normalize TikTok pages once; IDs remain strings and money remains in advertiser currency units.\nconst cfg = $('Pipeline Config').first().json;\nconst ctx = $('Run Context').first().json;\nconst n = v => (v === undefined || v === null || v === '' ? 0 : Number(v) || 0);\nconst r2 = v => Math.round(n(v) * 100) / 100;\nconst sourceNames = ['Fetch TikTok Advertiser', 'Fetch TikTok Campaigns', 'Fetch TikTok Ad Groups', 'Fetch TikTok Current Report', 'Fetch TikTok Previous Report'];\nconst pages = name => $(name).all().map(i => i.json || {});\nconst apiErrors = sourceNames.flatMap(name => pages(name).filter(p => p.error || Number(p.code) !== 0).map(p => {\n  const e = p.error;\n  return name + ': ' + String(p.message || e?.message || e || JSON.stringify(p)).slice(0, 300);\n}));\nconst pageErrors = sourceNames.slice(1).flatMap(name => {\n  const ps = pages(name), info = ps.at(-1)?.data?.page_info;\n  return info && Number(info.total_page) > ps.length ? [name + ': อ่านได้ ' + ps.length + ' จาก ' + info.total_page + ' หน้า'] : [];\n});\napiErrors.push(...pageErrors);\nconst list = name => pages(name).flatMap(p => Number(p.code) === 0 ? (p.data?.list || []) : []);\nconst info = list('Fetch TikTok Advertiser')[0] || {};\nconst campaignRows = list('Fetch TikTok Campaigns');\nconst groupRows = list('Fetch TikTok Ad Groups');\nconst campaignMap = new Map(campaignRows.map(c => [String(c.campaign_id ?? ''), c]));\nconst groupMap = new Map(groupRows.map(g => [String(g.adgroup_id ?? ''), g]));\nconst toReportRows = name => list(name).map(item => {\n  const d = item.dimensions || {}, m = item.metrics || {};\n  return { adgroup_id: String(d.adgroup_id ?? ''), date: String(d.stat_time_day ?? '').slice(0, 10), campaign_id: String(m.campaign_id ?? ''), campaign_name: String(m.campaign_name ?? ''), adgroup_name: String(m.adgroup_name ?? ''), spend: n(m.spend), impressions: n(m.impressions), clicks: n(m.clicks), reach: n(m.reach), frequency: n(m.frequency), results: n(m[String(cfg.tiktok_result_metric || 'conversion')]), value: n(m[String(cfg.tiktok_value_metric || 'total_complete_payment_rate')]) };\n});\nconst current = toReportRows('Fetch TikTok Current Report'), previous = toReportRows('Fetch TikTok Previous Report');\nconst rows = apiErrors.length ? [] : current.map(r => {\n  const g = groupMap.get(r.adgroup_id) || {}, c = campaignMap.get(String(g.campaign_id ?? r.campaign_id)) || {};\n  const groupDaily = g.budget_mode === 'BUDGET_MODE_DAY' && n(g.budget) > 0, campaignDaily = c.budget_mode === 'BUDGET_MODE_DAY' && n(c.budget) > 0;\n  const level = groupDaily ? 'adgroup' : campaignDaily ? 'campaign' : g.budget_mode === 'BUDGET_MODE_TOTAL' || c.budget_mode === 'BUDGET_MODE_TOTAL' ? 'lifetime' : 'none';\n  return { date: r.date, campaign_id: String(g.campaign_id ?? r.campaign_id), campaign_name: c.campaign_name ?? r.campaign_name, adgroup_id: r.adgroup_id, adgroup_name: g.adgroup_name ?? r.adgroup_name, status: g.secondary_status ?? '', operation_status: g.operation_status ?? '', budget_level: level, daily_budget: groupDaily ? r2(g.budget) : campaignDaily ? r2(c.budget) : 0, impressions: r.impressions, reach: r.reach, frequency: r2(r.frequency), clicks: r.clicks, spend: r2(r.spend), results: r2(r.results), results_value: r2(r.value) };\n});\nconst advertiser = String(ctx.advertiser_id);\nconst account = { customer_id: advertiser, name: info.name ?? info.advertiser_name ?? null, currency_code: info.currency ?? null, time_zone: ctx.time_zone };\nreturn [{ json: { platform: 'tiktok', account_id: advertiser, customer_id: advertiser, account, from: ctx.sync_from, to: ctx.sync_to, analysis_from: ctx.analysis_from, analysis_to: ctx.analysis_to, compare_from: ctx.compare_from, compare_to: ctx.compare_to, analysis_days: ctx.analysis_days, started_at: ctx.started_at, api_errors: [...new Set(apiErrors)], rows, current, previous, campaigns: campaignRows } }];"
+      }
+    },
+    {
+      "id": "4c51b8b6-4ffe-d902-a28c-6f2a6b33daf9",
+      "name": "TikTok API Data Valid?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        2200,
+        120
+      ],
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "tv",
+              "leftValue": "={{ $json.api_errors.length }}",
+              "rightValue": 0,
+              "operator": {
+                "type": "number",
+                "operation": "equals"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      }
+    },
+    {
+      "id": "72eb059a-d4e5-bde6-a29a-4e7951cc16a0",
+      "name": "Build TikTok Ingest Batches",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        2420,
+        40
+      ],
+      "parameters": {
+        "jsCode": "const d = $('Build TikTok Data').first().json; const out = [];\nfor (let i = 0; i < d.rows.length; i += 5000) out.push({ json: { platform: 'tiktok', account_id: d.account_id, rows: d.rows.slice(i, i + 5000) } });\nreturn out.length ? out : [{ json: { platform: 'tiktok', account_id: d.account_id, rows: [] } }];"
+      }
+    },
+    {
+      "id": "25e6093b-7103-413d-5b6b-d127fc5e4aa1",
+      "name": "Send TikTok Rows To Smartboss",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.4,
+      "position": [
+        2640,
+        40
+      ],
+      "parameters": {
+        "method": "POST",
+        "url": "={{ $('Pipeline Config').first().json.smartboss_base_url }}/api/agent/ads/ingest/tiktok/adgroups",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify($json) }}",
+        "options": {}
+      },
+      "credentials": {
+        "httpHeaderAuth": {
+          "name": "Smartboss Ads API"
+        }
+      },
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 1000,
+      "onError": "continueRegularOutput",
+      "notes": "endpoint ตามร่าง docs/tiktok-ads-api-contract.md · ต้องให้ Smartboss เปิดก่อน"
+    },
+    {
+      "id": "c0065abd-8d1a-fb85-a509-d77e6fad9157",
+      "name": "Build TikTok Sync Result",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        2860,
+        40
+      ],
+      "parameters": {
+        "jsCode": "const d = $('Build TikTok Data').first().json;\nconst responses = $('Send TikTok Rows To Smartboss').all().map(i => i.json || {});\nconst errors = responses.flatMap((r, i) => r.error || r.ok === false ? ['ส่ง batch ' + (i + 1) + ': ' + String(r.error?.message || r.error || r.message || JSON.stringify(r)).slice(0, 300)] : []);\nreturn [{ json: { platform: 'tiktok', account_id: d.account_id, from: d.from, to: d.to, status: errors.length ? 'failed' : 'success', error: errors.join(' | ') || undefined, rows_upserted: errors.length ? 0 : d.rows.length, duration_ms: Date.now() - Date.parse(d.started_at) } }];"
+      },
+      "executeOnce": true
+    },
+    {
+      "id": "c28bc76e-e397-1798-3474-737dcfa9ffbb",
+      "name": "Build TikTok Failed Sync Result",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        2420,
+        260
+      ],
+      "parameters": {
+        "jsCode": "const d = $('Build TikTok Data').first().json;\nreturn [{ json: { platform: 'tiktok', account_id: d.account_id, from: d.from, to: d.to, status: 'failed', error: d.api_errors.join(' | '), rows_upserted: 0, duration_ms: Date.now() - Date.parse(d.started_at) } }];"
+      },
+      "executeOnce": true
+    },
+    {
+      "id": "1e31bc6d-6829-f40f-d684-bc62ee2105e9",
+      "name": "Complete TikTok Sync",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.4,
+      "position": [
+        3080,
+        160
+      ],
+      "parameters": {
+        "method": "POST",
+        "url": "={{ $('Pipeline Config').first().json.smartboss_base_url }}/api/agent/ads/ingest/complete",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify($json) }}",
+        "options": {}
+      },
+      "credentials": {
+        "httpHeaderAuth": {
+          "name": "Smartboss Ads API"
+        }
+      },
+      "executeOnce": true,
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 1000,
+      "onError": "continueRegularOutput"
+    },
+    {
+      "id": "396e8f34-4a1b-4ec6-c835-4ef1b9f47847",
+      "name": "Evaluate TikTok Sync",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        3300,
+        160
+      ],
+      "parameters": {
+        "jsCode": "const body = $('Build TikTok Sync Result').isExecuted ? $('Build TikTok Sync Result').first().json : $('Build TikTok Failed Sync Result').first().json;\nconst complete = $('Complete TikTok Sync').first().json || {};\nconst errors = [body.error, complete.error?.message || complete.error, complete.ok === false ? complete.message : null].filter(Boolean).map(String);\nreturn [{ json: { status: body.status === 'success' && !errors.length ? 'success' : 'failed', error: [...new Set(errors)].join(' | '), platform: 'tiktok', account_id: body.account_id } }];"
+      },
+      "executeOnce": true
+    },
+    {
+      "id": "f72db831-8b8b-8f45-5903-fd1bfef70691",
+      "name": "TikTok Sync Succeeded?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        3520,
+        160
+      ],
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "ts",
+              "leftValue": "={{ $json.status }}",
+              "rightValue": "success",
+              "operator": {
+                "type": "string",
+                "operation": "equals"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      }
+    },
+    {
+      "id": "3701af50-bc41-fa3e-c5ba-045494d08dab",
+      "name": "Analyze TikTok Ad Performance",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        3740,
+        160
+      ],
+      "parameters": {
+        "jsCode": "// skill: ad-performance-report · ตัวเลขมาจาก TikTok Basic Report เท่านั้น\n// โค้ด analyzer ฝังจาก workflows/code/ad-performance-analyze.js ด้วย scripts/build-step1-tiktok-workflow.js\n// วิเคราะห์ผลโฆษณาตาม skill \"ad-performance-report\" (.claude/skills/ad-performance-report/SKILL.md)\n// ทำเฉพาะส่วนที่คิดจากตัวเลขได้: Phase 1 (gate), Phase 2 (core metrics, platform breakdown, benchmarks),\n// การจัดกลุ่มผู้ทำผลงานดี/แย่ และ Recovery flags · Phase 3–4 (คำแนะนำ, executive summary) เว้นไว้ให้ขั้น AI\n// ไม่มีการแต่งตัวเลข: ทุกค่ามาจาก /report ของ Smartboss · benchmark อุตสาหกรรมไม่มีในระบบจึงไม่เทียบ\n//\n// ใช้ได้ 2 ที่: require() ใน node (ทดสอบ) และฝังใน n8n Code node (scripts/build-step1-workflow.js)\n// input: { platforms: [{ platform: 'google', report: <GET /report> }], options: { primary_kpi: 'auto'|'ROAS'|'CPA' } }\n\nfunction analyzeAdPerformance(input) {\n  const SKILL = { name: 'ad-performance-report', version: '1.0', engine: 'rules-v1' };\n  const opts = Object.assign({ primary_kpi: 'auto', flat_pct: 1, star_ratio: 0.8, good_ratio: 1.2, high_ratio: 2, low_data_share: 0.01 }, input.options || {});\n  const platforms = (input.platforms || []).filter(p => p && p.report);\n  const r2 = v => (v === null || v === undefined || !isFinite(v) ? null : Math.round(v * 100) / 100);\n  const r4 = v => (v === null || v === undefined || !isFinite(v) ? null : Math.round(v * 10000) / 10000);\n  const div = (a, b) => (b ? a / b : null);\n  const pct = (a, b) => (a === null || b === null || b === undefined || b === 0 ? null : r2((a - b) / b * 100));\n\n  // ---------- รวมทุก platform (blended) ----------\n  function derive(t) {\n    return {\n      spend: r2(t.spend), revenue: r2(t.revenue), impressions: t.impressions, clicks: t.clicks, conversions: r2(t.conversions),\n      roas: r2(div(t.revenue, t.spend)), cpa: r2(div(t.spend, t.conversions)), ctr: r4(div(t.clicks, t.impressions)),\n      cpc: r2(div(t.spend, t.clicks)), cvr: r4(div(t.conversions, t.clicks))\n    };\n  }\n  const zero = () => ({ spend: 0, revenue: 0, impressions: 0, clicks: 0, conversions: 0 });\n  const cur = zero(), prev = zero();\n  const add = (acc, t) => { if (!t) return; acc.spend += +t.cost || 0; acc.revenue += +t.conversions_value || 0; acc.impressions += +t.impressions || 0; acc.clicks += +t.clicks || 0; acc.conversions += +t.conversions || 0; };\n  for (const p of platforms) { add(cur, p.report.totals); add(prev, p.report.totals && p.report.totals.previous); }\n  const C = derive(cur), P = derive(prev);\n  const first = platforms[0] ? platforms[0].report : {};\n  const goal = first.goal || {}, bench = first.benchmarks || {};\n\n  // ---------- Phase 1: gate + primary KPI ----------\n  // conversion value ถือว่า \"ไม่ได้ตั้ง\" ถ้าเป็น 0 หรือเฉลี่ยต่ำกว่า 1 หน่วยเงินต่อ conversion (เช่นทั้งบัญชีมี ฿20)\n  const revenueTracked = cur.revenue > 0 && (cur.conversions === 0 || cur.revenue / cur.conversions >= 1);\n  const primary = opts.primary_kpi === 'auto' ? (revenueTracked ? 'ROAS' : 'CPA') : opts.primary_kpi;\n  const flags = [];\n  const flag = (code, severity, message, extra) => flags.push(Object.assign({ code, severity, message }, extra || {}));\n  const missing = [];\n  if (!(cur.spend > 0)) missing.push('spend');\n  if (!(cur.conversions > 0) && !(cur.revenue > 0)) missing.push('conversions_or_revenue');\n  const gate = { passed: missing.length === 0, missing, rule: 'ต้องมีค่าใช้จ่าย และ conversion หรือรายได้ (Phase 1 GATE)' };\n  if (!platforms.length) flag('NO_DATA', 'critical', 'ไม่มีข้อมูลจาก platform ใดเลย');\n  if (missing.includes('spend')) flag('NO_SPEND', 'critical', 'ช่วงนี้ไม่มีค่าใช้จ่าย วิเคราะห์ไม่ได้');\n  else if (missing.includes('conversions_or_revenue')) flag('NO_CONVERSION_TRACKING', 'critical', `ใช้ไป ${r2(cur.spend)} แต่ไม่มี conversion และรายได้เลย ต้องตั้ง conversion tracking ก่อน`);\n  if (cur.conversions > 0 && !revenueTracked) flag('REVENUE_NOT_TRACKED', 'warn', `มูลค่า conversion รวม ${r2(cur.revenue)} จาก ${r2(cur.conversions)} conversion จึงคิด ROAS ไม่ได้ ใช้ CPA เป็น KPI หลักแทน ควรตั้งค่า conversion value`);\n  if (revenueTracked && C.roas !== null && C.roas < 1) flag('ROAS_BELOW_1', 'critical', `ROAS ${C.roas} ต่ำกว่า 1 (ขาดทุนค่าโฆษณา) ควรหยุดตัวที่แย่และย้ายงบก่อนรอบถัดไป`);\n  const hasPrev = prev.spend > 0;\n  if (!hasPrev) flag('NO_COMPARISON', 'info', 'ไม่มีข้อมูลช่วงก่อนหน้า เทียบได้แค่เป้าในตั้งค่า (ดึงข้อมูลย้อนหลังให้ยาวขึ้นจะเทียบได้)');\n  for (const p of platforms) {\n    const per = p.report.period || {};\n    const daysWith = (p.report.daily || []).length;\n    if (per.days && daysWith < per.days) flag('INCOMPLETE_DATA', 'warn', `${p.platform}: มีข้อมูล ${daysWith} จาก ${per.days} วัน`, { platform: p.platform, days_with_data: daysWith, period_days: per.days });\n  }\n  flag('NO_CREATIVE_DATA', 'info', 'ยังไม่ได้ดึงข้อมูลระดับโฆษณา (creative) จึงวิเคราะห์ระดับแคมเปญและคีย์เวิร์ดแทน');\n  if (!goal.target_cpa && primary === 'CPA') flag('NO_TARGET', 'info', 'ยังไม่ได้ตั้ง goal.target_cpa จึงเทียบ CPA กับเป้าไม่ได้');\n  if (!goal.target_roas && primary === 'ROAS') flag('NO_TARGET', 'info', 'ยังไม่ได้ตั้ง goal.target_roas จึงเทียบ ROAS กับเป้าไม่ได้');\n\n  // ---------- Phase 2: core metrics ----------\n  const DEF = [\n    ['spend', 'Total Spend', 'neutral'], ['revenue', 'Revenue (conversion value)', 'up'], ['roas', 'ROAS', 'up'], ['cpa', 'CPA', 'down'],\n    ['impressions', 'Impressions', 'up'], ['clicks', 'Clicks', 'up'], ['ctr', 'CTR', 'up'], ['cpc', 'CPC', 'down'],\n    ['conversions', 'Conversions', 'up'], ['cvr', 'Conversion Rate', 'up']\n  ];\n  const HINT = {\n    cpa: { worse: 'CPA แย่ลง: ดูคีย์เวิร์ด/คำค้นที่ใช้เงินแต่ไม่มี conversion', better: 'CPA ดีขึ้น: ดูว่าแคมเปญไหนดึงให้ดีขึ้นแล้วขยาย' },\n    roas: { worse: 'ROAS แย่ลง: ดูแคมเปญที่ ROAS ต่ำสุดก่อน', better: 'ROAS ดีขึ้น: พิจารณาขยายงบแคมเปญที่ ROAS สูง' },\n    ctr: { worse: 'CTR ลดลง: ตรวจข้อความโฆษณาและ match type', better: null },\n    cpc: { worse: 'CPC แพงขึ้น: ตรวจการแข่งขันและ bid strategy', better: null },\n    cvr: { worse: 'Conversion rate ลดลง: ตรวจหน้า landing page และคำค้นที่ไม่ตรง', better: null },\n    conversions: { worse: 'Conversion ลดลง: ดูว่าแคมเปญไหนหายไป', better: null }\n  };\n  const core = DEF.map(([key, label, better]) => {\n    const current = C[key], previous = hasPrev ? P[key] : null;\n    const change = previous === null ? null : pct(current, previous);\n    let verdict = 'n/a';\n    if (change !== null) verdict = Math.abs(change) < opts.flat_pct ? 'flat' : better === 'neutral' ? (change > 0 ? 'increased' : 'decreased') : (change > 0) === (better === 'up') ? 'better' : 'worse';\n    const usable = !((key === 'roas' || key === 'revenue') && !revenueTracked);\n    const hint = HINT[key] && (verdict === 'worse' || verdict === 'better') ? HINT[key][verdict] : null;\n    return { key, label, current, previous, change_pct: change, better, verdict, usable, primary: key === primary.toLowerCase(), action_hint: usable ? hint : null };\n  });\n\n  // ---------- platform breakdown ----------\n  const breakdown = platforms.map(p => {\n    const t = p.report.totals || {};\n    const d = derive({ spend: +t.cost || 0, revenue: +t.conversions_value || 0, impressions: +t.impressions || 0, clicks: +t.clicks || 0, conversions: +t.conversions || 0 });\n    return { platform: p.platform, spend: d.spend, revenue: d.revenue, roas: revenueTracked ? d.roas : null, cpa: d.cpa, ctr: d.ctr, conversions: d.conversions, share_of_spend: r4(div(d.spend, cur.spend)) };\n  });\n\n  // ---------- benchmarks: เป้าในตั้งค่า + ประวัติบัญชี (ไม่มี benchmark อุตสาหกรรม) ----------\n  const benchmarks = [];\n  if (goal.target_cpa && C.cpa !== null) benchmarks.push({ metric: 'cpa', value: C.cpa, benchmark: goal.target_cpa, source: 'goal.target_cpa', status: C.cpa <= goal.target_cpa ? 'meets' : 'misses', gap_pct: pct(C.cpa, goal.target_cpa) });\n  if (goal.target_roas && revenueTracked && C.roas !== null) benchmarks.push({ metric: 'roas', value: C.roas, benchmark: goal.target_roas, source: 'goal.target_roas', status: C.roas >= goal.target_roas ? 'meets' : 'misses', gap_pct: pct(C.roas, goal.target_roas) });\n  if (bench.ctr_min && C.ctr !== null) benchmarks.push({ metric: 'ctr', value: C.ctr, benchmark: bench.ctr_min, source: 'kpi.ctr_min', status: C.ctr >= bench.ctr_min ? 'meets' : 'misses', gap_pct: pct(C.ctr, bench.ctr_min) });\n  if (hasPrev) for (const k of ['cpa', 'ctr', 'cvr']) if (C[k] !== null && P[k] !== null) benchmarks.push({ metric: k, value: C[k], benchmark: P[k], source: 'account_history.previous_period', status: (k === 'cpa' ? C[k] <= P[k] : C[k] >= P[k]) ? 'meets' : 'misses', gap_pct: pct(C[k], P[k]) });\n  const benchmarkNote = 'ไม่มี benchmark อุตสาหกรรมในระบบ จึงเทียบกับเป้าในตั้งค่าและช่วงก่อนหน้าของบัญชีเท่านั้น';\n\n  // ---------- campaigns: ป้ายกำกับตาม KPI หลัก ----------\n  const avgCpa = C.cpa, avgRoas = C.roas;\n  const LABEL_TH = { star: 'ดาวเด่น', good: 'ผลดี', watch: 'เฝ้าดู', high_cost: 'ต้นทุนสูง', no_conversion: 'ใช้เงินแต่ไม่มี conversion', low_data: 'ข้อมูลน้อย', no_spend: 'ไม่มีค่าใช้จ่าย' };\n  const campaigns = [];\n  for (const p of platforms) for (const c of p.report.campaigns || []) {\n    const spend = +c.cost || 0, conv = +c.conversions || 0, rev = +c.conversions_value || 0;\n    const cpa = conv ? r2(spend / conv) : null, roas = spend ? r2(rev / spend) : null;\n    let label;\n    if (!spend) label = 'no_spend';\n    else if (!conv && spend < cur.spend * opts.low_data_share) label = 'low_data';\n    else if (!conv) label = 'no_conversion';\n    else if (primary === 'ROAS' && avgRoas) label = roas >= avgRoas / opts.star_ratio ? 'star' : roas >= avgRoas / opts.good_ratio ? 'good' : roas <= avgRoas / opts.high_ratio ? 'high_cost' : 'watch';\n    else if (avgCpa) label = cpa <= avgCpa * opts.star_ratio ? 'star' : cpa <= avgCpa * opts.good_ratio ? 'good' : cpa >= avgCpa * opts.high_ratio ? 'high_cost' : 'watch';\n    else label = 'watch';\n    const hint = {\n      star: c.search_budget_lost_is > 0.1 ? `เสีย impression share เพราะงบ ${r2(c.search_budget_lost_is * 100)}% ขยายงบได้` : 'ผลดีที่สุด ใช้เป็นต้นแบบ',\n      no_conversion: 'ตรวจคำค้น/คีย์เวิร์ด หรือพิจารณาหยุด', high_cost: `${primary} แย่กว่าค่าเฉลี่ยบัญชีมาก ตรวจคีย์เวิร์ดและ bid`, low_data: 'ข้อมูลน้อย รอเก็บเพิ่ม'\n    }[label] || null;\n    campaigns.push({\n      platform: p.platform, id: c.campaign_id, name: c.name, status: c.status, serving_status: c.primary_status || null, bidding_strategy_type: c.bidding_strategy_type || null,\n      daily_budget: c.daily_budget, spend: r2(spend), clicks: c.clicks, ctr: c.ctr, conversions: r2(conv), cpa, roas: revenueTracked ? roas : null,\n      share_of_spend: r4(div(spend, cur.spend)), share_of_conversions: r4(div(conv, cur.conversions)),\n      search_budget_lost_is: c.search_budget_lost_is ?? null, label, label_th: LABEL_TH[label], action_hint: hint\n    });\n  }\n  campaigns.sort((a, b) => b.spend - a.spend);\n  const byKpi = (a, b) => primary === 'ROAS' ? (b.roas ?? -1) - (a.roas ?? -1) : (a.cpa ?? Infinity) - (b.cpa ?? Infinity);\n  const top = campaigns.filter(c => c.conversions > 0 && (c.label === 'star' || c.label === 'good')).sort(byKpi).slice(0, 3);\n  const under = campaigns.filter(c => c.label === 'no_conversion' || c.label === 'high_cost').sort((a, b) => b.spend - a.spend).slice(0, 5);\n\n  // ---------- keywords / search terms (แทน creative จนกว่าจะดึงข้อมูลระดับโฆษณา) ----------\n  const kws = [];\n  for (const p of platforms) for (const k of p.report.keywords || []) kws.push({ platform: p.platform, id: k.criterion_id, ad_group_id: k.ad_group_id, campaign_id: k.campaign_id, text: k.text, match_type: k.match_type, spend: r2(+k.cost || 0), clicks: k.clicks, conversions: r2(+k.conversions || 0), cpa: k.cpa, roas: revenueTracked && +k.cost ? r2((+k.conversions_value || 0) / +k.cost) : null });\n  // \"ดีที่สุด\" ต้องดีกว่าหรือใกล้ค่าเฉลี่ยบัญชีจริง ไม่ใช่แค่มี conversion\n  const goodKw = k => primary === 'ROAS' ? (avgRoas ? k.roas !== null && k.roas >= avgRoas / opts.good_ratio : true) : (avgCpa ? k.cpa !== null && k.cpa <= avgCpa * opts.good_ratio : true);\n  const topKw = kws.filter(k => k.conversions > 0 && goodKw(k)).sort((a, b) => primary === 'ROAS' ? (b.roas ?? -1) - (a.roas ?? -1) : (a.cpa ?? Infinity) - (b.cpa ?? Infinity) || b.conversions - a.conversions).slice(0, 5);\n  const wasteKw = kws.filter(k => k.conversions === 0 && k.spend > 0).sort((a, b) => b.spend - a.spend).slice(0, 10);\n  const wasteSt = [];\n  for (const p of platforms) for (const s of p.report.wasted_search_terms || []) wasteSt.push({ platform: p.platform, search_term: s.search_term, ad_group_id: s.ad_group_id, campaign_id: s.campaign_id, spend: s.cost, clicks: s.clicks });\n  const sum = (a, f) => r2(a.reduce((x, y) => x + (+y[f] || 0), 0));\n\n  // ---------- สิ่งที่ขั้น AI ใช้เขียน executive summary (ข้อเท็จจริงล้วน) ----------\n  const biggestWin = top[0] ? { type: 'campaign', id: top[0].id, name: top[0].name, cpa: top[0].cpa, roas: top[0].roas, share_of_conversions: top[0].share_of_conversions } : null;\n  const concern = under[0] ? { type: 'campaign', id: under[0].id, name: under[0].name, spend: under[0].spend, conversions: under[0].conversions, label: under[0].label }\n    : wasteSt.length ? { type: 'search_terms', count: wasteSt.length, spend: sum(wasteSt, 'spend') } : null;\n\n  const status = !gate.passed ? 'blocked' : flags.some(f => f.severity === 'critical') ? 'critical' : flags.some(f => f.severity === 'warn') ? 'warn' : 'ok';\n  return {\n    skill: SKILL.name, skill_version: SKILL.version, engine: SKILL.engine,\n    status, primary_kpi: primary, revenue_tracked: revenueTracked,\n    customer_id: first.account ? String(first.account.customer_id || '').replace(/-/g, '') : (input.customer_id || null),\n    account: first.account || null,\n    platforms: platforms.map(p => p.platform),\n    period: first.period || null, compare: first.compare || null,\n    gate, flags,\n    core_metrics: core,\n    platform_breakdown: breakdown,\n    benchmarks, benchmark_note: benchmarkNote,\n    campaigns, active_campaigns: campaigns.filter(c => c.status === 'ENABLED' && c.spend > 0).length,\n    performers: { top, under, basis: primary },\n    keywords: { top: topKw, wasted: wasteKw, wasted_spend: sum(wasteKw, 'spend') },\n    search_terms: { wasted: wasteSt.slice(0, 10), wasted_count: wasteSt.length, wasted_spend: sum(wasteSt, 'spend') },\n    facts: { biggest_win: biggestWin, biggest_concern: concern },\n    // Phase 3–4: ให้ขั้น AI เติม (ยังไม่ทำในขั้นนี้)\n    recommendations: [], executive_summary: null, next_step: 'ai_suggestion'\n  };\n}\n\n\nconst cfg = $('Pipeline Config').first().json, d = $('Build TikTok Data').first().json;\nconst n = v => Number(v ?? 0) || 0, r2 = v => Math.round(n(v) * 100) / 100;\nfunction sum(rows) {\n  const t = { cost: 0, conversions: 0, conversions_value: 0, impressions: 0, clicks: 0 };\n  for (const r of rows) { t.cost += n(r.spend); t.conversions += n(r.results); t.conversions_value += n(r.value); t.impressions += n(r.impressions); t.clicks += n(r.clicks); }\n  t.cost = r2(t.cost); t.conversions = r2(t.conversions); t.conversions_value = r2(t.conversions_value);\n  t.ctr = t.impressions ? Math.round(t.clicks / t.impressions * 10000) / 10000 : null;\n  t.cpa = t.conversions ? r2(t.cost / t.conversions) : null; t.roas = t.cost ? r2(t.conversions_value / t.cost) : null;\n  return t;\n}\nconst dailyMap = new Map();\nfor (const r of d.current) { if (!dailyMap.has(r.date)) dailyMap.set(r.date, []); dailyMap.get(r.date).push(r); }\nconst byCampaign = new Map();\nfor (const r of d.current) { const k = String(r.campaign_id || ''); if (!byCampaign.has(k)) byCampaign.set(k, []); byCampaign.get(k).push(r); }\nconst campaignInfo = new Map(d.campaigns.map(c => [String(c.campaign_id ?? ''), c]));\nconst campaigns = [...new Set([...campaignInfo.keys(), ...byCampaign.keys()])].map(id => {\n  const c = campaignInfo.get(id) || {}, rows = byCampaign.get(id) || [], m = sum(rows), op = String(c.operation_status || '');\n  return { campaign_id: id, name: c.campaign_name || rows[0]?.campaign_name || id, status: op === 'ENABLE' ? 'ENABLED' : op === 'DISABLE' ? 'PAUSED' : op || 'UNKNOWN', primary_status: c.secondary_status || null, channel_type: 'TIKTOK', daily_budget: c.budget_mode === 'BUDGET_MODE_DAY' && n(c.budget) > 0 ? r2(c.budget) : null, cost: m.cost, conversions: m.conversions, conversions_value: m.conversions_value, impressions: m.impressions, clicks: m.clicks, ctr: m.ctr };\n});\nconst report = { account: d.account, period: { from: d.analysis_from, to: d.analysis_to, days: d.analysis_days }, compare: { from: d.compare_from, to: d.compare_to }, totals: { ...sum(d.current), previous: sum(d.previous) }, daily: [...dailyMap.entries()].sort((a, b) => a[0].localeCompare(b[0])).map(([date, rows]) => ({ date, ...sum(rows) })), campaigns, keywords: [], wasted_search_terms: [], goal: {}, benchmarks: {} };\nconst out = analyzeAdPerformance({ platforms: [{ platform: 'tiktok', report }], customer_id: d.customer_id, options: { primary_kpi: cfg.primary_kpi || 'auto' } });\nconst creativeFlag = out.flags.find(f => f.code === 'NO_CREATIVE_DATA');\nif (creativeFlag) creativeFlag.message = 'ยังไม่ได้ดึงข้อมูลระดับโฆษณา (creative) จึงวิเคราะห์ระดับแคมเปญและ ad group แทน';\nout.customer_id = d.customer_id; out.account_id = d.account_id; out.sync = { ran: true, comparison_covered: true, reporting_window_days: d.analysis_days };\nreturn [{ json: out }];"
+      }
+    },
+    {
+      "id": "4fe92051-136d-cc41-57bd-db3322cfe027",
+      "name": "Save TikTok Analysis",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.4,
+      "position": [
+        3960,
+        160
+      ],
+      "parameters": {
+        "method": "POST",
+        "url": "={{ $('Pipeline Config').first().json.smartboss_base_url }}/api/agent/ads/analyses",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify($json) }}",
+        "options": {}
+      },
+      "credentials": {
+        "httpHeaderAuth": {
+          "name": "Smartboss Ads API"
+        }
+      }
+    },
+    {
+      "id": "e16726d1-fe59-57aa-d8ee-a2b4f54efd72",
+      "name": "Note TikTok Config",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        -40,
+        -100
+      ],
+      "parameters": {
+        "content": "## ตั้งค่า TikTok (Step 1)\n- `enable_tiktok` เริ่มปิดไว้ · เปิดหลังผูก credential และตรวจบัญชี\n- `tiktok_advertiser_id` เป็นข้อความตัวเลข (ID ยาว ห้ามใช้ number)\n- เดโมใช้ TikTok Sandbox: `https://sandbox-ads.tiktok.com/open_api`\n- `tiktok_time_zone` ต้องตรงกับ timezone ของบัญชีโฆษณา\n- `sync_days` 1–30 · ช่วงก่อนหน้าดึงแยกอีก request\n- Schedule 15:00 เวลาไทย เพื่อรอข้อมูล D-1 ของ TikTok\n- ตั้ง metric ผลลัพธ์/มูลค่าให้ตรง conversion ของบัญชี",
+        "width": 840,
+        "height": 310,
+        "color": 4
+      }
+    },
+    {
+      "id": "a732a3b4-38b1-22d9-4c89-9686c3273e03",
+      "name": "Note TikTok Sync",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        840,
+        -100
+      ],
+      "parameters": {
+        "content": "## TikTok sync: อ่านอย่างเดียว → Smartboss\n`advertiser/info` → campaigns → ad groups → Basic Report 2 ช่วง → `/ingest/tiktok/adgroups` → `/ingest/complete`\nTikTok ตอบ HTTP 200 ได้แม้ API error จึงตรวจ `code = 0` ทุกหน้า · credential: `TikTok Business API` (Access-Token) + `Smartboss Ads API`\n`stat_time_day` จำกัด 30 วัน/request · spend/budget เป็นหน่วยเงินของบัญชี · TikTok ไม่มี keyword/search term",
+        "width": 3300,
+        "height": 220,
+        "color": 5
+      }
+    },
+    {
+      "id": "ea156e77-c148-b8ad-380e-bab751150f9a",
+      "name": "Note TikTok Analyze",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        1540,
+        360
+      ],
+      "parameters": {
+        "content": "## วิเคราะห์ตาม skill ad-performance-report\nใช้ metrics จาก Basic Report · รวมยอด ad group เป็น campaign แล้วคิด CPA/ROAS/CTR และเทียบช่วงก่อนหน้า\nไม่ใช้ AI · ไม่สร้าง proposal · ไม่มีการเขียน TikTok Ads · ผลบันทึกที่ `POST /analyses`\nโค้ด analyzer: `workflows/code/ad-performance-analyze.js`",
+        "width": 1060,
+        "height": 300,
+        "color": 6
+      }
+    },
+    {
+      "id": "714e9da1-1b8e-32c7-cf9d-8a19452d7c65",
+      "name": "Note TikTok Draft Contract",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        2640,
+        360
+      ],
+      "parameters": {
+        "content": "## ก่อนเปิดใช้งาน\nสัญญา TikTok Smartboss ยังเป็นร่าง: ต้องมี `POST /ingest/tiktok/adgroups` และรองรับ `platform/account_id` ใน `/ingest/complete` ตาม `docs/tiktok-ads-api-contract.md`\nถ้า Smartboss ยังไม่เปิด endpoint จะบันทึก sync failure และไม่สร้างผลวิเคราะห์\nรายงานใช้ `service_type=AUCTION` · ตรวจ field/metric กับ Sandbox ก่อน",
+        "width": 1320,
+        "height": 300,
+        "color": 2
+      }
+    }
+  ],
+  "connections": {
+    "Manual Run": {
+      "main": [
+        [
+          {
+            "node": "Pipeline Config",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Daily 06:00": {
+      "main": [
+        [
+          {
+            "node": "Pipeline Config",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Pipeline Config": {
+      "main": [
+        [
+          {
+            "node": "Run Context",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Run Context": {
+      "main": [
+        [
+          {
+            "node": "TikTok Enabled?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Fetch TikTok Advertiser": {
+      "main": [
+        [
+          {
+            "node": "Fetch TikTok Campaigns",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Fetch TikTok Campaigns": {
+      "main": [
+        [
+          {
+            "node": "Fetch TikTok Ad Groups",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Fetch TikTok Ad Groups": {
+      "main": [
+        [
+          {
+            "node": "Fetch TikTok Current Report",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Fetch TikTok Current Report": {
+      "main": [
+        [
+          {
+            "node": "Fetch TikTok Previous Report",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Fetch TikTok Previous Report": {
+      "main": [
+        [
+          {
+            "node": "Build TikTok Data",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Build TikTok Data": {
+      "main": [
+        [
+          {
+            "node": "TikTok API Data Valid?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "TikTok Enabled?": {
+      "main": [
+        [
+          {
+            "node": "Fetch TikTok Advertiser",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "TikTok API Data Valid?": {
+      "main": [
+        [
+          {
+            "node": "Build TikTok Ingest Batches",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Build TikTok Failed Sync Result",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Build TikTok Ingest Batches": {
+      "main": [
+        [
+          {
+            "node": "Send TikTok Rows To Smartboss",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Send TikTok Rows To Smartboss": {
+      "main": [
+        [
+          {
+            "node": "Build TikTok Sync Result",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Build TikTok Sync Result": {
+      "main": [
+        [
+          {
+            "node": "Complete TikTok Sync",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Build TikTok Failed Sync Result": {
+      "main": [
+        [
+          {
+            "node": "Complete TikTok Sync",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Complete TikTok Sync": {
+      "main": [
+        [
+          {
+            "node": "Evaluate TikTok Sync",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Evaluate TikTok Sync": {
+      "main": [
+        [
+          {
+            "node": "TikTok Sync Succeeded?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "TikTok Sync Succeeded?": {
+      "main": [
+        [
+          {
+            "node": "Analyze TikTok Ad Performance",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Analyze TikTok Ad Performance": {
+      "main": [
+        [
+          {
+            "node": "Save TikTok Analysis",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "pinData": {},
+  "meta": {
+    "templateCredsSetupCompleted": false
+  },
+  "tags": []
+}

@@ -1,0 +1,665 @@
+{
+  "name": "Smartboss Ads - Mock API (debug)",
+  "nodes": [
+    {
+      "id": "9d19051d-2686-4eb2-9007-1bbdd02c92cc",
+      "name": "SmartBoss Mock (POST)",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2.2,
+      "position": [
+        0,
+        0
+      ],
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "sb-mock/sb",
+        "responseMode": "responseNode",
+        "options": {}
+      },
+      "webhookId": "6dea1caf-5511-4591-8372-e69f571fc508"
+    },
+    {
+      "id": "51314255-0e70-4c8f-8437-0aa5324bb736",
+      "name": "Read Mock State (SmartBoss)",
+      "type": "n8n-nodes-base.dataTable",
+      "typeVersion": 1.1,
+      "position": [
+        224,
+        48
+      ],
+      "parameters": {
+        "resource": "row",
+        "operation": "get",
+        "dataTableId": {
+          "__rl": true,
+          "mode": "id",
+          "value": "NXgqyVk5HgWtSkw8",
+          "cachedResultName": "mock_state"
+        },
+        "returnAll": true
+      },
+      "executeOnce": true,
+      "alwaysOutputData": true
+    },
+    {
+      "id": "15fc11e8-f54b-4d3f-8edf-696bf96f21a0",
+      "name": "SmartBoss Mock (GET)",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2.2,
+      "position": [
+        0,
+        192
+      ],
+      "parameters": {
+        "httpMethod": "GET",
+        "path": "sb-mock/sb",
+        "responseMode": "responseNode",
+        "options": {}
+      },
+      "webhookId": "7d203455-5097-4781-8467-5444891fc228"
+    },
+    {
+      "id": "f91094fe-b4c7-482a-a157-77f23314c4a2",
+      "name": "Build SmartBoss Mock Response",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        448,
+        48
+      ],
+      "notes": "Why Code: a lookup over 10 endpoints x 6 scenarios would need dozens of Switch/Set nodes.",
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "language": "javaScript",
+        "jsCode": "const isPost = $('SmartBoss Mock (POST)').isExecuted;\nconst req = isPost ? $('SmartBoss Mock (POST)').first().json : $('SmartBoss Mock (GET)').first().json;\nconst method = isPost ? 'POST' : 'GET';\nconst q = req.query || {};\nconst body = req.body || {};\nconst state = Object.fromEntries($input.all().map(i => i.json).filter(r => r.state_key).map(r => [r.state_key, r.state_value]));\nconst scenario = String(q.scenario || state.scenario || 'auto').trim().toLowerCase();\nconst KNOWN = ['auto', 'human', 'reject', 'stale', 'revise', 'nodata', 'kw_auto', 'kw_human', 'kw_stale', 'kw_undo'];\nconst ep = String(q.ep || '').replace(/^\\/api\\/agent\\/ads/, '');\nconst tag = { _mock: true, _mock_note: 'ข้อมูลจำลอง (MOCK) จาก Smartboss Ads - Mock API ไม่ใช่ข้อมูลจริง', _mock_scenario: scenario, _mock_warning: KNOWN.includes(scenario) ? undefined : 'ไม่รู้จัก mock_scenario \"' + scenario + '\" ใช้ค่าแบบ auto แทน' };\nconst SC = { auto: { to: 1800, score: 92 }, human: { to: 2400, score: 67 }, reject: { to: 2400, score: 67 }, stale: { to: 1800, score: 92 }, revise: { to: 1800, score: 92 }, nodata: { to: 1500, score: 0 }, kw_auto: { to: 1800, score: 92 }, kw_human: { to: 2400, score: 67 }, kw_stale: { to: 1800, score: 92 }, kw_undo: { to: 1800, score: 92 } };\nconst s = SC[scenario] || SC.auto;\nconst stamp = Date.now();\nconst m = ep.match(/^\\/proposals\\/([^/]+)\\/(claim|result|measurement)$/);\nlet status = 200;\nlet out;\nif (ep === '/heartbeat') out = { ok: true, received: body };\nelse if (ep === '/ingest/campaigns') out = { ok: true, rows_upserted: (body.rows || []).length };\nelse if (ep === '/ingest/complete') out = { ok: true, status: body.status };\nelse if (ep === '/summaries') out = { ok: true, id: 'MOCK-SUM-' + stamp, chat_message_id: 'MOCK-MSG-' + stamp, received: body };\nelse if (ep === '/messages') out = { ok: true, message_id: 'MOCK-MSG-' + stamp, members: 3, echo: body.text };\nelse if (ep === '/proposals' && method === 'GET') out = { ok: true, proposals: [\n  { id: 'MOCK-P-0090', code: 'MOCK-2569-0090', status: 'applied', type: 'set_campaign_budget', campaign_name: '[MOCK] ค้นหา — แบรนด์', before: { amount: 1250 }, approved: { amount: 1500 }, reason: '[MOCK] เพิ่มงบ 20% เมื่อ ROAS 5.8 และงบหมดเร็ว', measurement: { day: 14, roas_before: 5.8, roas_after: 6.2, conversions_change_pct: 18 } },\n  { id: 'MOCK-P-0091', code: 'MOCK-2569-0091', status: 'rejected', type: 'set_campaign_budget', campaign_name: '[MOCK] ค้นหา — แบรนด์', before: { amount: 1500 }, proposed: { amount: 2500 }, decision_note: '[MOCK] เพิ่มทีเดียว 67% มากไป ยังไม่เคยลองงบระดับนี้' },\n  { id: 'MOCK-P-0092', code: 'MOCK-2569-0092', status: 'applied', type: 'set_campaign_budget', campaign_name: '[MOCK] ค้นหา — พูลวิลล่า พัทยา', before: { amount: 1800 }, approved: { amount: 2000 }, reason: '[MOCK] เพิ่มงบ 11% ช่วงต้นเดือน ROAS 3.4', measurement: { day: 14, roas_before: 3.4, roas_after: 3.3, conversions_change_pct: 2 } },\n  { id: 'MOCK-P-0093', code: 'MOCK-2569-0093', status: 'rejected', type: 'set_campaign_budget', campaign_name: '[MOCK] Performance Max — ทั้งเว็บ', before: { amount: 3000 }, proposed: { amount: 3600 }, decision_note: '[MOCK] ROAS ยังไม่ถึงเป้า รอปรับกลยุทธ์ก่อนเพิ่มงบ' },\n  { id: 'MOCK-P-0094', code: 'MOCK-2569-0094', status: 'failed', type: 'set_campaign_budget', campaign_name: '[MOCK] Display — รีมาร์เก็ตติ้ง', before: { amount: 800 }, approved: { amount: 900 }, reason: '[MOCK] ลองเพิ่มงบ 12% แต่ Google ไม่ยอมรับการแก้ไข', error: '[MOCK] ค่างบปัจจุบันเปลี่ยนไประหว่างทาง ระบบยกเลิกการปรับ' }\n].concat(scenario.indexOf('kw_') === 0 ? [\n  { id: 'MOCK-P-0095', code: 'MOCK-2569-0095', status: 'applied', type: 'pause_keyword', campaign_name: '[MOCK] ค้นหา — พูลวิลล่า พัทยา', target_name: 'พูลวิลล่า พัทยา ถูกที่สุด', before: { status: 'ENABLED' }, approved: { status: 'PAUSED' }, reason: '[MOCK] คลิก 64 ครั้ง ค่าใช้จ่าย ฿2,100 ไม่มีคอนเวอร์ชัน', measurement: { day: 14, conversions_change_pct: 0 } },\n  { id: 'MOCK-P-0096', code: 'MOCK-2569-0096', status: 'rejected', type: 'add_negative_keywords', campaign_name: '[MOCK] ค้นหา — พูลวิลล่า พัทยา', proposed: { level: 'campaign', keywords: ['พูลวิลล่า พัทยา รีวิว'] }, decision_note: '[MOCK] คำนี้เคยพาออเดอร์มา ไม่ควรกัน' }\n] : []) };\nelse if (ep === '/proposals' && method === 'POST') out = { ok: true, id: 'MOCK-P-' + stamp, code: 'MOCK-2569-' + String(stamp).slice(-4), status: 'pending', group_members: 3, received: body };\nelse if (m && m[2] === 'claim') {\n  if (/409/.test(m[1])) {\n    status = 409;\n    out = { ok: false, error: '[MOCK] คำขอนี้ถูกจองไปแล้ว หรือหมดอายุ ห้ามยิง', id: m[1] };\n  } else if (/KWUNDO/i.test(m[1]) || /KW-/i.test(m[1]) || /NEG-/i.test(m[1])) {\n    const base = { id: m[1], code: 'MOCK-2569-0001', status: 'executing', customer_id: '0000000000', evidence: [{ label: 'ความมั่นใจ Manager', value: s.score + '%' }], decided_by_name: '[MOCK] คุณสมชาย (ผู้จัดการการตลาด)' };\n    if (/KWUNDO/i.test(m[1])) out = { ok: true, proposal: Object.assign(base, { type: 'enable_keyword', campaign_id: '900001', campaign_name: '[MOCK] ค้นหา — แบรนด์', ad_group_id: '7002', target_id: '80022', target_name: 'ห้องพัก ราคาถูก ที่สุด', before: { status: 'PAUSED' }, proposed: { status: 'ENABLED' }, approved: { status: 'ENABLED' }, reason: '[MOCK] ยกเลิกการหยุดคีย์เวิร์ด (undo)', edited_by_approver: false }) };\n    else if (/KW-/i.test(m[1])) out = { ok: true, proposal: Object.assign(base, { type: 'pause_keyword', campaign_id: '900001', campaign_name: '[MOCK] ค้นหา — แบรนด์', ad_group_id: '7002', target_id: '80022', target_name: 'ห้องพัก ราคาถูก ที่สุด', before: { status: 'ENABLED' }, proposed: { status: 'PAUSED' }, approved: { status: 'PAUSED' }, reason: '[MOCK] คลิก 340 ครั้ง ค่าใช้จ่าย ฿5,200 ไม่มีคอนเวอร์ชัน', edited_by_approver: false }) };\n    else out = { ok: true, proposal: Object.assign(base, { type: 'add_negative_keywords', campaign_id: '900003', campaign_name: '[MOCK] ค้นหา — พูลวิลล่า พัทยา', proposed: { level: 'campaign', keywords: ['พูลวิลล่า พัทยา ฟรี', 'งานพาร์ทไทม์ พูลวิลล่า'] }, approved: { level: 'campaign', keywords: ['พูลวิลล่า พัทยา ฟรี'] }, reason: '[MOCK] คำค้นหาไม่ตรงธุรกิจ คลิกแล้วไม่มีคอนเวอร์ชัน', edited_by_approver: true }) };\n  } else {\n    const approvedAmount = /EDIT/i.test(m[1]) ? 2000 : s.to;\n    out = { ok: true, proposal: {\n      id: m[1], code: 'MOCK-2569-0001', status: 'executing', customer_id: '0000000000', type: 'set_campaign_budget',\n      campaign_id: '900001', campaign_name: '[MOCK] ค้นหา — แบรนด์',\n      before: { amount: 1500 }, proposed: { amount: s.to }, approved: { amount: approvedAmount },\n      reason: '[MOCK] ROAS 6.2 แต่งบหมดเร็ว เสียการแสดงผล 38%',\n      evidence: [{ label: 'ความมั่นใจ Manager', value: s.score + '%' }],\n      decided_by_name: '[MOCK] คุณสมชาย (ผู้จัดการการตลาด)',\n      edited_by_approver: approvedAmount !== s.to\n    } };\n  }\n}\nelse if (m) out = { ok: true, id: m[1], status: body.status || 'ok', received: body };\nelse { status = 404; out = { ok: false, error: '[MOCK] ไม่รู้จัก endpoint: ' + method + ' ' + ep }; }\nreturn [{ json: { status_code: status, response: Object.assign({}, out, tag), state_updates: [{ state_key: 'scenario', state_value: scenario }] } }];"
+      }
+    },
+    {
+      "id": "1f6bddde-20bb-4b2c-b7fa-ad045d52095a",
+      "name": "Respond With Mock",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.5,
+      "position": [
+        672,
+        560
+      ],
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "={{ JSON.stringify($json.response) }}",
+        "options": {
+          "responseCode": "={{ $json.status_code }}",
+          "responseHeaders": {
+            "entries": [
+              {
+                "name": "x-mock",
+                "value": "true"
+              }
+            ]
+          }
+        }
+      }
+    },
+    {
+      "id": "c6560fb1-d22e-452d-bb89-318f12bafb8f",
+      "name": "Split State Updates",
+      "type": "n8n-nodes-base.splitOut",
+      "typeVersion": 1.1,
+      "position": [
+        672,
+        160
+      ],
+      "parameters": {
+        "fieldToSplitOut": "state_updates",
+        "options": {}
+      }
+    },
+    {
+      "id": "e29f630d-7625-4c39-b400-91dd21353895",
+      "name": "Google Ads Mock",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2.2,
+      "position": [
+        0,
+        432
+      ],
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "sb-mock/gads",
+        "responseMode": "responseNode",
+        "options": {}
+      },
+      "webhookId": "1fdea2e8-ef27-4e45-8cf3-789a42979ad7"
+    },
+    {
+      "id": "3fd8352b-8ba4-43a7-a93d-1673a5d83b70",
+      "name": "Read Mock State (Google Ads)",
+      "type": "n8n-nodes-base.dataTable",
+      "typeVersion": 1.1,
+      "position": [
+        224,
+        432
+      ],
+      "parameters": {
+        "resource": "row",
+        "operation": "get",
+        "dataTableId": {
+          "__rl": true,
+          "mode": "id",
+          "value": "NXgqyVk5HgWtSkw8",
+          "cachedResultName": "mock_state"
+        },
+        "returnAll": true
+      },
+      "executeOnce": true,
+      "alwaysOutputData": true
+    },
+    {
+      "id": "3205b338-c913-4c9f-addb-f04be361e846",
+      "name": "Build Google Ads Mock Response",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        448,
+        432
+      ],
+      "notes": "Why Code: generates 30 daily GAQL rows and remembers the last mutate amount, which no native node expresses.",
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "language": "javaScript",
+        "jsCode": "const req = $('Google Ads Mock').first().json;\nconst q = req.query || {};\nconst body = req.body || {};\nconst state = Object.fromEntries($input.all().map(i => i.json).filter(r => r.state_key).map(r => [r.state_key, r.state_value]));\nconst scenario = String(q.scenario || state.scenario || 'auto').trim().toLowerCase();\nconst KNOWN = ['auto', 'human', 'reject', 'stale', 'revise', 'nodata', 'kw_auto', 'kw_human', 'kw_stale', 'kw_undo'];\nconst op = q.op || 'search';\nconst tag = { _mock: true, _mock_note: 'ข้อมูลจำลอง (MOCK) แทน Google Ads API ไม่ใช่ข้อมูลจริง', _mock_scenario: scenario, _mock_warning: KNOWN.includes(scenario) ? undefined : 'ไม่รู้จัก mock_scenario \"' + scenario + '\" ใช้ค่าแบบ auto แทน' };\nconst CID = 'customers/0000000000';\nconst mk = (id, name, type, budget, days, imp, clk, cost, conv, value, lost, share, dow) => ({ id, name, type, budget: CID + '/campaignBudgets/' + id, budgetMicros: budget * 1000000, days, impressions: imp, clicks: clk, costMicros: cost * 1000000, conversions: conv, value, lost, share, dow });\nconst WEEKDAY = [0.8, 1.15, 1.15, 1.15, 1.15, 1.15, 0.8];\nconst WEEKEND_PEAK = [1.4, 1, 1, 1, 1, 1.4, 1.4];\nconst FLAT = [1, 1, 1, 1, 1, 1, 1];\nconst CAMPAIGNS = [\n  mk('900001', '[MOCK] ค้นหา — แบรนด์', 'SEARCH', 1500, 30, 120000, 4820, 44900, 144, 278400, 0.38, 0.6, WEEKDAY),\n  mk('900003', '[MOCK] ค้นหา — พูลวิลล่า พัทยา', 'SEARCH', 2000, 30, 210000, 6300, 58000, 96, 179800, 0.04, 0.72, WEEKEND_PEAK),\n  mk('900004', '[MOCK] Performance Max — ทั้งเว็บ', 'PERFORMANCE_MAX', 3000, 30, 540000, 9800, 88500, 61, 123900, 0, 0, FLAT),\n  mk('900005', '[MOCK] Display — รีมาร์เก็ตติ้ง', 'DISPLAY', 800, 30, 380000, 2100, 23400, 18, 21060, 0, 0, FLAT),\n  mk('900002', '[MOCK] โปรโมชันปลายปี', 'SEARCH', 1000, 6, 9000, 300, 6000, 4, 8000, 0.05, 0.7, FLAT)\n];\nconst hash = (s) => { let h = 1779033703 ^ s.length; for (let i = 0; i < s.length; i++) { h = Math.imul(h ^ s.charCodeAt(i), 3432918353); h = (h << 13) | (h >>> 19); } h = Math.imul(h ^ (h >>> 16), 2246822507); h = Math.imul(h ^ (h >>> 13), 3266489909); return (h ^ (h >>> 16)) >>> 0; };\nconst rngOf = (seed) => { let a = hash(seed); return () => { a |= 0; a = (a + 0x6D2B79F5) | 0; let t = Math.imul(a ^ (a >>> 15), 1 | a); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; };\nconst largestRemainder = (total, weights) => {\n  const sum = weights.reduce((a, b) => a + b, 0);\n  const raw = weights.map(w => total * w / sum);\n  const out = raw.map(Math.floor);\n  let left = total - out.reduce((a, b) => a + b, 0);\n  const order = raw.map((r, i) => [r - Math.floor(r), i]).sort((a, b) => b[0] - a[0] || a[1] - b[1]).map(x => x[1]);\n  for (let k = 0; left > 0; k++, left--) out[order[k % order.length]]++;\n  return out;\n};\nconst dailyRows = (c) => {\n  const dates = [];\n  for (let i = 0; i < c.days; i++) dates.push(new Date(Date.now() - (c.days - i) * 86400000).toISOString().slice(0, 10));\n  const dip = c.days >= 10 ? hash('dip' + c.id) % c.days : -1;\n  const base = dates.map((d, i) => {\n    const dowF = c.dow[new Date(d + 'T00:00:00Z').getUTCDay()];\n    const noise = 1 + (rngOf(c.id + d + 'base')() * 0.3 - 0.15);\n    return dowF * noise * (i === dip ? 0.55 : 1);\n  });\n  const fieldW = (f) => base.map((w, i) => w * (1 + (rngOf(c.id + dates[i] + f)() * 0.1 - 0.05)));\n  const imp = largestRemainder(c.impressions, fieldW('imp'));\n  const clk = largestRemainder(c.clicks, fieldW('clk'));\n  const cost = largestRemainder(c.costMicros, fieldW('cost'));\n  const conv = largestRemainder(c.conversions, fieldW('conv'));\n  const val = largestRemainder(c.value, fieldW('val'));\n  // lost IS: units of 1e-4, exact mean\n  const lost = new Array(c.days).fill(0);\n  if (c.lost > 0) {\n    const target = Math.round(c.lost * 10000) * c.days;\n    const dev = dates.map(d => Math.round((rngOf(c.id + d + 'lost')() * 2 - 1) * 800));\n    const md = Math.round(dev.reduce((a, b) => a + b, 0) / c.days);\n    for (let i = 0; i < c.days; i++) lost[i] = Math.min(10000, Math.max(0, Math.round(c.lost * 10000) + dev[i] - md));\n    let res = target - lost.reduce((a, b) => a + b, 0);\n    for (let g = 0; res !== 0 && g < 1000000; g++) { const i = g % c.days; if (res > 0 && lost[i] < 10000) { lost[i]++; res--; } else if (res < 0 && lost[i] > 0) { lost[i]--; res++; } }\n  }\n  return dates.map((date, i) => ({\n    campaign: { resourceName: CID + '/campaigns/' + c.id, id: c.id, name: c.name, status: 'ENABLED', advertisingChannelType: c.type, campaignBudget: c.budget },\n    campaignBudget: { resourceName: c.budget, amountMicros: String(c.budgetMicros) },\n    segments: { date },\n    metrics: { impressions: String(imp[i]), clicks: String(clk[i]), costMicros: String(cost[i]), conversions: conv[i], conversionsValue: val[i], searchImpressionShare: c.share, searchBudgetLostImpressionShare: lost[i] / 10000 }\n  }));\n};\nconst updates = [{ state_key: 'scenario', state_value: scenario }];\n// ---- v3: ad group / keyword / search term fixtures (30-day totals) ----\nconst isKw = scenario.indexOf('kw_') === 0;\nconst AGN = { '7001': '[MOCK] แบรนด์ — ชื่อโรงแรม', '7002': '[MOCK] แบรนด์ — โปรโมชัน', '7031': '[MOCK] พูลวิลล่า พัทยา', '7032': '[MOCK] วิลล่า จัดปาร์ตี้', '7021': '[MOCK] โปรปลายปี' };\n// camp, ag, crit, text, match, status, clicks, cost THB, conv\nconst KW = [\n  ['900001', '7001', '80011', 'ซีบรีซ พัทยา', 'EXACT', 'ENABLED', 2600, 18000, 110],\n  ['900001', '7001', '80012', 'seabreeze pattaya', 'PHRASE', 'ENABLED', 1400, 12500, 30],\n  ['900001', '7001', '80013', 'ซีบรีซ รีวิว', 'BROAD', 'ENABLED', 60, 2400, 0],\n  ['900001', '7002', '80021', 'โปรโมชั่น โรงแรม พัทยา', 'PHRASE', 'ENABLED', 420, 6800, 4],\n  ['900001', '7002', '80022', 'ห้องพัก ราคาถูก ที่สุด', 'BROAD', 'ENABLED', 340, 5200, 0],\n  ['900003', '7031', '80311', 'พูลวิลล่า พัทยา', 'PHRASE', 'ENABLED', 3900, 33000, 80],\n  ['900003', '7031', '80312', 'พูลวิลล่า พัทยา ราคาถูก', 'BROAD', 'ENABLED', 1500, 14000, 16],\n  ['900003', '7032', '80321', 'วิลล่า จัดปาร์ตี้ พัทยา', 'PHRASE', 'ENABLED', 900, 11000, 0],\n  ['900003', '7032', '80322', 'บ้านพัก ปาร์ตี้', 'PHRASE', 'PAUSED', 0, 0, 0],\n  ['900002', '7021', '80201', 'โปรปลายปี โรงแรม พัทยา', 'PHRASE', 'ENABLED', 300, 6000, 4]\n].map(r => ({ camp: r[0], ag: r[1], crit: r[2], text: r[3], match: r[4], status: r[5], clicks: r[6], cost: r[7], conv: r[8] }));\n// camp, ag, term, clicks, cost THB, conv\nconst ST = [\n  ['900003', '7031', 'พูลวิลล่า พัทยา', 2100, 17500, 52],\n  ['900003', '7031', 'พูลวิลล่า พัทยา ราคาถูก', 600, 5200, 9],\n  ['900003', '7031', 'พูลวิลล่า พัทยา ฟรี', 85, 760, 0],\n  ['900003', '7031', 'งานพาร์ทไทม์ พูลวิลล่า', 40, 420, 0],\n  ['900003', '7031', 'พูลวิลล่า พัทยา รีวิว pantip', 25, 310, 1],\n  ['900003', '7031', 'ซีบรีซ พูลวิลล่า', 30, 350, 0],\n  ['900003', '7031', 'วิลล่า เชียงใหม่', 12, 140, 0],\n  ['900001', '7001', 'ซีบรีซ พัทยา', 2300, 15800, 98],\n  ['900001', '7001', 'ซีบรีซ สมัครงาน', 22, 330, 0]\n].map(r => ({ camp: r[0], ag: r[1], term: r[2], clicks: r[3], cost: r[4], conv: r[5] }));\nconst NEG_TERMS = ['พูลวิลล่า พัทยา ฟรี', 'งานพาร์ทไทม์ พูลวิลล่า'];\nconst campOf = (id) => CAMPAIGNS.find(c => c.id === id);\nconst critStatus = (k) => ((scenario === 'kw_stale' || scenario === 'kw_undo') && k.crit === '80022') ? 'PAUSED' : k.status;\nconst critRn = (k) => CID + '/adGroupCriteria/' + k.ag + '~' + k.crit;\nconst metricsOf = (clicks, cost, conv) => ({ impressions: String(clicks * 25), clicks: String(clicks), costMicros: String(cost * 1000000), conversions: conv, conversionsValue: conv * 1900 });\nconst kwRow = (k) => {\n  const c = campOf(k.camp);\n  return { campaign: { resourceName: CID + '/campaigns/' + c.id, id: c.id, name: c.name, status: 'ENABLED', advertisingChannelType: c.type, biddingStrategyType: 'MAXIMIZE_CONVERSIONS' },\n    adGroup: { resourceName: CID + '/adGroups/' + k.ag, id: k.ag, name: AGN[k.ag], status: 'ENABLED' },\n    adGroupCriterion: { resourceName: critRn(k), criterionId: k.crit, status: k.status, keyword: { text: k.text, matchType: k.match } },\n    metrics: metricsOf(k.clicks, k.cost, k.conv) };\n};\nconst quoted = (str) => { const out = []; const re = /'((?:[^'\\\\]|\\\\.)*)'/g; let mm; while ((mm = re.exec(str)) !== null) out.push(mm[1].replace(/\\\\(.)/g, '$1')); return out; };\nconst negRows = (cid, texts) => {\n  const c = campOf(cid);\n  const rows = [];\n  const base = cid === '900003' ? [{ id: '990001', text: 'สมัครงาน', match: 'EXACT' }] : [];\n  if (scenario === 'kw_stale' && cid === '900003') NEG_TERMS.forEach((t, i) => base.push({ id: '99000' + (i + 2), text: t, match: 'EXACT' }));\n  base.forEach(b => { if (!texts || texts.indexOf(b.text) >= 0) rows.push(b); });\n  if (texts) texts.forEach((t, i) => {\n    const st = state['neg:' + cid + ':' + t];\n    if (st && !rows.some(r => r.text === t)) rows.push({ id: '9901' + (i + 1), text: t, match: st });\n  });\n  return rows.map(r => ({ campaign: { id: cid, name: c ? c.name : '' }, campaignCriterion: { resourceName: CID + '/campaignCriteria/' + cid + '~' + r.id, criterionId: r.id, negative: true, keyword: { text: r.text, matchType: r.match } } }));\n};\nlet out;\nconst coll = String(q.collection || '');\nif (op === 'mutate' && coll === 'adGroupCriteria') {\n  const ops = body.operations || [];\n  out = { results: ops.map(o => ({ resourceName: (o.update || {}).resourceName })) };\n  ops.forEach(o => { const u = o.update || {}; updates.push({ state_key: 'crit_status:' + String(u.resourceName || '').split('/').pop(), state_value: String(u.status || '') }); });\n} else if (op === 'mutate' && coll === 'campaignCriteria') {\n  const ops = body.operations || [];\n  const cidOf = (cr) => String(cr.campaign || '').split('/').pop();\n  out = { results: ops.map((o, i) => ({ resourceName: CID + '/campaignCriteria/' + cidOf(o.create || {}) + '~99' + (i + 1) })) };\n  ops.forEach(o => { const cr = o.create || {}; updates.push({ state_key: 'neg:' + cidOf(cr) + ':' + ((cr.keyword || {}).text || ''), state_value: String((cr.keyword || {}).matchType || '') }); });\n} else if (op === 'mutate') {\n  const upd = ((body.operations || [])[0] || {}).update || {};\n  out = { results: [{ resourceName: upd.resourceName }] };\n  updates.push({ state_key: 'last_mutate_micros:' + upd.resourceName, state_value: String(upd.amountMicros || '') });\n} else {\n  const query = String(body.query || '');\n  const idm = query.match(/campaign\\.id\\s*=\\s*(\\d+)/);\n  const camp = (idm && CAMPAIGNS.find(c => c.id === idm[1])) || CAMPAIGNS[0];\n  if (/from\\s+keyword_view/i.test(query)) {\n    out = { results: isKw ? KW.map(kwRow) : [], requestId: 'MOCK-REQ-' + Date.now() };\n  } else if (/from\\s+search_term_view/i.test(query)) {\n    const rows = isKw ? ST.slice().sort((a, b) => b.cost - a.cost).map(t => { const c = campOf(t.camp); return { campaign: { id: c.id, name: c.name }, adGroup: { id: t.ag }, searchTermView: { searchTerm: t.term, status: 'NONE' }, metrics: metricsOf(t.clicks, t.cost, t.conv) }; }) : [];\n    out = { results: rows, requestId: 'MOCK-REQ-' + Date.now() };\n  } else if (/from\\s+ad_group_criterion/i.test(query)) {\n    const agm = query.match(/ad_group\\.id\\s*=\\s*(\\d+)/);\n    const crm = query.match(/ad_group_criterion\\.criterion_id\\s*=\\s*(\\d+)/);\n    const mkRow = (k, status) => ({ adGroup: { id: k.ag }, adGroupCriterion: { resourceName: critRn(k), criterionId: k.crit, status, keyword: { text: k.text, matchType: k.match } } });\n    if (crm) {\n      const k = KW.find(x => x.crit === crm[1] && (!agm || x.ag === agm[1]));\n      out = { results: k ? [mkRow(k, state['crit_status:' + critRn(k).split('/').pop()] || critStatus(k))] : [] };\n    } else {\n      out = { results: KW.filter(x => agm && x.ag === agm[1]).map(k => mkRow(k, critStatus(k))) };\n    }\n  } else if (/from\\s+campaign_criterion/i.test(query)) {\n    const cm = query.match(/campaign\\.id\\s*=\\s*(\\d+)/);\n    const inm = query.match(/keyword\\.text\\s+IN\\s*\\(([\\s\\S]*)\\)/i);\n    out = { results: negRows(cm ? cm[1] : '', inm ? quoted(inm[1]) : null) };\n  } else if (query.includes('segments.date')) {\n    const list = scenario === 'nodata' ? [CAMPAIGNS[4]] : CAMPAIGNS;\n    out = { results: list.flatMap(dailyRows), requestId: 'MOCK-REQ-' + Date.now() };\n  } else if (query.includes('campaign.campaign_budget')) {\n    const amount = (scenario === 'stale' && camp.id === '900001') ? 1650000000 : camp.budgetMicros;\n    out = { results: [{ campaign: { id: camp.id, campaignBudget: camp.budget }, campaignBudget: { resourceName: camp.budget, amountMicros: String(amount) } }] };\n  } else {\n    out = { results: [{ campaign: { id: camp.id }, campaignBudget: { resourceName: camp.budget, amountMicros: state['last_mutate_micros:' + camp.budget] || String(camp.budgetMicros) } }] };\n  }\n}\nreturn [{ json: { status_code: 200, response: Object.assign({}, out, tag), state_updates: updates } }];\n"
+      }
+    },
+    {
+      "id": "556cbb14-608d-47d1-af8f-b5983daf108d",
+      "name": "Save Mock State",
+      "type": "n8n-nodes-base.dataTable",
+      "typeVersion": 1.1,
+      "position": [
+        896,
+        160
+      ],
+      "parameters": {
+        "resource": "row",
+        "operation": "upsert",
+        "dataTableId": {
+          "__rl": true,
+          "mode": "id",
+          "value": "NXgqyVk5HgWtSkw8",
+          "cachedResultName": "mock_state"
+        },
+        "filters": {
+          "conditions": [
+            {
+              "keyName": "state_key",
+              "condition": "eq",
+              "keyValue": "={{ $json.state_key }}"
+            }
+          ]
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "state_key": "={{ $json.state_key }}",
+            "state_value": "={{ $json.state_value }}"
+          },
+          "schema": [
+            {
+              "id": "state_key",
+              "displayName": "state_key",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "state_value",
+              "displayName": "state_value",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            }
+          ]
+        },
+        "options": {}
+      }
+    },
+    {
+      "id": "fe69b13c-5213-4866-814b-1a7648aff006",
+      "name": "OpenAI Mock",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2.2,
+      "position": [
+        0,
+        624
+      ],
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "sb-mock/openai/chat/completions",
+        "responseMode": "responseNode",
+        "options": {}
+      },
+      "webhookId": "f187b02a-e32f-405b-824b-2354bf99a89c"
+    },
+    {
+      "id": "8686f905-919e-4127-a450-48dbb7724e99",
+      "name": "Read Mock State (OpenAI)",
+      "type": "n8n-nodes-base.dataTable",
+      "typeVersion": 1.1,
+      "position": [
+        224,
+        624
+      ],
+      "parameters": {
+        "resource": "row",
+        "operation": "get",
+        "dataTableId": {
+          "__rl": true,
+          "mode": "id",
+          "value": "NXgqyVk5HgWtSkw8",
+          "cachedResultName": "mock_state"
+        },
+        "returnAll": true
+      },
+      "executeOnce": true,
+      "alwaysOutputData": true
+    },
+    {
+      "id": "48a3b060-a51d-4150-a663-d0f92b8d88cc",
+      "name": "Build OpenAI Mock Response",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        448,
+        624
+      ],
+      "notes": "Why Code: must answer in OpenAI Chat Completions format, pick the agent from the prompt and emit tool calls.",
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "language": "javaScript",
+        "jsCode": "const body = $('OpenAI Mock').first().json.body || {};\nconst state = Object.fromEntries($input.all().map(i => i.json).filter(r => r.state_key).map(r => [r.state_key, r.state_value]));\nconst scenario = String(state.scenario || 'auto').trim().toLowerCase();\nconst msgs = body.messages || [];\nconst asText = (c) => typeof c === 'string' ? c : JSON.stringify(c || '');\nconst text = msgs.map(mm => asText(mm.content)).join('\\n');\nconst sys = asText((msgs.find(mm => mm.role === 'system') || {}).content);\nconst tools = (body.tools || []).map(t => (t.function || {}).name);\nconst hasToolResult = msgs.some(mm => mm.role === 'tool');\nconst SC = { auto: { to: 1800, score: 92 }, human: { to: 2400, score: 67 }, reject: { to: 2400, score: 67 }, stale: { to: 1800, score: 92 }, revise: { to: 1800, score: 92 }, nodata: { to: 1500, score: 0 }, kw_auto: { to: 1800, score: 92 }, kw_human: { to: 2400, score: 67 }, kw_stale: { to: 1800, score: 92 }, kw_undo: { to: 1800, score: 92 } };\nconst isKw = scenario.indexOf('kw_') === 0;\nconst s = SC[scenario] || SC.auto;\n// หา JSON object ที่มี campaign_id ในข้อความ (สแกนจับคู่ปีกกา)\nconst objectAt = (t, start) => {\n  let depth = 0, inStr = false, esc = false;\n  for (let i = start; i < t.length; i++) {\n    const ch = t[i];\n    if (inStr) { if (esc) esc = false; else if (ch === '\\\\') esc = true; else if (ch === '\"') inStr = false; continue; }\n    if (ch === '\"') inStr = true;\n    else if (ch === '{') depth++;\n    else if (ch === '}') { depth--; if (depth === 0) return t.slice(start, i + 1); }\n  }\n  return null;\n};\nconst findKpi = () => {\n  for (const mm of msgs) {\n    if (mm.role === 'system') continue;\n    const t = asText(mm.content);\n    let from = 0;\n    while (true) {\n      const st = t.indexOf('{', from);\n      if (st < 0) break;\n      const raw = objectAt(t, st);\n      if (!raw) break;\n      try {\n        const o = JSON.parse(raw);\n        // ข้อเสนอจาก Draft Proposal เก็บ KPI ไว้ใน o.kpi ให้รวมเข้าด้วยกัน\n        if (o && o.campaign_id !== undefined) return (o.kpi && typeof o.kpi === 'object') ? Object.assign({}, o.kpi, { before_amount: o.before_amount, proposed_amount: o.proposed_amount, change_pct: o.change_pct }) : o;\n      } catch (e) {}\n      from = st + 1;\n    }\n  }\n  return null;\n};\nconst findObj = (pred) => {\n  for (const mm of msgs) {\n    if (mm.role === 'system' || mm.role === 'tool') continue;\n    const t = asText(mm.content);\n    let from = 0;\n    while (true) {\n      const st = t.indexOf('{', from);\n      if (st < 0) break;\n      const raw = objectAt(t, st);\n      if (!raw) break;\n      try { const o = JSON.parse(raw); if (o && pred(o)) return o; } catch (e) {}\n      from = st + 1;\n    }\n  }\n  return null;\n};\nconst kpi = findKpi() || { campaign_id: '900001', campaign_name: '[MOCK] ค้นหา — แบรนด์', roas: 6.2, budget_lost_is_pct: 38, budget_amount: 1500, cost: 44900, conversions: 144, cpa: 311.8, ctr_pct: 4.02, channel_type: 'SEARCH' };\nconst roas = Number(kpi.roas) || 0;\nconst lostPct = Number(kpi.budget_lost_is_pct) || 0;\nconst isBrand = String(kpi.campaign_id) === '900001';\nconst fmt = (n) => Number(n).toLocaleString('en-US', { maximumFractionDigits: 2 });\nconst nm = String(kpi.campaign_name || '').replace(/^\\[MOCK\\]\\s*/, '');\nconst before = Number(kpi.before_amount ?? kpi.budget_amount) || 0;\nconst after = Number(kpi.proposed_amount ?? s.to) || s.to;\nconst chg = kpi.change_pct ?? (before ? Math.round((after - before) / before * 1000) / 10 : 0);\nlet kind = 'summary';\nif (text.includes('did not satisfy the constraints')) kind = 'fixer';\nelse if (sys.includes('AI Keyword Manager')) kind = 'keyword_manager';\nelse if (sys.includes('ผู้เชี่ยวชาญคีย์เวิร์ด')) kind = 'keyword';\nelse if (sys.includes('AI Manager')) kind = 'manager';\nelse if (sys.includes('ผู้เชี่ยวชาญปรับ Google Ads')) kind = 'optimization';\nelse if (sys.includes('นักวิเคราะห์ Google Ads')) kind = 'analysis';\nlet toolCall = null;\nlet content = null;\nlet payload = null;\nif (kind === 'analysis') {\n  const limited = lostPct >= 10;\n  const findings = [];\n  if (roas >= 3 && limited) {\n    findings.push({ kind: 'opportunity', title: '[MOCK] งบหมดก่อนสิ้นวัน', metric: 'budget_lost_is_pct', value: fmt(lostPct) + '%' });\n    findings.push({ kind: 'opportunity', title: '[MOCK] ผลตอบแทนสูง', metric: 'roas', value: fmt(roas) });\n  } else if (roas >= 3) {\n    findings.push({ kind: 'opportunity', title: '[MOCK] ผลตอบแทนดี งบยังไม่ตัน', metric: 'roas', value: fmt(roas) });\n    findings.push({ kind: 'opportunity', title: '[MOCK] เสียการแสดงผลเพราะงบน้อย', metric: 'budget_lost_is_pct', value: fmt(lostPct) + '%' });\n  } else if (roas < 1) {\n    findings.push({ kind: 'problem', title: '[MOCK] ใช้เงินมากกว่ายอดขาย', metric: 'roas', value: fmt(roas) });\n    findings.push({ kind: 'problem', title: '[MOCK] ต้นทุนต่อคอนเวอร์ชันสูง', metric: 'cpa', value: fmt(kpi.cpa) });\n  } else if (roas < 2) {\n    findings.push({ kind: 'problem', title: '[MOCK] ผลตอบแทนต่ำ', metric: 'roas', value: fmt(roas) });\n    findings.push({ kind: 'problem', title: '[MOCK] ต้นทุนต่อคอนเวอร์ชัน', metric: 'cpa', value: fmt(kpi.cpa) });\n  } else {\n    findings.push({ kind: 'opportunity', title: '[MOCK] ผลตอบแทนพอใช้ ติดตามต่อ', metric: 'roas', value: fmt(roas) });\n  }\n  let summary;\n  if (roas >= 3 && limited) summary = '[MOCK] ' + nm + ' ROAS ' + fmt(roas) + ' คุ้มค่าสูง แต่งบหมดก่อนสิ้นวัน เสียการแสดงผล ' + fmt(lostPct) + '%';\n  else if (roas >= 3) summary = '[MOCK] ' + nm + ' ROAS ' + fmt(roas) + ' คุ้มค่า งบยังไม่ตัน เสียการแสดงผลเพียง ' + fmt(lostPct) + '%';\n  else if (roas < 1) summary = '[MOCK] ' + nm + ' ROAS ' + fmt(roas) + ' ใช้เงิน ฿' + fmt(kpi.cost) + ' มากกว่ายอดขาย ควรทบทวนกลยุทธ์';\n  else if (roas < 2) summary = '[MOCK] ' + nm + ' ROAS ' + fmt(roas) + ' ผลตอบแทนต่ำ ต้นทุนต่อคอนเวอร์ชัน ฿' + fmt(kpi.cpa);\n  else summary = '[MOCK] ' + nm + ' ROAS ' + fmt(roas) + ' ผลตอบแทนพอใช้ ยังไม่มีเหตุให้ปรับ';\n  payload = { summary, budget_limited: limited, findings };\n} else if (kind === 'keyword') {\n  const cand = findObj(o => Array.isArray(o.pause_candidates)) || { campaign_name: '', pause_candidates: [], negative_candidates: [] };\n  const cn = String(cand.campaign_name || '').replace(/^\\[MOCK\\]\\s*/, '');\n  const props = [];\n  for (const k of cand.pause_candidates) {\n    props.push({ action: 'pause_keyword', criterion_id: String(k.criterion_id), search_terms: [],\n      reason: '[MOCK] คีย์เวิร์ด \"' + k.text + '\" ใน ' + cn + ' คลิก ' + fmt(k.clicks) + ' ครั้ง ใช้ไป ฿' + fmt(k.cost) + ' ได้ ' + fmt(k.conversions) + ' คอนเวอร์ชัน (30 วัน)',\n      evidence: [{ label: '[MOCK] คลิก 30 วัน', value: fmt(k.clicks) }, { label: '[MOCK] ค่าใช้จ่าย 30 วัน', value: '฿' + fmt(k.cost) }, { label: '[MOCK] คอนเวอร์ชัน', value: fmt(k.conversions) }],\n      expected_impact: '[MOCK] ประหยัดประมาณ ฿' + fmt(k.cost) + ' ต่อ 30 วัน โดยไม่เสียคอนเวอร์ชัน', risk: 'low' });\n  }\n  const negs = cand.negative_candidates || [];\n  if (negs.length) {\n    const tc = negs.reduce((a, n) => a + Number(n.clicks || 0), 0);\n    const tcost = negs.reduce((a, n) => a + Number(n.cost || 0), 0);\n    props.push({ action: 'add_negative_keywords', criterion_id: '', search_terms: negs.map(n => n.search_term),\n      reason: '[MOCK] คำค้นหา ' + negs.length + ' คำใน ' + cn + ' คลิกรวม ' + fmt(tc) + ' ครั้ง ใช้ไป ฿' + fmt(tcost) + ' ไม่มีคอนเวอร์ชัน (30 วัน)',\n      evidence: negs.map(n => ({ label: '[MOCK] ' + n.search_term, value: 'คลิก ' + fmt(n.clicks) + ' · ฿' + fmt(n.cost) + ' · ' + fmt(n.conversions) + ' conv' })),\n      expected_impact: '[MOCK] ประหยัดประมาณ ฿' + fmt(tcost) + ' ต่อ 30 วัน', risk: 'low' });\n  }\n  payload = { summary: '[MOCK] ' + cn + ' พบคีย์เวิร์ดควรหยุด ' + cand.pause_candidates.length + ' คำ และคำเชิงลบ ' + negs.length + ' คำ', proposals: props };\n} else if (kind === 'keyword_manager') {\n  const it = findObj(o => o.change_type !== undefined) || { change_type: 'pause_keyword', metrics: {}, negatives: [] };\n  const mt = it.metrics || {};\n  let desc;\n  if (it.change_type === 'add_negative_keywords') desc = 'เพิ่มคำเชิงลบ ' + fmt((it.negatives || []).length) + ' คำ ใน ' + String(it.campaign_name || '').replace(/^\\[MOCK\\]\\s*/, '') + ' คลิกรวม ' + fmt(mt.clicks) + ' ครั้ง ค่าใช้จ่าย ฿' + fmt(mt.cost) + ' คอนเวอร์ชัน ' + fmt(mt.conversions);\n  else desc = 'หยุดคีย์เวิร์ด \"' + (it.keyword_text || '') + '\" คลิก ' + fmt(mt.clicks) + ' ครั้ง ค่าใช้จ่าย ฿' + fmt(mt.cost) + ' คอนเวอร์ชัน ' + fmt(mt.conversions);\n  if (tools.includes('get_past_proposals') && !hasToolResult) {\n    toolCall = { name: 'get_past_proposals', args: {} };\n  } else if (s.score >= 80) {\n    payload = { verdict: 'approve', confidence: s.score, scores: { data_quality: 95, evidence_support: 93, change_risk: 92, past_similarity: 85 },\n      why: '[MOCK] ' + desc + ' ตัวเลขตรงกับข้อมูล เสี่ยงต่ำ ย้อนกลับได้', revision_notes: '' };\n  } else {\n    payload = { verdict: 'approve', confidence: s.score, scores: { data_quality: 85, evidence_support: 70, change_risk: 55, past_similarity: 60 },\n      why: '[MOCK] ' + desc + ' ยังไม่แน่ใจว่าควรให้คนตรวจก่อน', revision_notes: '' };\n  }\n} else if (kind === 'optimization') {\n  if (isBrand && !isKw) {\n    const revised = text.includes('ข้อติจาก Manager รอบก่อน') && !text.includes('ไม่มี (รอบแรก)');\n    payload = { action: 'set_campaign_budget', proposed_amount: s.to,\n      reason: '[MOCK] ROAS ' + fmt(roas) + ' แต่เสียการแสดงผล ' + fmt(lostPct) + '% เพราะงบหมด' + (revised ? ' (แก้ตาม Manager แล้ว: ตัวเลขเป็นช่วง 30 วัน)' : ''),\n      evidence: [{ label: '[MOCK] ROAS 30 วัน', value: fmt(roas) }, { label: '[MOCK] เสียการแสดงผลเพราะงบหมด', value: fmt(lostPct) + '%' }],\n      expected_impact: '[MOCK] ยอดขายเพิ่มประมาณ ' + (s.to >= 2400 ? '40%' : '15%'), risk: s.to >= 2400 ? 'high' : 'low' };\n  } else {\n    let why;\n    if (isKw) why = 'ROAS ' + fmt(roas) + ' รอบนี้ไม่เสนอปรับงบ ให้ดูที่คีย์เวิร์ดและคำค้นหาแทน';\n    else if (roas >= 3) why = 'ROAS ' + fmt(roas) + ' คุ้มค่า แต่เสียการแสดงผลเพราะงบเพียง ' + fmt(lostPct) + '% งบยังไม่ตัน ยังไม่ต้องเพิ่มงบ';\n    else if (roas < 1) why = 'ROAS ' + fmt(roas) + ' ใช้เงินมากกว่ายอดขาย การเพิ่มงบจะยิ่งขาดทุน ควรแก้กลยุทธ์ก่อน ไม่ใช่ปรับงบ';\n    else if (roas < 2) why = 'ROAS ' + fmt(roas) + ' ผลตอบแทนต่ำ ยังไม่ควรเพิ่มงบ ควรปรับประสิทธิภาพก่อน';\n    else why = 'ROAS ' + fmt(roas) + ' เสียการแสดงผลเพราะงบ ' + fmt(lostPct) + '% ยังไม่มีเหตุชัดเจนให้ปรับงบ';\n    payload = { action: 'none', proposed_amount: 0, reason: '[MOCK] ' + why,\n      evidence: [{ label: '[MOCK] ROAS 30 วัน', value: fmt(roas) }, { label: '[MOCK] เสียการแสดงผลเพราะงบหมด', value: fmt(lostPct) + '%' }],\n      expected_impact: '[MOCK] ไม่มีการเปลี่ยนแปลง', risk: 'low' };\n  }\n} else if (kind === 'manager') {\n  if (tools.includes('get_past_proposals') && !hasToolResult) {\n    toolCall = { name: 'get_past_proposals', args: {} };\n  } else if (scenario === 'revise' && !text.includes('แก้ตาม Manager แล้ว')) {\n    payload = { verdict: 'revise', confidence: 55, scores: { data_quality: 90, evidence_support: 50, change_risk: 85, past_similarity: 80 },\n      why: '[MOCK] evidence ไม่ระบุช่วงเวลาของตัวเลข', revision_notes: '[MOCK] ระบุให้ชัดว่า ROAS และ % ที่เสียการแสดงผลเป็นค่าช่วง 30 วัน' };\n  } else if (s.score >= 80) {\n    payload = { verdict: 'approve', confidence: s.score, scores: { data_quality: 95, evidence_support: 93, change_risk: 90, past_similarity: 88 },\n      why: '[MOCK] เพิ่มงบ ' + fmt(chg) + '% (฿' + fmt(before) + ' → ฿' + fmt(after) + ') อยู่ในช่วงที่เคยทดลองแล้วได้ผลดี ROAS ' + fmt(roas) + ' หลักฐานชัด', revision_notes: '' };\n  } else {\n    payload = { verdict: 'approve', confidence: s.score, scores: { data_quality: 85, evidence_support: 70, change_risk: 55, past_similarity: 60 },\n      why: '[MOCK] เพิ่มงบ ' + fmt(chg) + '% (฿' + fmt(before) + ' → ฿' + fmt(after) + ') มากกว่าที่เคยทำ ไม่มีข้อมูลผลลัพธ์ที่ระดับงบนี้ ROAS ' + fmt(roas), revision_notes: '' };\n  }\n} else if (kind === 'fixer') {\n  const after = (text.split('Completion:')[1] || text).split('Above, the Completion')[0];\n  const found = after.match(/\\{[\\s\\S]*\\}/);\n  let obj = {};\n  try { obj = found ? JSON.parse(found[0]) : {}; } catch (e) { obj = {}; }\n  content = JSON.stringify(obj && obj.output !== undefined ? obj : { output: obj });\n} else {\n  content = '[MOCK] ROAS ' + fmt(roas) + ' แต่งบหมดเร็ว เสียการแสดงผล ' + fmt(lostPct) + '%\\n[MOCK] งบ ฿' + fmt(kpi.budget_amount) + ' → ฿' + s.to.toLocaleString('en-US') + '/วัน\\n[MOCK] Manager มั่นใจ ' + s.score + '%: ' + (s.score >= 80 ? 'หลักฐานชัด' : 'ไม่มีข้อมูลผลลัพธ์ที่ระดับงบนี้');\n}\nif (payload) {\n  if (tools.includes('format_final_json_response')) toolCall = { name: 'format_final_json_response', args: { output: payload } };\n  else content = JSON.stringify({ output: payload });\n}\nconst now = Date.now();\nconst message = toolCall\n  ? { role: 'assistant', content: null, tool_calls: [{ id: 'call_mock_' + now, type: 'function', function: { name: toolCall.name, arguments: JSON.stringify(toolCall.args) } }] }\n  : { role: 'assistant', content: content };\nconst response = {\n  id: 'chatcmpl-mock-' + now, object: 'chat.completion', created: Math.floor(now / 1000), model: body.model || 'mock',\n  choices: [{ index: 0, message, logprobs: null, finish_reason: toolCall ? 'tool_calls' : 'stop' }],\n  usage: { prompt_tokens: 100, completion_tokens: 50, total_tokens: 150 },\n  system_fingerprint: 'mock', _mock: true, _mock_note: 'คำตอบจำลอง (MOCK) แทน OpenAI ไม่ใช่ AI จริง', _mock_scenario: scenario, _mock_agent: kind\n};\nreturn [{ json: { status_code: 200, response, state_updates: [] } }];"
+      }
+    },
+    {
+      "id": "d95f79fa-c021-4634-a8f4-2ea66b770ca1",
+      "name": "Send Fake Approve or Reject",
+      "type": "n8n-nodes-base.manualTrigger",
+      "typeVersion": 1,
+      "position": [
+        0,
+        848
+      ],
+      "parameters": {}
+    },
+    {
+      "id": "8d8b6a26-5914-43e2-854b-5b91f8dce4a9",
+      "name": "Fake Event Settings",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        224,
+        848
+      ],
+      "parameters": {
+        "mode": "manual",
+        "assignments": {
+          "assignments": [
+            {
+              "id": "fe1",
+              "name": "target_url",
+              "value": "http://localhost:5678/webhook-test/smartboss-ads-agent-v2",
+              "type": "string"
+            },
+            {
+              "id": "fe2",
+              "name": "proposal_id",
+              "value": "MOCK-P-0001",
+              "type": "string"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "f403cd8b-ab3a-4a40-8105-fe1eb9619795",
+      "name": "Read Mock State (Fake Event)",
+      "type": "n8n-nodes-base.dataTable",
+      "typeVersion": 1.1,
+      "position": [
+        448,
+        848
+      ],
+      "parameters": {
+        "resource": "row",
+        "operation": "get",
+        "dataTableId": {
+          "__rl": true,
+          "mode": "id",
+          "value": "NXgqyVk5HgWtSkw8",
+          "cachedResultName": "mock_state"
+        },
+        "returnAll": true
+      },
+      "executeOnce": true,
+      "alwaysOutputData": true
+    },
+    {
+      "id": "f999fcf4-c7a9-4426-b7ca-0f9cc32ccafd",
+      "name": "Sign Fake Event",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        672,
+        848
+      ],
+      "notes": "Why Code: Crypto node considered — the signature covers \"<timestamp>.<exact raw body>\", so body and signature must be built together.",
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "language": "javaScript",
+        "jsCode": "const crypto = require('crypto');\nconst cfg = $('Fake Event Settings').first().json;\nconst state = Object.fromEntries($input.all().map(i => i.json).filter(r => r.state_key).map(r => [r.state_key, r.state_value]));\nconst scenario = state.scenario || 'human';\nconst event = scenario === 'reject' ? 'proposal.rejected' : 'proposal.approved';\nconst payload = { event, org_id: 'MOCK-ORG', sent_at: new Date().toISOString(), _mock: true,\n  data: { id: cfg.proposal_id, code: 'MOCK-2569-0001', type: 'set_campaign_budget', customer_id: '0000000000', reason: event === 'proposal.rejected' ? '[MOCK] เพิ่มทีเดียว 60% มากไป ขอดูผลที่ +20% ก่อน' : null } };\nconst raw = JSON.stringify(payload);\nconst ts = String(Math.floor(Date.now() / 1000));\nconst secret = $env.SMARTBOSS_WEBHOOK_SECRET;\nif (!secret) throw new Error('ยังไม่ได้ตั้ง SMARTBOSS_WEBHOOK_SECRET');\nconst sig = 'sha256=' + crypto.createHmac('sha256', secret).update(ts + '.' + raw).digest('hex');\nreturn [{ json: { url: cfg.target_url, raw, ts, sig, event, scenario } }];"
+      }
+    },
+    {
+      "id": "dfce7be1-3ae0-4cc3-9ed1-8f9477740504",
+      "name": "Send Signed Fake Event",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.5,
+      "position": [
+        896,
+        848
+      ],
+      "parameters": {
+        "method": "POST",
+        "url": "={{ $json.url }}",
+        "sendHeaders": true,
+        "specifyHeaders": "keypair",
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "X-Smartboss-Event",
+              "value": "={{ $json.event }}"
+            },
+            {
+              "name": "X-Smartboss-Timestamp",
+              "value": "={{ $json.ts }}"
+            },
+            {
+              "name": "X-Smartboss-Signature",
+              "value": "={{ $json.sig }}"
+            }
+          ]
+        },
+        "sendBody": true,
+        "contentType": "raw",
+        "rawContentType": "application/json",
+        "body": "={{ $json.raw }}",
+        "options": {}
+      }
+    },
+    {
+      "id": "bb99f721-8391-4626-a819-bce040fb36e4",
+      "name": "Sticky Note b4d1881d",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        416,
+        -48
+      ],
+      "parameters": {
+        "content": "## 🧪 Smartboss Ads - Mock API (ข้อมูลทั้งหมดเป็น MOCK)\nใช้คู่กับ workflow หลักเมื่อ `debug_mode = true`\n- SmartBoss: `/webhook/sb-mock/sb?scenario=..&ep=/api/agent/ads/...`\n- Google Ads: `/webhook/sb-mock/gads?scenario=..&op=search|mutate` (ไม่ต้องใช้ OAuth)\n- OpenAI: credential \"OpenAI Mock\" Base URL = `http://localhost:5678/webhook/sb-mock/openai` (Responses API ต้องปิด)\nทุกคำตอบมี `_mock: true` และชื่อแคมเปญ/ข้อความขึ้นต้น `[MOCK]`\nสถานการณ์: auto · human · reject · stale · nodata · revise (เก็บล่าสุดใน Data Table `mock_state`)",
+        "color": 5,
+        "width": 160,
+        "height": 800
+      }
+    },
+    {
+      "id": "c9bd2cfa-6717-43e7-a799-0e40ce529864",
+      "name": "Sticky Note 03f199cd",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        192,
+        752
+      ],
+      "parameters": {
+        "content": "## ✍️ ส่ง Approve/Reject ปลอม\n1. ใน workflow หลักกด Execute workflow ให้ webhook รอรับ (test URL)\n2. กด Execute ที่นี่: scenario `reject` → ส่ง proposal.rejected · อื่นๆ → proposal.approved\nเซ็นลายเซ็นด้วย `SMARTBOSS_WEBHOOK_SECRET` จริง",
+        "color": 2,
+        "width": 832,
+        "height": 224
+      }
+    },
+    {
+      "name": "OpenAI Mock Models",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2.2,
+      "position": [
+        0,
+        1056
+      ],
+      "parameters": {
+        "httpMethod": "GET",
+        "path": "sb-mock/openai/models",
+        "responseMode": "responseNode",
+        "options": {}
+      }
+    },
+    {
+      "name": "Build Models List",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        224,
+        1056
+      ],
+      "parameters": {
+        "mode": "raw",
+        "jsonOutput": "{\"status_code\": 200, \"response\": {\"object\": \"list\", \"data\": [{\"id\": \"gpt-6.1-sol\", \"object\": \"model\", \"owned_by\": \"mock\"}, {\"id\": \"gpt-6-astra\", \"object\": \"model\", \"owned_by\": \"mock\"}, {\"id\": \"gpt-6-luna\", \"object\": \"model\", \"owned_by\": \"mock\"}], \"_mock\": true, \"_mock_note\": \"รายการ model จำลอง (MOCK) ไม่ใช่ OpenAI จริง\"}}",
+        "options": {}
+      }
+    }
+  ],
+  "connections": {
+    "SmartBoss Mock (POST)": {
+      "main": [
+        [
+          {
+            "node": "Read Mock State (SmartBoss)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "SmartBoss Mock (GET)": {
+      "main": [
+        [
+          {
+            "node": "Read Mock State (SmartBoss)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Read Mock State (SmartBoss)": {
+      "main": [
+        [
+          {
+            "node": "Build SmartBoss Mock Response",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Build SmartBoss Mock Response": {
+      "main": [
+        [
+          {
+            "node": "Respond With Mock",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "Split State Updates",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Split State Updates": {
+      "main": [
+        [
+          {
+            "node": "Save Mock State",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Google Ads Mock": {
+      "main": [
+        [
+          {
+            "node": "Read Mock State (Google Ads)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Read Mock State (Google Ads)": {
+      "main": [
+        [
+          {
+            "node": "Build Google Ads Mock Response",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Build Google Ads Mock Response": {
+      "main": [
+        [
+          {
+            "node": "Respond With Mock",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "Split State Updates",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "OpenAI Mock": {
+      "main": [
+        [
+          {
+            "node": "Read Mock State (OpenAI)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Read Mock State (OpenAI)": {
+      "main": [
+        [
+          {
+            "node": "Build OpenAI Mock Response",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Build OpenAI Mock Response": {
+      "main": [
+        [
+          {
+            "node": "Respond With Mock",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Send Fake Approve or Reject": {
+      "main": [
+        [
+          {
+            "node": "Fake Event Settings",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Fake Event Settings": {
+      "main": [
+        [
+          {
+            "node": "Read Mock State (Fake Event)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Read Mock State (Fake Event)": {
+      "main": [
+        [
+          {
+            "node": "Sign Fake Event",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Sign Fake Event": {
+      "main": [
+        [
+          {
+            "node": "Send Signed Fake Event",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "OpenAI Mock Models": {
+      "main": [
+        [
+          {
+            "node": "Build Models List",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Build Models List": {
+      "main": [
+        [
+          {
+            "node": "Respond With Mock",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1"
+  }
+}
