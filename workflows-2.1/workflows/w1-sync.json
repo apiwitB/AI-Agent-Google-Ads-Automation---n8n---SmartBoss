@@ -1,0 +1,896 @@
+{
+  "name": "Smartboss Ads 2.1 - W1 Sync",
+  "nodes": [
+    {
+      "id": "3c2e3eb9-362e-8883-8162-2259506f65f8",
+      "name": "Manual Run",
+      "type": "n8n-nodes-base.manualTrigger",
+      "typeVersion": 1,
+      "position": [
+        0,
+        200
+      ],
+      "parameters": {}
+    },
+    {
+      "id": "ac720ddc-b293-80e7-26c4-21ef20d4ca44",
+      "name": "Daily 06:00",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.2,
+      "position": [
+        0,
+        400
+      ],
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "triggerAtHour": 6
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "c7eedbfc-ab78-cca4-f01b-d0ff5ae685a0",
+      "name": "Workflow Config",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        220,
+        300
+      ],
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "cfg0",
+              "name": "smartboss_base_url",
+              "value": "http://smartboss-web:8080",
+              "type": "string"
+            },
+            {
+              "id": "cfg1",
+              "name": "customer_id",
+              "value": "",
+              "type": "string"
+            },
+            {
+              "id": "cfg2",
+              "name": "login_customer_id",
+              "value": "",
+              "type": "string"
+            },
+            {
+              "id": "cfg3",
+              "name": "ads_api_version",
+              "value": "v26",
+              "type": "string"
+            },
+            {
+              "id": "cfg4",
+              "name": "sync_days",
+              "value": 35,
+              "type": "number"
+            },
+            {
+              "id": "cfg5",
+              "name": "enable_sync",
+              "value": true,
+              "type": "boolean"
+            }
+          ]
+        },
+        "includeOtherFields": true,
+        "options": {}
+      }
+    },
+    {
+      "id": "e21ec648-b426-f35e-ca8b-426aedc7e8c6",
+      "name": "Run Context",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        440,
+        300
+      ],
+      "parameters": {
+        "jsCode": "// ช่วงวันที่ (เวลาไทย นับถึงเมื่อวาน) · หน้าเปรียบเทียบต้องมีข้อมูลย้อนหลังอย่างน้อย 31 วัน\nconst cfg = $('Workflow Config').first().json;\nconst customer_id = String(cfg.customer_id || '').replace(/-/g, '');\nif (!/^\\d{10}$/.test(customer_id)) throw new Error('ใส่ customer_id 10 หลักใน Workflow Config ก่อน');\nconst days = Math.max(31, Number(cfg.sync_days) || 35);\nconst today = $now.setZone('Asia/Bangkok').startOf('day');\nreturn [{ json: { customer_id, login_customer_id: String(cfg.login_customer_id || '').replace(/-/g, ''), sync_from: today.minus({ days }).toFormat('yyyy-MM-dd'), sync_to: today.minus({ days: 1 }).toFormat('yyyy-MM-dd'), started_at: $now.toISO() } }];"
+      }
+    },
+    {
+      "id": "6e7f2bff-42d9-0893-aee1-4794ae74e25f",
+      "name": "Sync Enabled?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        660,
+        300
+      ],
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "en",
+              "leftValue": "={{ $('Workflow Config').first().json.enable_sync }}",
+              "rightValue": true,
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      }
+    },
+    {
+      "id": "7b1cc0ba-750c-02f1-cff0-d1cddad1a5c3",
+      "name": "Sync Disabled",
+      "type": "n8n-nodes-base.noOp",
+      "typeVersion": 1,
+      "position": [
+        880,
+        500
+      ],
+      "parameters": {}
+    },
+    {
+      "id": "52092e86-aec0-fe90-b96b-b59f474aeb3d",
+      "name": "Fetch Account",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.4,
+      "position": [
+        880,
+        120
+      ],
+      "parameters": {
+        "method": "POST",
+        "url": "=https://googleads.googleapis.com/{{ $('Workflow Config').first().json.ads_api_version }}/customers/{{ $('Run Context').first().json.customer_id }}/googleAds:searchStream",
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "googleApi",
+        "sendHeaders": true,
+        "specifyHeaders": "json",
+        "jsonHeaders": "={{ JSON.stringify($('Run Context').first().json.login_customer_id ? { 'login-customer-id': $('Run Context').first().json.login_customer_id } : {}) }}",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ query: \"SELECT customer.id, customer.descriptive_name, customer.currency_code, customer.time_zone FROM customer\".replace('{FROM}', $('Run Context').first().json.sync_from).replace('{TO}', $('Run Context').first().json.sync_to) }) }}",
+        "options": {}
+      },
+      "alwaysOutputData": true,
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 3000
+    },
+    {
+      "id": "0757fab1-b8ce-92a9-34fa-8e3946d4d7d6",
+      "name": "Map Account",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1100,
+        120
+      ],
+      "parameters": {
+        "jsCode": "const r = $input.all().flatMap(i => i.json.results || [])[0];\nif (!r) throw new Error('อ่านข้อมูลบัญชีจาก Google Ads ไม่ได้');\nreturn [{ json: { accounts: [{ customer_id: String(r.customer.id), name: r.customer.descriptiveName || null, currency_code: r.customer.currencyCode || null, time_zone: r.customer.timeZone || null }] } }];"
+      }
+    },
+    {
+      "id": "8d9c0a0f-1926-9c53-9599-7362ee20828e",
+      "name": "Send Account",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.4,
+      "position": [
+        1320,
+        120
+      ],
+      "parameters": {
+        "method": "POST",
+        "url": "={{ $('Workflow Config').first().json.smartboss_base_url }}/api/agent/ads/accounts",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify($json) }}",
+        "options": {}
+      },
+      "credentials": {
+        "httpHeaderAuth": {
+          "name": "Smartboss Ads API"
+        }
+      }
+    },
+    {
+      "id": "b47edae2-4736-7e33-024f-69b5eaa108ec",
+      "name": "Fetch Campaign Daily",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.4,
+      "position": [
+        1540,
+        120
+      ],
+      "parameters": {
+        "method": "POST",
+        "url": "=https://googleads.googleapis.com/{{ $('Workflow Config').first().json.ads_api_version }}/customers/{{ $('Run Context').first().json.customer_id }}/googleAds:searchStream",
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "googleApi",
+        "sendHeaders": true,
+        "specifyHeaders": "json",
+        "jsonHeaders": "={{ JSON.stringify($('Run Context').first().json.login_customer_id ? { 'login-customer-id': $('Run Context').first().json.login_customer_id } : {}) }}",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ query: \"SELECT campaign.id, campaign.name, campaign.status, campaign.advertising_channel_type, campaign.primary_status, campaign.bidding_strategy_type, campaign.campaign_budget, campaign_budget.amount_micros, campaign_budget.reference_count, campaign_budget.explicitly_shared, segments.date, metrics.impressions, metrics.clicks, metrics.cost_micros, metrics.conversions, metrics.conversions_value, metrics.search_impression_share, metrics.search_budget_lost_impression_share, metrics.search_rank_lost_impression_share, metrics.top_impression_percentage, metrics.absolute_top_impression_percentage FROM campaign WHERE segments.date BETWEEN '{FROM}' AND '{TO}'\".replace('{FROM}', $('Run Context').first().json.sync_from).replace('{TO}', $('Run Context').first().json.sync_to) }) }}",
+        "options": {}
+      },
+      "alwaysOutputData": true,
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 3000,
+      "executeOnce": true
+    },
+    {
+      "id": "7a2584d1-6fb8-7f76-6c67-86e74aebb26c",
+      "name": "Map Campaign Rows",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1760,
+        120
+      ],
+      "parameters": {
+        "jsCode": "const cid = $('Run Context').first().json.customer_id;\nconst res = $input.all().flatMap(i => Array.isArray(i.json.results) ? i.json.results : []);\nconst n = v => (v === undefined || v === null ? 0 : Number(v));\nconst nn = v => (v === undefined || v === null ? null : Number(v));\nconst s = v => (v === undefined || v === null ? null : String(v));\nconst rows = res.map(r => ({\n    campaign_id: s(r.campaign?.id), name: s(r.campaign?.name), status: s(r.campaign?.status), channel_type: s(r.campaign?.advertisingChannelType),\n    primary_status: s(r.campaign?.primaryStatus), bidding_strategy_type: s(r.campaign?.biddingStrategyType),\n    budget_resource: s(r.campaign?.campaignBudget), budget_reference_count: nn(r.campaignBudget?.referenceCount), budget_explicitly_shared: r.campaignBudget?.explicitlyShared === true,\n    daily_budget_micros: nn(r.campaignBudget?.amountMicros), date: r.segments?.date,\n    impressions: n(r.metrics?.impressions), clicks: n(r.metrics?.clicks), cost_micros: n(r.metrics?.costMicros),\n    conversions: n(r.metrics?.conversions), conversions_value: n(r.metrics?.conversionsValue),\n    search_impr_share: nn(r.metrics?.searchImpressionShare), search_budget_lost_is: nn(r.metrics?.searchBudgetLostImpressionShare),\n    search_rank_lost_is: nn(r.metrics?.searchRankLostImpressionShare), top_impr_pct: nn(r.metrics?.topImpressionPercentage),\n    abs_top_impr_pct: nn(r.metrics?.absoluteTopImpressionPercentage)\n  }));\n// ส่งครั้งละไม่เกิน 5,000 แถว (ข้อจำกัดของ API)\nconst out = [];\nfor (let i = 0; i < rows.length; i += 5000) out.push({ json: { customer_id: cid, rows: rows.slice(i, i + 5000) } });\nreturn out.length ? out : [{ json: { customer_id: cid, rows: [] } }];"
+      }
+    },
+    {
+      "id": "6fb3f3c1-ea99-cc31-254e-8f2c057afa0c",
+      "name": "Send Campaign Rows",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.4,
+      "position": [
+        1980,
+        120
+      ],
+      "parameters": {
+        "method": "POST",
+        "url": "={{ $('Workflow Config').first().json.smartboss_base_url }}/api/agent/ads/ingest/campaigns",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify($json) }}",
+        "options": {}
+      },
+      "credentials": {
+        "httpHeaderAuth": {
+          "name": "Smartboss Ads API"
+        }
+      }
+    },
+    {
+      "id": "3b877433-bc2b-9ad0-7204-bf60fd32c039",
+      "name": "Fetch Ad Group Daily",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.4,
+      "position": [
+        2200,
+        120
+      ],
+      "parameters": {
+        "method": "POST",
+        "url": "=https://googleads.googleapis.com/{{ $('Workflow Config').first().json.ads_api_version }}/customers/{{ $('Run Context').first().json.customer_id }}/googleAds:searchStream",
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "googleApi",
+        "sendHeaders": true,
+        "specifyHeaders": "json",
+        "jsonHeaders": "={{ JSON.stringify($('Run Context').first().json.login_customer_id ? { 'login-customer-id': $('Run Context').first().json.login_customer_id } : {}) }}",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ query: \"SELECT ad_group.id, ad_group.name, ad_group.status, campaign.id, segments.date, metrics.impressions, metrics.clicks, metrics.cost_micros, metrics.conversions, metrics.conversions_value, metrics.top_impression_percentage, metrics.absolute_top_impression_percentage FROM ad_group WHERE segments.date BETWEEN '{FROM}' AND '{TO}'\".replace('{FROM}', $('Run Context').first().json.sync_from).replace('{TO}', $('Run Context').first().json.sync_to) }) }}",
+        "options": {}
+      },
+      "alwaysOutputData": true,
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 3000,
+      "executeOnce": true
+    },
+    {
+      "id": "1e22439b-fd92-6908-00cd-a69373eb2de1",
+      "name": "Map Ad Group Rows",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        2420,
+        120
+      ],
+      "parameters": {
+        "jsCode": "const cid = $('Run Context').first().json.customer_id;\nconst res = $input.all().flatMap(i => Array.isArray(i.json.results) ? i.json.results : []);\nconst n = v => (v === undefined || v === null ? 0 : Number(v));\nconst nn = v => (v === undefined || v === null ? null : Number(v));\nconst s = v => (v === undefined || v === null ? null : String(v));\nconst rows = res.map(r => ({\n    ad_group_id: s(r.adGroup?.id), campaign_id: s(r.campaign?.id), name: s(r.adGroup?.name), status: s(r.adGroup?.status), date: r.segments?.date,\n    impressions: n(r.metrics?.impressions), clicks: n(r.metrics?.clicks), cost_micros: n(r.metrics?.costMicros),\n    conversions: n(r.metrics?.conversions), conversions_value: n(r.metrics?.conversionsValue),\n    top_impr_pct: nn(r.metrics?.topImpressionPercentage), abs_top_impr_pct: nn(r.metrics?.absoluteTopImpressionPercentage)\n  }));\n// ส่งครั้งละไม่เกิน 5,000 แถว (ข้อจำกัดของ API)\nconst out = [];\nfor (let i = 0; i < rows.length; i += 5000) out.push({ json: { customer_id: cid, rows: rows.slice(i, i + 5000) } });\nreturn out.length ? out : [{ json: { customer_id: cid, rows: [] } }];"
+      }
+    },
+    {
+      "id": "fc2b747d-fd67-ae0d-a4db-b705799d204b",
+      "name": "Send Ad Group Rows",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.4,
+      "position": [
+        2640,
+        120
+      ],
+      "parameters": {
+        "method": "POST",
+        "url": "={{ $('Workflow Config').first().json.smartboss_base_url }}/api/agent/ads/ingest/ad-groups",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify($json) }}",
+        "options": {}
+      },
+      "credentials": {
+        "httpHeaderAuth": {
+          "name": "Smartboss Ads API"
+        }
+      }
+    },
+    {
+      "id": "c9296f69-2435-4741-a354-1cec4519009c",
+      "name": "Fetch Keyword Daily",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.4,
+      "position": [
+        2860,
+        120
+      ],
+      "parameters": {
+        "method": "POST",
+        "url": "=https://googleads.googleapis.com/{{ $('Workflow Config').first().json.ads_api_version }}/customers/{{ $('Run Context').first().json.customer_id }}/googleAds:searchStream",
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "googleApi",
+        "sendHeaders": true,
+        "specifyHeaders": "json",
+        "jsonHeaders": "={{ JSON.stringify($('Run Context').first().json.login_customer_id ? { 'login-customer-id': $('Run Context').first().json.login_customer_id } : {}) }}",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ query: \"SELECT ad_group_criterion.criterion_id, ad_group_criterion.keyword.text, ad_group_criterion.keyword.match_type, ad_group_criterion.status, ad_group.id, campaign.id, segments.date, metrics.impressions, metrics.clicks, metrics.cost_micros, metrics.conversions, metrics.conversions_value FROM keyword_view WHERE segments.date BETWEEN '{FROM}' AND '{TO}' AND metrics.impressions > 0\".replace('{FROM}', $('Run Context').first().json.sync_from).replace('{TO}', $('Run Context').first().json.sync_to) }) }}",
+        "options": {}
+      },
+      "alwaysOutputData": true,
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 3000,
+      "executeOnce": true
+    },
+    {
+      "id": "c2c8a061-7822-4b95-6fa7-57247c528ef6",
+      "name": "Map Keyword Rows",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        3080,
+        120
+      ],
+      "parameters": {
+        "jsCode": "const cid = $('Run Context').first().json.customer_id;\nconst res = $input.all().flatMap(i => Array.isArray(i.json.results) ? i.json.results : []);\nconst n = v => (v === undefined || v === null ? 0 : Number(v));\nconst nn = v => (v === undefined || v === null ? null : Number(v));\nconst s = v => (v === undefined || v === null ? null : String(v));\nconst rows = res.map(r => ({\n    criterion_id: s(r.adGroupCriterion?.criterionId), ad_group_id: s(r.adGroup?.id), campaign_id: s(r.campaign?.id),\n    text: s(r.adGroupCriterion?.keyword?.text), match_type: s(r.adGroupCriterion?.keyword?.matchType), status: s(r.adGroupCriterion?.status), date: r.segments?.date,\n    impressions: n(r.metrics?.impressions), clicks: n(r.metrics?.clicks), cost_micros: n(r.metrics?.costMicros),\n    conversions: n(r.metrics?.conversions), conversions_value: n(r.metrics?.conversionsValue)\n  }));\n// ส่งครั้งละไม่เกิน 5,000 แถว (ข้อจำกัดของ API)\nconst out = [];\nfor (let i = 0; i < rows.length; i += 5000) out.push({ json: { customer_id: cid, rows: rows.slice(i, i + 5000) } });\nreturn out.length ? out : [{ json: { customer_id: cid, rows: [] } }];"
+      }
+    },
+    {
+      "id": "dc15bba4-9e9b-5b33-9675-3954471daba3",
+      "name": "Send Keyword Rows",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.4,
+      "position": [
+        3300,
+        120
+      ],
+      "parameters": {
+        "method": "POST",
+        "url": "={{ $('Workflow Config').first().json.smartboss_base_url }}/api/agent/ads/ingest/keywords",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify($json) }}",
+        "options": {}
+      },
+      "credentials": {
+        "httpHeaderAuth": {
+          "name": "Smartboss Ads API"
+        }
+      }
+    },
+    {
+      "id": "166eb7c4-b43c-1968-8afc-16cb66e3c75c",
+      "name": "Fetch Search Terms Daily",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.4,
+      "position": [
+        3520,
+        120
+      ],
+      "parameters": {
+        "method": "POST",
+        "url": "=https://googleads.googleapis.com/{{ $('Workflow Config').first().json.ads_api_version }}/customers/{{ $('Run Context').first().json.customer_id }}/googleAds:searchStream",
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "googleApi",
+        "sendHeaders": true,
+        "specifyHeaders": "json",
+        "jsonHeaders": "={{ JSON.stringify($('Run Context').first().json.login_customer_id ? { 'login-customer-id': $('Run Context').first().json.login_customer_id } : {}) }}",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ query: \"SELECT search_term_view.search_term, ad_group.id, campaign.id, segments.date, metrics.impressions, metrics.clicks, metrics.cost_micros, metrics.conversions, metrics.conversions_value FROM search_term_view WHERE segments.date BETWEEN '{FROM}' AND '{TO}' AND metrics.impressions > 0\".replace('{FROM}', $('Run Context').first().json.sync_from).replace('{TO}', $('Run Context').first().json.sync_to) }) }}",
+        "options": {}
+      },
+      "alwaysOutputData": true,
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 3000,
+      "executeOnce": true
+    },
+    {
+      "id": "e5b3fe35-d17b-69da-045c-3abdb4575983",
+      "name": "Map Search Term Rows",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        3740,
+        120
+      ],
+      "parameters": {
+        "jsCode": "const cid = $('Run Context').first().json.customer_id;\nconst res = $input.all().flatMap(i => Array.isArray(i.json.results) ? i.json.results : []);\nconst n = v => (v === undefined || v === null ? 0 : Number(v));\nconst nn = v => (v === undefined || v === null ? null : Number(v));\nconst s = v => (v === undefined || v === null ? null : String(v));\nconst rows = res.map(r => ({\n    search_term: s(r.searchTermView?.searchTerm), ad_group_id: s(r.adGroup?.id), campaign_id: s(r.campaign?.id), date: r.segments?.date,\n    impressions: n(r.metrics?.impressions), clicks: n(r.metrics?.clicks), cost_micros: n(r.metrics?.costMicros),\n    conversions: n(r.metrics?.conversions), conversions_value: n(r.metrics?.conversionsValue)\n  }));\n// ส่งครั้งละไม่เกิน 5,000 แถว (ข้อจำกัดของ API)\nconst out = [];\nfor (let i = 0; i < rows.length; i += 5000) out.push({ json: { customer_id: cid, rows: rows.slice(i, i + 5000) } });\nreturn out.length ? out : [{ json: { customer_id: cid, rows: [] } }];"
+      }
+    },
+    {
+      "id": "1f7e96b3-486e-e3af-424b-e29e2ad6e101",
+      "name": "Send Search Term Rows",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.4,
+      "position": [
+        3960,
+        120
+      ],
+      "parameters": {
+        "method": "POST",
+        "url": "={{ $('Workflow Config').first().json.smartboss_base_url }}/api/agent/ads/ingest/search-terms",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify($json) }}",
+        "options": {}
+      },
+      "credentials": {
+        "httpHeaderAuth": {
+          "name": "Smartboss Ads API"
+        }
+      }
+    },
+    {
+      "id": "c01b2cd5-223d-ee41-c85e-e8984f8c253d",
+      "name": "Fetch Ad Daily",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.4,
+      "position": [
+        4180,
+        120
+      ],
+      "parameters": {
+        "method": "POST",
+        "url": "=https://googleads.googleapis.com/{{ $('Workflow Config').first().json.ads_api_version }}/customers/{{ $('Run Context').first().json.customer_id }}/googleAds:searchStream",
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "googleApi",
+        "sendHeaders": true,
+        "specifyHeaders": "json",
+        "jsonHeaders": "={{ JSON.stringify($('Run Context').first().json.login_customer_id ? { 'login-customer-id': $('Run Context').first().json.login_customer_id } : {}) }}",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ query: \"SELECT ad_group_ad.ad.id, ad_group_ad.ad.name, ad_group_ad.ad.type, ad_group_ad.ad.final_urls, ad_group_ad.ad.responsive_search_ad.headlines, ad_group_ad.status, ad_group.id, campaign.id, segments.date, metrics.impressions, metrics.clicks, metrics.cost_micros, metrics.conversions, metrics.conversions_value FROM ad_group_ad WHERE segments.date BETWEEN '{FROM}' AND '{TO}' AND metrics.impressions > 0\".replace('{FROM}', $('Run Context').first().json.sync_from).replace('{TO}', $('Run Context').first().json.sync_to) }) }}",
+        "options": {}
+      },
+      "alwaysOutputData": true,
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 3000,
+      "executeOnce": true
+    },
+    {
+      "id": "db68b0c8-01ac-150c-4d01-50919b38ff37",
+      "name": "Map Ad Rows",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        4400,
+        120
+      ],
+      "parameters": {
+        "jsCode": "const cid = $('Run Context').first().json.customer_id;\nconst res = $input.all().flatMap(i => Array.isArray(i.json.results) ? i.json.results : []);\nconst n = v => (v === undefined || v === null ? 0 : Number(v));\nconst nn = v => (v === undefined || v === null ? null : Number(v));\nconst s = v => (v === undefined || v === null ? null : String(v));\nconst rows = res.map(r => ({\n    ad_id: s(r.adGroupAd?.ad?.id), ad_group_id: s(r.adGroup?.id), campaign_id: s(r.campaign?.id),\n    name: s(r.adGroupAd?.ad?.name) || (r.adGroupAd?.ad?.responsiveSearchAd?.headlines || []).slice(0, 2).map(h => h.text).join(' | ') || null,\n    ad_type: s(r.adGroupAd?.ad?.type), status: s(r.adGroupAd?.status), final_url: s((r.adGroupAd?.ad?.finalUrls || [])[0]), date: r.segments?.date,\n    impressions: n(r.metrics?.impressions), clicks: n(r.metrics?.clicks), cost_micros: n(r.metrics?.costMicros),\n    conversions: n(r.metrics?.conversions), conversions_value: n(r.metrics?.conversionsValue)\n  }));\n// ส่งครั้งละไม่เกิน 5,000 แถว (ข้อจำกัดของ API)\nconst out = [];\nfor (let i = 0; i < rows.length; i += 5000) out.push({ json: { customer_id: cid, rows: rows.slice(i, i + 5000) } });\nreturn out.length ? out : [{ json: { customer_id: cid, rows: [] } }];"
+      }
+    },
+    {
+      "id": "0a364912-fc52-1218-04e1-2184eab58204",
+      "name": "Send Ad Rows",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.4,
+      "position": [
+        4620,
+        120
+      ],
+      "parameters": {
+        "method": "POST",
+        "url": "={{ $('Workflow Config').first().json.smartboss_base_url }}/api/agent/ads/ingest/ads",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify($json) }}",
+        "options": {}
+      },
+      "credentials": {
+        "httpHeaderAuth": {
+          "name": "Smartboss Ads API"
+        }
+      }
+    },
+    {
+      "id": "adcd6784-da7d-6267-d6d4-a04230e2bed8",
+      "name": "Summarize Sync",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        4840,
+        120
+      ],
+      "parameters": {
+        "jsCode": "const ctx = $('Run Context').first().json;\nconst count = name => $(name).all().reduce((sum, i) => sum + (i.json.rows || []).length, 0);\nconst rows = ['Map Campaign Rows', 'Map Ad Group Rows', 'Map Keyword Rows', 'Map Search Term Rows', 'Map Ad Rows'].reduce((sum, n) => sum + count(n), 0);\nreturn [{ json: { platform: 'google', customer_id: ctx.customer_id, from: ctx.sync_from, to: ctx.sync_to, status: 'success', rows_upserted: rows, duration_ms: Date.now() - Date.parse(ctx.started_at) } }];"
+      },
+      "executeOnce": true
+    },
+    {
+      "id": "e2e6a84c-9aa8-815a-ce03-306f1b51e354",
+      "name": "Complete Sync",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.4,
+      "position": [
+        5060,
+        120
+      ],
+      "parameters": {
+        "method": "POST",
+        "url": "={{ $('Workflow Config').first().json.smartboss_base_url }}/api/agent/ads/ingest/complete",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify($json) }}",
+        "options": {}
+      },
+      "credentials": {
+        "httpHeaderAuth": {
+          "name": "Smartboss Ads API"
+        }
+      }
+    },
+    {
+      "id": "a04fdebe-b812-3564-0b8a-58fa4908f0c6",
+      "name": "Note Config",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        -40,
+        -120
+      ],
+      "parameters": {
+        "content": "## ⚙️ ตั้งค่า W1 Sync\n- **customer_id** เลขบัญชี 10 หลัก (ห้ามว่าง) · **login_customer_id** ใส่เมื่อเข้าผ่าน MCC\n- **smartboss_base_url** = `http://smartboss-web:8080` (เว็บ workflows 2.1)\n- **sync_days** ย้อนหลังที่ดึง (ขั้นต่ำ 31 เพราะหน้าเปรียบเทียบใช้ 30 วัน + วันล่าสุด) · ดึงซ้ำได้ (upsert)\n- **enable_sync** = false เพื่อหยุดงานนี้ (อย่าใช้ปิด node แทน)",
+        "width": 680,
+        "height": 260,
+        "color": 4
+      }
+    },
+    {
+      "id": "8117c8f9-0b6c-cfef-74a2-e77b6ae4a236",
+      "name": "Note Sync Row",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        860,
+        -120
+      ],
+      "parameters": {
+        "content": "## 🟦 W1 Sync: อ่าน Google Ads อย่างเดียว → เว็บ workflows 2.1 (Postgres) · ไม่มี AI · ไม่มี mutate\naccounts → campaigns → ad-groups → keywords → search-terms → ads (โฆษณา) → **/ingest/complete** · พอเรียก complete เว็บจะเทียบวันล่าสุดกับค่าเฉลี่ย 7/14/30 วัน แล้วโพสต์แจ้งเตือนเข้าแชทเอง (ไม่ต้องมี workflow เปรียบเทียบแยก)\nถ้า Google ตอบ error workflow หยุดตรงนั้น → W5 Error ตั้ง sync failed และแจ้งแชท · credential: Google (googleApi) + Smartboss Ads API (Header Auth)",
+        "width": 4420,
+        "height": 220,
+        "color": 5
+      }
+    }
+  ],
+  "connections": {
+    "Manual Run": {
+      "main": [
+        [
+          {
+            "node": "Workflow Config",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Daily 06:00": {
+      "main": [
+        [
+          {
+            "node": "Workflow Config",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Workflow Config": {
+      "main": [
+        [
+          {
+            "node": "Run Context",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Run Context": {
+      "main": [
+        [
+          {
+            "node": "Sync Enabled?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Sync Enabled?": {
+      "main": [
+        [
+          {
+            "node": "Fetch Account",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Sync Disabled",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Fetch Account": {
+      "main": [
+        [
+          {
+            "node": "Map Account",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Map Account": {
+      "main": [
+        [
+          {
+            "node": "Send Account",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Send Account": {
+      "main": [
+        [
+          {
+            "node": "Fetch Campaign Daily",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Fetch Campaign Daily": {
+      "main": [
+        [
+          {
+            "node": "Map Campaign Rows",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Map Campaign Rows": {
+      "main": [
+        [
+          {
+            "node": "Send Campaign Rows",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Send Campaign Rows": {
+      "main": [
+        [
+          {
+            "node": "Fetch Ad Group Daily",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Fetch Ad Group Daily": {
+      "main": [
+        [
+          {
+            "node": "Map Ad Group Rows",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Map Ad Group Rows": {
+      "main": [
+        [
+          {
+            "node": "Send Ad Group Rows",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Send Ad Group Rows": {
+      "main": [
+        [
+          {
+            "node": "Fetch Keyword Daily",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Fetch Keyword Daily": {
+      "main": [
+        [
+          {
+            "node": "Map Keyword Rows",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Map Keyword Rows": {
+      "main": [
+        [
+          {
+            "node": "Send Keyword Rows",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Send Keyword Rows": {
+      "main": [
+        [
+          {
+            "node": "Fetch Search Terms Daily",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Fetch Search Terms Daily": {
+      "main": [
+        [
+          {
+            "node": "Map Search Term Rows",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Map Search Term Rows": {
+      "main": [
+        [
+          {
+            "node": "Send Search Term Rows",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Send Search Term Rows": {
+      "main": [
+        [
+          {
+            "node": "Fetch Ad Daily",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Fetch Ad Daily": {
+      "main": [
+        [
+          {
+            "node": "Map Ad Rows",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Map Ad Rows": {
+      "main": [
+        [
+          {
+            "node": "Send Ad Rows",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Send Ad Rows": {
+      "main": [
+        [
+          {
+            "node": "Summarize Sync",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Summarize Sync": {
+      "main": [
+        [
+          {
+            "node": "Complete Sync",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1",
+    "timezone": "Asia/Bangkok"
+  },
+  "pinData": {},
+  "meta": {
+    "templateCredsSetupCompleted": false
+  },
+  "tags": []
+}

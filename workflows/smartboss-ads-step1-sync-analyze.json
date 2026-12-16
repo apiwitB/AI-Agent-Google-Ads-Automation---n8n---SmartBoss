@@ -96,6 +96,12 @@
               "name": "primary_kpi",
               "value": "auto",
               "type": "string"
+            },
+            {
+              "id": "ai-recommend-enable",
+              "name": "enable_ai_recommend",
+              "value": true,
+              "type": "boolean"
             }
           ]
         },
@@ -543,7 +549,7 @@
       "typeVersion": 2,
       "position": [
         1100,
-        480
+        640
       ],
       "parameters": {
         "jsCode": "const ctx = $('Run Context').first().json;\nreturn [{ json: { customer_id: ctx.customer_id, from: ctx.analysis_from, to: ctx.analysis_to } }];"
@@ -557,7 +563,7 @@
       "typeVersion": 4.4,
       "position": [
         1320,
-        480
+        640
       ],
       "parameters": {
         "method": "GET",
@@ -579,7 +585,7 @@
       "typeVersion": 2,
       "position": [
         1540,
-        480
+        640
       ],
       "parameters": {
         "jsCode": "// skill: ad-performance-report (.claude/skills/ad-performance-report/SKILL.md)\n// โค้ดนี้สร้างจาก workflows/code/ad-performance-analyze.js ด้วย scripts/build-step1-workflow.js ห้ามแก้ตรงนี้ ให้แก้ที่ไฟล์ต้นทางแล้ว build ใหม่\n// วิเคราะห์ผลโฆษณาตาม skill \"ad-performance-report\" (.claude/skills/ad-performance-report/SKILL.md)\n// ทำเฉพาะส่วนที่คิดจากตัวเลขได้: Phase 1 (gate), Phase 2 (core metrics, platform breakdown, benchmarks),\n// การจัดกลุ่มผู้ทำผลงานดี/แย่ และ Recovery flags · Phase 3–4 (คำแนะนำ, executive summary) เว้นไว้ให้ขั้น AI\n// ไม่มีการแต่งตัวเลข: ทุกค่ามาจาก /report ของ Smartboss · benchmark อุตสาหกรรมไม่มีในระบบจึงไม่เทียบ\n//\n// ใช้ได้ 2 ที่: require() ใน node (ทดสอบ) และฝังใน n8n Code node (scripts/build-step1-workflow.js)\n// input: { platforms: [{ platform: 'google', report: <GET /report> }], options: { primary_kpi: 'auto'|'ROAS'|'CPA' } }\n\nfunction analyzeAdPerformance(input) {\n  const SKILL = { name: 'ad-performance-report', version: '1.0', engine: 'rules-v1' };\n  const opts = Object.assign({ primary_kpi: 'auto', flat_pct: 1, star_ratio: 0.8, good_ratio: 1.2, high_ratio: 2, low_data_share: 0.01 }, input.options || {});\n  const platforms = (input.platforms || []).filter(p => p && p.report);\n  const r2 = v => (v === null || v === undefined || !isFinite(v) ? null : Math.round(v * 100) / 100);\n  const r4 = v => (v === null || v === undefined || !isFinite(v) ? null : Math.round(v * 10000) / 10000);\n  const div = (a, b) => (b ? a / b : null);\n  const pct = (a, b) => (a === null || b === null || b === undefined || b === 0 ? null : r2((a - b) / b * 100));\n\n  // ---------- รวมทุก platform (blended) ----------\n  function derive(t) {\n    return {\n      spend: r2(t.spend), revenue: r2(t.revenue), impressions: t.impressions, clicks: t.clicks, conversions: r2(t.conversions),\n      roas: r2(div(t.revenue, t.spend)), cpa: r2(div(t.spend, t.conversions)), ctr: r4(div(t.clicks, t.impressions)),\n      cpc: r2(div(t.spend, t.clicks)), cvr: r4(div(t.conversions, t.clicks))\n    };\n  }\n  const zero = () => ({ spend: 0, revenue: 0, impressions: 0, clicks: 0, conversions: 0 });\n  const cur = zero(), prev = zero();\n  const add = (acc, t) => { if (!t) return; acc.spend += +t.cost || 0; acc.revenue += +t.conversions_value || 0; acc.impressions += +t.impressions || 0; acc.clicks += +t.clicks || 0; acc.conversions += +t.conversions || 0; };\n  for (const p of platforms) { add(cur, p.report.totals); add(prev, p.report.totals && p.report.totals.previous); }\n  const C = derive(cur), P = derive(prev);\n  const first = platforms[0] ? platforms[0].report : {};\n  const goal = first.goal || {}, bench = first.benchmarks || {};\n\n  // ---------- Phase 1: gate + primary KPI ----------\n  // conversion value ถือว่า \"ไม่ได้ตั้ง\" ถ้าเป็น 0 หรือเฉลี่ยต่ำกว่า 1 หน่วยเงินต่อ conversion (เช่นทั้งบัญชีมี ฿20)\n  const revenueTracked = cur.revenue > 0 && (cur.conversions === 0 || cur.revenue / cur.conversions >= 1);\n  const primary = opts.primary_kpi === 'auto' ? (revenueTracked ? 'ROAS' : 'CPA') : opts.primary_kpi;\n  const flags = [];\n  const flag = (code, severity, message, extra) => flags.push(Object.assign({ code, severity, message }, extra || {}));\n  const missing = [];\n  if (!(cur.spend > 0)) missing.push('spend');\n  if (!(cur.conversions > 0) && !(cur.revenue > 0)) missing.push('conversions_or_revenue');\n  const gate = { passed: missing.length === 0, missing, rule: 'ต้องมีค่าใช้จ่าย และ conversion หรือรายได้ (Phase 1 GATE)' };\n  if (!platforms.length) flag('NO_DATA', 'critical', 'ไม่มีข้อมูลจาก platform ใดเลย');\n  if (missing.includes('spend')) flag('NO_SPEND', 'critical', 'ช่วงนี้ไม่มีค่าใช้จ่าย วิเคราะห์ไม่ได้');\n  else if (missing.includes('conversions_or_revenue')) flag('NO_CONVERSION_TRACKING', 'critical', `ใช้ไป ${r2(cur.spend)} แต่ไม่มี conversion และรายได้เลย ต้องตั้ง conversion tracking ก่อน`);\n  if (cur.conversions > 0 && !revenueTracked) flag('REVENUE_NOT_TRACKED', 'warn', `มูลค่า conversion รวม ${r2(cur.revenue)} จาก ${r2(cur.conversions)} conversion จึงคิด ROAS ไม่ได้ ใช้ CPA เป็น KPI หลักแทน ควรตั้งค่า conversion value`);\n  if (revenueTracked && C.roas !== null && C.roas < 1) flag('ROAS_BELOW_1', 'critical', `ROAS ${C.roas} ต่ำกว่า 1 (ขาดทุนค่าโฆษณา) ควรหยุดตัวที่แย่และย้ายงบก่อนรอบถัดไป`);\n  const hasPrev = prev.spend > 0;\n  if (!hasPrev) flag('NO_COMPARISON', 'info', 'ไม่มีข้อมูลช่วงก่อนหน้า เทียบได้แค่เป้าในตั้งค่า (ดึงข้อมูลย้อนหลังให้ยาวขึ้นจะเทียบได้)');\n  for (const p of platforms) {\n    const per = p.report.period || {};\n    const daysWith = (p.report.daily || []).length;\n    if (per.days && daysWith < per.days) flag('INCOMPLETE_DATA', 'warn', `${p.platform}: มีข้อมูล ${daysWith} จาก ${per.days} วัน`, { platform: p.platform, days_with_data: daysWith, period_days: per.days });\n  }\n  flag('NO_CREATIVE_DATA', 'info', 'ยังไม่ได้ดึงข้อมูลระดับโฆษณา (creative) จึงวิเคราะห์ระดับแคมเปญและคีย์เวิร์ดแทน');\n  if (!goal.target_cpa && primary === 'CPA') flag('NO_TARGET', 'info', 'ยังไม่ได้ตั้ง goal.target_cpa จึงเทียบ CPA กับเป้าไม่ได้');\n  if (!goal.target_roas && primary === 'ROAS') flag('NO_TARGET', 'info', 'ยังไม่ได้ตั้ง goal.target_roas จึงเทียบ ROAS กับเป้าไม่ได้');\n\n  // ---------- Phase 2: core metrics ----------\n  const DEF = [\n    ['spend', 'Total Spend', 'neutral'], ['revenue', 'Revenue (conversion value)', 'up'], ['roas', 'ROAS', 'up'], ['cpa', 'CPA', 'down'],\n    ['impressions', 'Impressions', 'up'], ['clicks', 'Clicks', 'up'], ['ctr', 'CTR', 'up'], ['cpc', 'CPC', 'down'],\n    ['conversions', 'Conversions', 'up'], ['cvr', 'Conversion Rate', 'up']\n  ];\n  const HINT = {\n    cpa: { worse: 'CPA แย่ลง: ดูคีย์เวิร์ด/คำค้นที่ใช้เงินแต่ไม่มี conversion', better: 'CPA ดีขึ้น: ดูว่าแคมเปญไหนดึงให้ดีขึ้นแล้วขยาย' },\n    roas: { worse: 'ROAS แย่ลง: ดูแคมเปญที่ ROAS ต่ำสุดก่อน', better: 'ROAS ดีขึ้น: พิจารณาขยายงบแคมเปญที่ ROAS สูง' },\n    ctr: { worse: 'CTR ลดลง: ตรวจข้อความโฆษณาและ match type', better: null },\n    cpc: { worse: 'CPC แพงขึ้น: ตรวจการแข่งขันและ bid strategy', better: null },\n    cvr: { worse: 'Conversion rate ลดลง: ตรวจหน้า landing page และคำค้นที่ไม่ตรง', better: null },\n    conversions: { worse: 'Conversion ลดลง: ดูว่าแคมเปญไหนหายไป', better: null }\n  };\n  const core = DEF.map(([key, label, better]) => {\n    const current = C[key], previous = hasPrev ? P[key] : null;\n    const change = previous === null ? null : pct(current, previous);\n    let verdict = 'n/a';\n    if (change !== null) verdict = Math.abs(change) < opts.flat_pct ? 'flat' : better === 'neutral' ? (change > 0 ? 'increased' : 'decreased') : (change > 0) === (better === 'up') ? 'better' : 'worse';\n    const usable = !((key === 'roas' || key === 'revenue') && !revenueTracked);\n    const hint = HINT[key] && (verdict === 'worse' || verdict === 'better') ? HINT[key][verdict] : null;\n    return { key, label, current, previous, change_pct: change, better, verdict, usable, primary: key === primary.toLowerCase(), action_hint: usable ? hint : null };\n  });\n\n  // ---------- platform breakdown ----------\n  const breakdown = platforms.map(p => {\n    const t = p.report.totals || {};\n    const d = derive({ spend: +t.cost || 0, revenue: +t.conversions_value || 0, impressions: +t.impressions || 0, clicks: +t.clicks || 0, conversions: +t.conversions || 0 });\n    return { platform: p.platform, spend: d.spend, revenue: d.revenue, roas: revenueTracked ? d.roas : null, cpa: d.cpa, ctr: d.ctr, conversions: d.conversions, share_of_spend: r4(div(d.spend, cur.spend)) };\n  });\n\n  // ---------- benchmarks: เป้าในตั้งค่า + ประวัติบัญชี (ไม่มี benchmark อุตสาหกรรม) ----------\n  const benchmarks = [];\n  if (goal.target_cpa && C.cpa !== null) benchmarks.push({ metric: 'cpa', value: C.cpa, benchmark: goal.target_cpa, source: 'goal.target_cpa', status: C.cpa <= goal.target_cpa ? 'meets' : 'misses', gap_pct: pct(C.cpa, goal.target_cpa) });\n  if (goal.target_roas && revenueTracked && C.roas !== null) benchmarks.push({ metric: 'roas', value: C.roas, benchmark: goal.target_roas, source: 'goal.target_roas', status: C.roas >= goal.target_roas ? 'meets' : 'misses', gap_pct: pct(C.roas, goal.target_roas) });\n  if (bench.ctr_min && C.ctr !== null) benchmarks.push({ metric: 'ctr', value: C.ctr, benchmark: bench.ctr_min, source: 'kpi.ctr_min', status: C.ctr >= bench.ctr_min ? 'meets' : 'misses', gap_pct: pct(C.ctr, bench.ctr_min) });\n  if (hasPrev) for (const k of ['cpa', 'ctr', 'cvr']) if (C[k] !== null && P[k] !== null) benchmarks.push({ metric: k, value: C[k], benchmark: P[k], source: 'account_history.previous_period', status: (k === 'cpa' ? C[k] <= P[k] : C[k] >= P[k]) ? 'meets' : 'misses', gap_pct: pct(C[k], P[k]) });\n  const benchmarkNote = 'ไม่มี benchmark อุตสาหกรรมในระบบ จึงเทียบกับเป้าในตั้งค่าและช่วงก่อนหน้าของบัญชีเท่านั้น';\n\n  // ---------- campaigns: ป้ายกำกับตาม KPI หลัก ----------\n  const avgCpa = C.cpa, avgRoas = C.roas;\n  const LABEL_TH = { star: 'ดาวเด่น', good: 'ผลดี', watch: 'เฝ้าดู', high_cost: 'ต้นทุนสูง', no_conversion: 'ใช้เงินแต่ไม่มี conversion', low_data: 'ข้อมูลน้อย', no_spend: 'ไม่มีค่าใช้จ่าย' };\n  const campaigns = [];\n  for (const p of platforms) for (const c of p.report.campaigns || []) {\n    const spend = +c.cost || 0, conv = +c.conversions || 0, rev = +c.conversions_value || 0;\n    const cpa = conv ? r2(spend / conv) : null, roas = spend ? r2(rev / spend) : null;\n    let label;\n    if (!spend) label = 'no_spend';\n    else if (!conv && spend < cur.spend * opts.low_data_share) label = 'low_data';\n    else if (!conv) label = 'no_conversion';\n    else if (primary === 'ROAS' && avgRoas) label = roas >= avgRoas / opts.star_ratio ? 'star' : roas >= avgRoas / opts.good_ratio ? 'good' : roas <= avgRoas / opts.high_ratio ? 'high_cost' : 'watch';\n    else if (avgCpa) label = cpa <= avgCpa * opts.star_ratio ? 'star' : cpa <= avgCpa * opts.good_ratio ? 'good' : cpa >= avgCpa * opts.high_ratio ? 'high_cost' : 'watch';\n    else label = 'watch';\n    const hint = {\n      star: c.search_budget_lost_is > 0.1 ? `เสีย impression share เพราะงบ ${r2(c.search_budget_lost_is * 100)}% ขยายงบได้` : 'ผลดีที่สุด ใช้เป็นต้นแบบ',\n      no_conversion: 'ตรวจคำค้น/คีย์เวิร์ด หรือพิจารณาหยุด', high_cost: `${primary} แย่กว่าค่าเฉลี่ยบัญชีมาก ตรวจคีย์เวิร์ดและ bid`, low_data: 'ข้อมูลน้อย รอเก็บเพิ่ม'\n    }[label] || null;\n    campaigns.push({\n      platform: p.platform, id: c.campaign_id, name: c.name, status: c.status, serving_status: c.primary_status || null, bidding_strategy_type: c.bidding_strategy_type || null,\n      daily_budget: c.daily_budget, spend: r2(spend), clicks: c.clicks, ctr: c.ctr, conversions: r2(conv), cpa, roas: revenueTracked ? roas : null,\n      share_of_spend: r4(div(spend, cur.spend)), share_of_conversions: r4(div(conv, cur.conversions)),\n      search_budget_lost_is: c.search_budget_lost_is ?? null, label, label_th: LABEL_TH[label], action_hint: hint\n    });\n  }\n  campaigns.sort((a, b) => b.spend - a.spend);\n  const byKpi = (a, b) => primary === 'ROAS' ? (b.roas ?? -1) - (a.roas ?? -1) : (a.cpa ?? Infinity) - (b.cpa ?? Infinity);\n  const top = campaigns.filter(c => c.conversions > 0 && (c.label === 'star' || c.label === 'good')).sort(byKpi).slice(0, 3);\n  const under = campaigns.filter(c => c.label === 'no_conversion' || c.label === 'high_cost').sort((a, b) => b.spend - a.spend).slice(0, 5);\n\n  // ---------- keywords / search terms (แทน creative จนกว่าจะดึงข้อมูลระดับโฆษณา) ----------\n  const kws = [];\n  for (const p of platforms) for (const k of p.report.keywords || []) kws.push({ platform: p.platform, id: k.criterion_id, ad_group_id: k.ad_group_id, campaign_id: k.campaign_id, text: k.text, match_type: k.match_type, spend: r2(+k.cost || 0), clicks: k.clicks, conversions: r2(+k.conversions || 0), cpa: k.cpa, roas: revenueTracked && +k.cost ? r2((+k.conversions_value || 0) / +k.cost) : null });\n  // \"ดีที่สุด\" ต้องดีกว่าหรือใกล้ค่าเฉลี่ยบัญชีจริง ไม่ใช่แค่มี conversion\n  const goodKw = k => primary === 'ROAS' ? (avgRoas ? k.roas !== null && k.roas >= avgRoas / opts.good_ratio : true) : (avgCpa ? k.cpa !== null && k.cpa <= avgCpa * opts.good_ratio : true);\n  const topKw = kws.filter(k => k.conversions > 0 && goodKw(k)).sort((a, b) => primary === 'ROAS' ? (b.roas ?? -1) - (a.roas ?? -1) : (a.cpa ?? Infinity) - (b.cpa ?? Infinity) || b.conversions - a.conversions).slice(0, 5);\n  const wasteKw = kws.filter(k => k.conversions === 0 && k.spend > 0).sort((a, b) => b.spend - a.spend).slice(0, 10);\n  const wasteSt = [];\n  for (const p of platforms) for (const s of p.report.wasted_search_terms || []) wasteSt.push({ platform: p.platform, search_term: s.search_term, ad_group_id: s.ad_group_id, campaign_id: s.campaign_id, spend: s.cost, clicks: s.clicks });\n  const sum = (a, f) => r2(a.reduce((x, y) => x + (+y[f] || 0), 0));\n\n  // ---------- สิ่งที่ขั้น AI ใช้เขียน executive summary (ข้อเท็จจริงล้วน) ----------\n  const biggestWin = top[0] ? { type: 'campaign', id: top[0].id, name: top[0].name, cpa: top[0].cpa, roas: top[0].roas, share_of_conversions: top[0].share_of_conversions } : null;\n  const concern = under[0] ? { type: 'campaign', id: under[0].id, name: under[0].name, spend: under[0].spend, conversions: under[0].conversions, label: under[0].label }\n    : wasteSt.length ? { type: 'search_terms', count: wasteSt.length, spend: sum(wasteSt, 'spend') } : null;\n\n  const status = !gate.passed ? 'blocked' : flags.some(f => f.severity === 'critical') ? 'critical' : flags.some(f => f.severity === 'warn') ? 'warn' : 'ok';\n  return {\n    skill: SKILL.name, skill_version: SKILL.version, engine: SKILL.engine,\n    status, primary_kpi: primary, revenue_tracked: revenueTracked,\n    customer_id: first.account ? String(first.account.customer_id || '').replace(/-/g, '') : (input.customer_id || null),\n    account: first.account || null,\n    platforms: platforms.map(p => p.platform),\n    period: first.period || null, compare: first.compare || null,\n    gate, flags,\n    core_metrics: core,\n    platform_breakdown: breakdown,\n    benchmarks, benchmark_note: benchmarkNote,\n    campaigns, active_campaigns: campaigns.filter(c => c.status === 'ENABLED' && c.spend > 0).length,\n    performers: { top, under, basis: primary },\n    keywords: { top: topKw, wasted: wasteKw, wasted_spend: sum(wasteKw, 'spend') },\n    search_terms: { wasted: wasteSt.slice(0, 10), wasted_count: wasteSt.length, wasted_spend: sum(wasteSt, 'spend') },\n    facts: { biggest_win: biggestWin, biggest_concern: concern },\n    // Phase 3–4: ให้ขั้น AI เติม (ยังไม่ทำในขั้นนี้)\n    recommendations: [], executive_summary: null, next_step: 'ai_suggestion'\n  };\n}\n\n\nconst cfg = $('Pipeline Config').first().json;\n// เพิ่ม platform ในอนาคต: ใส่ { platform: 'meta', report: $('Get Meta Report').first().json } ในรายการนี้\nconst platforms = [];\nif ($('Get Google Report').isExecuted) platforms.push({ platform: 'google', report: $('Get Google Report').first().json });\nconst out = analyzeAdPerformance({ platforms, customer_id: $('Run Context').first().json.customer_id, options: { primary_kpi: cfg.primary_kpi || 'auto' } });\nout.customer_id = out.customer_id || $('Run Context').first().json.customer_id;\nout.sync = { ran: $('Complete Sync').isExecuted, comparison_covered: $('Run Context').first().json.comparison_covered };\nreturn [{ json: out }];"
@@ -591,8 +597,8 @@
       "type": "n8n-nodes-base.httpRequest",
       "typeVersion": 4.4,
       "position": [
-        1760,
-        480
+        2764,
+        640
       ],
       "parameters": {
         "method": "POST",
@@ -649,11 +655,11 @@
       "typeVersion": 1,
       "position": [
         1060,
-        340
+        500
       ],
       "parameters": {
-        "content": "## วิเคราะห์ตาม skill ad-performance-report\nอ่าน `/report` (ช่วง analysis_days เทียบช่วงก่อนหน้า) → คิด gate, core metrics, เทียบเป้า/ประวัติ, ป้ายรายแคมเปญ, คีย์เวิร์ด/คำค้นที่เสียเงิน, flags → `POST /analyses`\nไม่ใช้ AI และไม่แต่งตัวเลข · คำแนะนำและ executive summary (Phase 3–4) เว้นไว้ขั้นถัดไป\nโค้ดต้นทาง: `workflows/code/ad-performance-analyze.js`",
-        "width": 940,
+        "content": "## วิเคราะห์ตาม skill ad-performance-report\nอ่าน `/report` (ช่วง analysis_days เทียบช่วงก่อนหน้า) → คิด gate, core metrics, เทียบเป้า/ประวัติ, ป้ายรายแคมเปญ, คีย์เวิร์ด/คำค้นที่เสียเงิน, flags → `POST /analyses`\nส่วนนี้ไม่ใช้ AI และไม่แต่งตัวเลข · คำแนะนำและ executive summary (Phase 3–4) ทำในกล่อง AI Recommend ถัดไป\nโค้ดต้นทาง: `workflows/code/ad-performance-analyze.js`",
+        "width": 650,
         "height": 300,
         "color": 6
       }
@@ -664,8 +670,8 @@
       "type": "n8n-nodes-base.stickyNote",
       "typeVersion": 1,
       "position": [
-        2060,
-        340
+        3044,
+        500
       ],
       "parameters": {
         "content": "## เพิ่ม platform ภายหลัง (Meta / TikTok)\n1. เพิ่ม `enable_meta` ใน Pipeline Config\n2. คัดแถว Google เป็นแถวใหม่ (IF → Fetch → Map → Send `/ingest/meta/adsets`) ต่อระหว่าง Send Search Term Rows กับ Summarize Sync\n3. ในแถววิเคราะห์ เพิ่ม Get Meta Report แล้วใส่ใน `platforms` ของ Analyze Ad Performance\nตัววิเคราะห์รวมหลาย platform และทำตาราง Platform Breakdown ให้แล้ว",
@@ -673,6 +679,664 @@
         "height": 300,
         "color": 2
       }
+    },
+    {
+      "parameters": {
+        "jsCode": "// ขั้น AI Recommend · โค้ดสร้างจาก workflows/code/ad-recommend.js ด้วย scripts/lib/ai-recommend-nodes.js ห้ามแก้ตรงนี้ ให้แก้ที่ไฟล์ต้นทางแล้ว build ใหม่\n// ขั้น AI Recommend (skill ad-performance-report Phase 3–4): เตรียมข้อมูลให้ AI และตรวจคำตอบของ AI\n// AI เขียนได้แค่ executive_summary + recommendations (ข้อความแนะนำให้คนอ่าน) ไม่มี tool ไม่สร้าง proposal ไม่แตะ Ads\n// กฎเหล็กข้อ 5–6: คำตอบต้องตรง schema และทุกตัวเลขที่ AI เขียนต้องมีอยู่ในข้อมูลที่ส่งให้ ไม่ผ่าน = ทิ้งและบันทึกเหตุผล ห้ามเดา\n//\n// ใช้ได้ 2 ที่: require() ใน node (ทดสอบ) และฝังใน n8n Code node (scripts/lib/ai-recommend-nodes.js)\n\nconst RECOMMEND_LIMITS = { max_recommendations: 5, max_summary_chars: 700, max_text_chars: 400, max_evidence: 4, small_int: 10 };\n\n// ---------- ข้อมูลที่ส่งให้ AI (ตัดให้สั้น เหลือแต่ข้อเท็จจริงที่ตัววิเคราะห์คิดไว้แล้ว) ----------\n// แปลงหน่วยด้วยโค้ดก่อนส่ง เพื่อให้ AI คัดลอกตัวเลขไปใช้ได้เลยโดยไม่ต้องคำนวณ:\n// อัตราส่วน (0.6288) → % (62.88) ในชื่อ field ที่ลงท้าย _pct · เงินเป็นบาทอยู่แล้ว (บอกหน่วยใน units)\n// ผลวิเคราะห์ที่บันทึก (/analyses) ยังเก็บอัตราส่วนแบบเดิม แปลงเฉพาะสำเนาที่ส่งให้ AI\nconst RATIO_KEYS = ['ctr', 'cvr', 'share_of_spend', 'share_of_conversions', 'search_budget_lost_is'];\nconst MONEY_KEYS = ['spend', 'revenue', 'cpa', 'cpc', 'daily_budget'];\nconst toPct = v => (typeof v === 'number' && isFinite(v) ? Math.round(v * 10000) / 100 : v);\n// คัด field ที่ต้องการ และเปลี่ยน field อัตราส่วนเป็น <ชื่อ>_pct\nfunction pickPct(o, keys) {\n  const out = {};\n  for (const k of keys) {\n    if (!o || o[k] === undefined || o[k] === null) continue;\n    if (RATIO_KEYS.includes(k)) out[k + '_pct'] = toPct(o[k]); else out[k] = o[k];\n  }\n  return out;\n}\nfunction buildRecommendInput(analysis) {\n  const a = analysis || {};\n  if (a.status === 'blocked') return { skip_reason: 'gate ไม่ผ่าน (' + ((a.gate && a.gate.missing) || []).join(', ') + ') ไม่มีข้อมูลพอให้แนะนำ' };\n  if (!Array.isArray(a.campaigns) || !a.campaigns.length) return { skip_reason: 'ไม่มีแคมเปญในช่วงที่วิเคราะห์' };\n  const kw = k => pickPct(k, ['id', 'text', 'match_type', 'campaign_id', 'spend', 'clicks', 'conversions', 'cpa', 'roas']);\n  const campaigns = a.campaigns.slice(0, 15).map(c => pickPct(c, ['platform', 'id', 'name', 'status', 'serving_status', 'bidding_strategy_type', 'daily_budget', 'spend', 'clicks', 'ctr', 'conversions', 'cpa', 'roas', 'share_of_spend', 'share_of_conversions', 'search_budget_lost_is', 'label', 'label_th', 'action_hint']));\n  const unit = k => (RATIO_KEYS.includes(k) ? '%' : MONEY_KEYS.includes(k) ? '฿' : k === 'roas' ? 'x' : 'count');\n  const core = (a.core_metrics || []).filter(m => m.usable !== false).map(m => {\n    const r = RATIO_KEYS.includes(m.key);\n    return Object.assign(pickPct(m, ['key', 'label', 'change_pct', 'verdict', 'primary']), { unit: unit(m.key), current: r ? toPct(m.current) : m.current, previous: r ? toPct(m.previous) : m.previous });\n  });\n  const totalSpend = ((a.core_metrics || []).find(m => m.key === 'spend') || {}).current || 0;\n  const shareOfTotal = v => (totalSpend ? Math.round(v / totalSpend * 10000) / 100 : null);\n  const kwWasted = a.keywords ? a.keywords.wasted_spend || 0 : 0, stWasted = a.search_terms ? a.search_terms.wasted_spend || 0 : 0;\n  const facts = JSON.parse(JSON.stringify(a.facts || {}));\n  for (const f of Object.values(facts)) if (f && typeof f === 'object') for (const k of RATIO_KEYS) if (k in f) { f[k + '_pct'] = toPct(f[k]); delete f[k]; }\n  if (facts.biggest_concern && facts.biggest_concern.spend !== undefined) facts.biggest_concern.share_of_total_spend_pct = shareOfTotal(facts.biggest_concern.spend);\n  return {\n    ai_input: {\n      units: { money: 'บาท (เขียน ฿ นำหน้า)', '*_pct / change_pct / gap_pct': 'เปอร์เซ็นต์แล้ว (เขียน % ต่อท้าย ห้ามแปลงซ้ำ)', roas: 'เท่า', core_metrics: 'ดู unit ของแต่ละตัว' },\n      platforms: a.platforms || [],\n      period: a.period || null, compare: a.compare || null,\n      status: a.status, primary_kpi: a.primary_kpi, revenue_tracked: !!a.revenue_tracked,\n      flags: (a.flags || []).map(f => pickPct(f, ['code', 'severity', 'message'])),\n      core_metrics: core,\n      platform_breakdown: (a.platform_breakdown || []).map(p => pickPct(p, ['platform', 'spend', 'revenue', 'roas', 'cpa', 'ctr', 'conversions', 'share_of_spend'])),\n      benchmarks: (a.benchmarks || []).map(b => {\n        const r = RATIO_KEYS.includes(b.metric);\n        return Object.assign(pickPct(b, ['metric', 'source', 'status', 'gap_pct']), { unit: unit(b.metric), value: r ? toPct(b.value) : b.value, benchmark: r ? toPct(b.benchmark) : b.benchmark });\n      }),\n      campaigns, campaigns_total: a.campaigns.length,\n      performers: { top_ids: ((a.performers && a.performers.top) || []).map(c => c.id), under_ids: ((a.performers && a.performers.under) || []).map(c => c.id), basis: a.performers && a.performers.basis },\n      keywords: { top: ((a.keywords && a.keywords.top) || []).map(kw), wasted: ((a.keywords && a.keywords.wasted) || []).map(kw), wasted_spend: kwWasted, wasted_share_of_total_spend_pct: shareOfTotal(kwWasted) },\n      search_terms: { wasted: ((a.search_terms && a.search_terms.wasted) || []).map(s => pickPct(s, ['search_term', 'campaign_id', 'spend', 'clicks'])), wasted_count: a.search_terms ? a.search_terms.wasted_count : 0, wasted_spend: stWasted, wasted_share_of_total_spend_pct: shareOfTotal(stWasted) },\n      facts\n    }\n  };\n}\n\n// ---------- ตัวเลขที่ AI อ้างได้ ----------\nfunction allowedNumbers(input) {\n  const set = new Set();\n  const add = v => { if (typeof v === 'number' && isFinite(v)) for (const x of variants(v)) set.add(x); };\n  const walk = o => { if (o === null || o === undefined) return; if (typeof o === 'number') return add(o); if (typeof o === 'string') { for (const n of numbersIn(o)) add(n); return; } if (Array.isArray(o)) return o.forEach(walk); if (typeof o === 'object') Object.values(o).forEach(walk); };\n  walk(input);\n  return set;\n}\n// ค่าเดียวกันที่เขียนได้หลายแบบ: ปัดเศษ 0–2 ตำแหน่ง และค่าสัมบูรณ์ (−5.13% → ลดลง 5.13%) · ไม่ยอมคูณ 100 เอง เพราะ Build AI Input แปลงเป็น % ให้แล้ว\nfunction variants(v) {\n  const out = [];\n  for (const x of [v, Math.abs(v)]) {\n    for (const d of [0, 1, 2]) out.push(Math.round(x * 10 ** d) / 10 ** d);\n  }\n  return out;\n}\n// ดึงตัวเลขจากข้อความ ตัดวันที่ (YYYY-MM-DD) และ id ยาวในวงเล็บเหลี่ยมออกก่อน · \"1,240\" → 1240\nfunction numbersIn(text) {\n  const s = String(text || '').replace(/\\d{4}-\\d{2}-\\d{2}/g, ' ');\n  return (s.match(/\\d[\\d,]*(?:\\.\\d+)?/g) || []).map(x => Number(x.replace(/,/g, ''))).filter(isFinite);\n}\nfunction unknownNumbers(text, allowed) {\n  return numbersIn(text).filter(n => !(Number.isInteger(n) && n <= RECOMMEND_LIMITS.small_int) && !allowed.has(Math.round(n * 100) / 100));\n}\n\n// ---------- ตรวจคำตอบของ AI แล้วรวมเข้าผลวิเคราะห์ ----------\n// raw: item ที่ออกจาก node AI ({ output } เมื่อมี output parser, { text } ถ้าไม่มี, { error } เมื่อ AI ล้ม) หรือ { skip_reason }\nfunction applyRecommendations(analysis, input, raw, meta) {\n  const out = JSON.parse(JSON.stringify(analysis || {}));\n  out.flags = out.flags || [];\n  const m = meta || {};\n  const ai = { step: 'ai_recommend', model: m.model || null, status: 'ok', rejected: [], checked_at: m.now || new Date().toISOString() };\n  const finish = (status, flag) => {\n    ai.status = status;\n    if (flag) out.flags.push(flag);\n    out.ai = ai;\n    if (!Array.isArray(out.recommendations)) out.recommendations = [];\n    if (out.executive_summary === undefined) out.executive_summary = null;\n    out.next_step = status === 'ok' || status === 'partial' ? 'human_review' : 'ai_suggestion';\n    return out;\n  };\n  const r = raw || {};\n  if (input && input.skip_reason) { ai.reason = input.skip_reason; return finish('skipped', { code: 'AI_SKIPPED', severity: 'info', message: 'ไม่ได้เรียก AI: ' + input.skip_reason }); }\n  if (r.skip_reason) { ai.reason = r.skip_reason; return finish('skipped', { code: 'AI_SKIPPED', severity: 'info', message: 'ไม่ได้เรียก AI: ' + r.skip_reason }); }\n  if (r.error) { ai.reason = String(r.error.message || r.error).slice(0, 300); return finish('failed', { code: 'AI_FAILED', severity: 'warn', message: 'เรียก AI ไม่สำเร็จ จึงยังไม่มีคำแนะนำ: ' + ai.reason }); }\n\n  let o = r.output !== undefined ? r.output : r.text;\n  if (typeof o === 'string') { try { o = JSON.parse(o.replace(/^```(?:json)?\\s*|\\s*```$/g, '')); } catch (e) { o = null; } }\n  if (!o || typeof o !== 'object' || Array.isArray(o)) { ai.reason = 'คำตอบไม่ใช่ JSON object'; return finish('rejected', { code: 'AI_OUTPUT_REJECTED', severity: 'warn', message: 'คำตอบ AI อ่านไม่ได้ (ไม่ใช่ JSON ตาม schema) จึงทิ้งทั้งหมด' }); }\n\n  const data = (input && input.ai_input) || {};\n  const allowed = allowedNumbers(data);\n  const L = RECOMMEND_LIMITS;\n  const str = v => (typeof v === 'string' ? v.trim() : '');\n\n  // executive summary\n  const summary = str(o.executive_summary);\n  if (!summary) ai.rejected.push({ part: 'executive_summary', reasons: ['ว่างหรือไม่ใช่ข้อความ'] });\n  else if (summary.length > L.max_summary_chars) ai.rejected.push({ part: 'executive_summary', reasons: ['ยาวเกิน ' + L.max_summary_chars + ' ตัวอักษร'] });\n  else { const bad = unknownNumbers(summary, allowed); if (bad.length) ai.rejected.push({ part: 'executive_summary', reasons: ['ตัวเลขไม่มีในข้อมูล: ' + bad.join(', ')], text: summary }); else out.executive_summary = summary; }\n\n  // recommendations\n  const ids = {\n    campaign: new Set((data.campaigns || []).map(c => String(c.id))),\n    keyword: new Set([...((data.keywords && data.keywords.top) || []), ...((data.keywords && data.keywords.wasted) || [])].map(k => String(k.id))),\n    search_term: new Set(((data.search_terms && data.search_terms.wasted) || []).map(s => String(s.search_term))),\n    platform: new Set((data.platforms || []).map(String)),\n    account: null\n  };\n  const recs = Array.isArray(o.recommendations) ? o.recommendations : [];\n  if (!Array.isArray(o.recommendations)) ai.rejected.push({ part: 'recommendations', reasons: ['ไม่ใช่ array'] });\n  const kept = [];\n  recs.forEach((rec, i) => {\n    const reasons = [];\n    if (!rec || typeof rec !== 'object') { ai.rejected.push({ part: 'recommendations[' + i + ']', reasons: ['ไม่ใช่ object'] }); return; }\n    if (kept.length >= L.max_recommendations) reasons.push('เกิน ' + L.max_recommendations + ' ข้อ');\n    if (!['high', 'medium', 'low'].includes(rec.priority)) reasons.push('priority ต้องเป็น high | medium | low');\n    const title = str(rec.title), action = str(rec.action), why = str(rec.why);\n    if (!title || !action || !why) reasons.push('ต้องมี title, action, why');\n    if ([title, action, why].some(t => t.length > L.max_text_chars)) reasons.push('ข้อความยาวเกิน ' + L.max_text_chars + ' ตัวอักษร');\n    const t = rec.target || {};\n    if (!Object.prototype.hasOwnProperty.call(ids, t.type)) reasons.push('target.type ไม่รู้จัก: ' + t.type);\n    else if (ids[t.type] && !ids[t.type].has(String(t.id))) reasons.push(t.type + ' \"' + t.id + '\" ไม่มีในข้อมูล');\n    const ev = Array.isArray(rec.evidence) ? rec.evidence : [];\n    if (!ev.length || ev.length > L.max_evidence) reasons.push('evidence ต้องมี 1–' + L.max_evidence + ' ข้อ');\n    for (const e of ev) {\n      if (!e || !str(e.metric) || typeof e.value !== 'number' || !isFinite(e.value)) { reasons.push('evidence ต้องเป็น { metric, value: number }'); break; }\n      if (!allowed.has(Math.round(e.value * 100) / 100)) reasons.push('evidence ' + e.metric + ' = ' + e.value + ' ไม่มีในข้อมูล');\n    }\n    const bad = [title, action, why].flatMap(x => unknownNumbers(x, allowed));\n    if (bad.length) reasons.push('ตัวเลขในข้อความไม่มีในข้อมูล: ' + [...new Set(bad)].join(', '));\n    if (reasons.length) { ai.rejected.push({ part: 'recommendations[' + i + ']', title: title || null, reasons }); return; }\n    kept.push({ priority: rec.priority, title, action, why, target: { type: t.type, id: t.type === 'account' ? null : String(t.id), name: str(t.name) || null }, evidence: ev.map(e => ({ metric: str(e.metric), value: e.value })), source: 'ai' });\n  });\n  const order = { high: 0, medium: 1, low: 2 };\n  out.recommendations = kept.sort((a, b) => order[a.priority] - order[b.priority]);\n\n  if (!kept.length && out.executive_summary === null) return finish('rejected', { code: 'AI_OUTPUT_REJECTED', severity: 'warn', message: 'คำตอบ AI ไม่ผ่านการตรวจทั้งหมด (ดู ai.rejected) จึงไม่มีคำแนะนำ' });\n  if (ai.rejected.length) return finish('partial', { code: 'AI_OUTPUT_PARTIAL', severity: 'info', message: 'ทิ้งคำตอบ AI ' + ai.rejected.length + ' ส่วนที่ไม่ผ่านการตรวจ (ดู ai.rejected)' });\n  return finish('ok');\n}\n\n\nconst cfg = $('Pipeline Config').first().json;\nconst off = cfg.enable_ai_recommend === false || String(cfg.enable_ai_recommend) === 'false';\nreturn [{ json: off ? { skip_reason: 'ปิดไว้ใน Pipeline Config (enable_ai_recommend = false)' } : buildRecommendInput($input.first().json) }];"
+      },
+      "id": "1e427c13-b9c4-3899-87c7-b86c0cbd52f5",
+      "name": "Build AI Input",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1764,
+        640
+      ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "ai-go",
+              "leftValue": "={{ !$json.skip_reason }}",
+              "rightValue": true,
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "d3179494-ae7c-7859-2e9a-3146cefa3ec8",
+      "name": "Use AI Recommend?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        1988,
+        640
+      ]
+    },
+    {
+      "parameters": {
+        "promptType": "define",
+        "text": "=คุณเป็นนักวิเคราะห์โฆษณาออนไลน์ เขียนคำแนะนำและสรุปสำหรับเจ้าของบัญชี (skill ad-performance-report Phase 3–4) จากผลวิเคราะห์ที่ระบบคิดไว้แล้วด้านล่าง\n\nงานของคุณ\n1. executive_summary: ภาษาไทย 2–4 ประโยค บอกภาพรวมช่วงนี้เทียบช่วงก่อน (ใช้ KPI หลักตาม primary_kpi), สิ่งที่ได้ผลดีที่สุด (facts.biggest_win), เรื่องที่น่ากังวลที่สุด (facts.biggest_concern) และสิ่งที่ควรทำก่อน\n2. recommendations: 3–5 ข้อ เรียงจากสำคัญที่สุด แต่ละข้อมี\n   - priority: high | medium | low\n   - title: หัวข้อสั้น\n   - action: ควรทำอะไร เป็นภาษาคน (เช่น \"ตรวจคำค้นแล้วเพิ่มเป็น negative keyword\", \"พิจารณาขยายงบ\")\n   - why: เหตุผลอ้างอิงตัวเลขจากข้อมูล\n   - target: { type, id, name } โดย type เป็น campaign | keyword | search_term | platform | account และ id ต้องคัดลอกจากข้อมูลตรงตัว (campaign ใช้ campaigns[].id, keyword ใช้ keywords.*[].id, search_term ใช้ข้อความคำค้นนั้น, platform ใช้ชื่อใน platforms, account ใส่ id เป็น \"\")\n   - evidence: 1–4 ข้อ { metric, value } โดย metric ใช้ชื่อ field ในข้อมูล (เช่น share_of_conversions_pct) และ value เป็นตัวเลขที่คัดลอกมาจากข้อมูลตรงตัว\n\nกฎ (ถ้าผิดกฎ ระบบจะทิ้งคำตอบข้อนั้นทันที)\n- ใช้เฉพาะตัวเลขที่มีอยู่ในข้อมูล ห้ามคำนวณตัวเลขใหม่ ห้ามประมาณ ห้ามรวมเอง ห้ามแปลงหน่วย ระบบแปลงหน่วยให้แล้ว คัดลอกไปใช้ได้เลย (ปัดทศนิยมให้เหลือ 1–2 ตำแหน่งได้)\n- หน่วย (ดู units ในข้อมูล): field ที่ลงท้าย _pct, change_pct และ gap_pct เป็นเปอร์เซ็นต์แล้ว ให้เขียนเป็น \"62.88%\" · เงิน (spend, cpa, cpc, daily_budget, wasted_spend) เป็นบาท ให้เขียน \"฿1,136.37\" · ใน core_metrics และ benchmarks ดูหน่วยจาก unit\n- จะบอกว่าเรื่องใหญ่หรือเล็ก ให้ดูสัดส่วนต่องบรวม (เช่น wasted_share_of_total_spend_pct, share_of_spend_pct) แล้วเรียงความสำคัญตามนั้น\n- ห้ามเสนองบ, bid หรือเปอร์เซ็นต์ที่จะปรับเป็นตัวเลขใหม่ ให้บอกทิศทาง (เพิ่ม/ลด/หยุด/ตรวจ) เท่านั้น การปรับจริงเป็นหน้าที่ของขั้นอื่นที่ต้องผ่านการอนุมัติ\n- ไม่ต้องเขียนวันที่\n- ถ้า revenue_tracked เป็น false ห้ามพูดถึง ROAS หรือรายได้ ให้ใช้ CPA และแนะนำให้ตั้งค่า conversion value เป็นข้อหนึ่ง\n- flags ที่ severity เป็น critical ต้องอยู่ในคำแนะนำ priority high\n- แคมเปญที่ serving_status เป็น LEARNING ให้แนะนำแค่เฝ้าดู ห้ามแนะนำหยุดหรือปรับงบ\n- ข้อมูลน้อย (label low_data) ห้ามสรุปว่าดีหรือแย่\n- ห้ามแนะนำลบ (remove) สิ่งใด ให้ใช้คำว่าหยุด (pause) แทน\n- ห้ามพูดถึงการแก้ billing, conversion settings หรือสิทธิ์เข้าบัญชี\n- ตอบเป็น JSON ตาม schema เท่านั้น ไม่มีข้อความอื่น\n\nข้อมูล (JSON):\n{{ JSON.stringify($json.ai_input) }}",
+        "hasOutputParser": true,
+        "batching": {}
+      },
+      "id": "d5bbaaf4-45d5-2f75-63b6-5922aaf406d4",
+      "name": "AI Recommend",
+      "type": "@n8n/n8n-nodes-langchain.chainLlm",
+      "typeVersion": 1.9,
+      "position": [
+        2212,
+        640
+      ],
+      "onError": "continueRegularOutput",
+      "retryOnFail": true,
+      "maxTries": 2,
+      "waitBetweenTries": 3000
+    },
+    {
+      "parameters": {
+        "model": {
+          "__rl": true,
+          "mode": "id",
+          "value": "gpt-6.1-sol"
+        },
+        "responsesApiEnabled": false,
+        "options": {}
+      },
+      "id": "7d4a09b4-759a-40e4-8bd8-d10d3947832c",
+      "name": "OpenAI Model (Recommend)",
+      "type": "@n8n/n8n-nodes-langchain.lmChatOpenAi",
+      "typeVersion": 1.3,
+      "position": [
+        2140,
+        940
+      ]
+    },
+    {
+      "parameters": {
+        "schemaType": "manual",
+        "inputSchema": "{\n  \"type\": \"object\",\n  \"properties\": {\n    \"executive_summary\": {\n      \"type\": \"string\",\n      \"description\": \"สรุปสำหรับผู้บริหาร ภาษาไทย 2-4 ประโยค ใช้เฉพาะตัวเลขจากข้อมูล\"\n    },\n    \"recommendations\": {\n      \"type\": \"array\",\n      \"minItems\": 1,\n      \"maxItems\": 5,\n      \"items\": {\n        \"type\": \"object\",\n        \"properties\": {\n          \"priority\": {\n            \"type\": \"string\",\n            \"enum\": [\n              \"high\",\n              \"medium\",\n              \"low\"\n            ]\n          },\n          \"title\": {\n            \"type\": \"string\"\n          },\n          \"action\": {\n            \"type\": \"string\"\n          },\n          \"why\": {\n            \"type\": \"string\"\n          },\n          \"target\": {\n            \"type\": \"object\",\n            \"properties\": {\n              \"type\": {\n                \"type\": \"string\",\n                \"enum\": [\n                  \"campaign\",\n                  \"keyword\",\n                  \"search_term\",\n                  \"platform\",\n                  \"account\"\n                ]\n              },\n              \"id\": {\n                \"type\": \"string\"\n              },\n              \"name\": {\n                \"type\": \"string\"\n              }\n            },\n            \"required\": [\n              \"type\",\n              \"id\",\n              \"name\"\n            ]\n          },\n          \"evidence\": {\n            \"type\": \"array\",\n            \"minItems\": 1,\n            \"maxItems\": 4,\n            \"items\": {\n              \"type\": \"object\",\n              \"properties\": {\n                \"metric\": {\n                  \"type\": \"string\"\n                },\n                \"value\": {\n                  \"type\": \"number\"\n                }\n              },\n              \"required\": [\n                \"metric\",\n                \"value\"\n              ]\n            }\n          }\n        },\n        \"required\": [\n          \"priority\",\n          \"title\",\n          \"action\",\n          \"why\",\n          \"target\",\n          \"evidence\"\n        ]\n      }\n    }\n  },\n  \"required\": [\n    \"executive_summary\",\n    \"recommendations\"\n  ]\n}",
+        "autoFix": false
+      },
+      "id": "f09bb972-b2bc-f975-d333-fdbb7ff61ecd",
+      "name": "Recommend JSON Schema",
+      "type": "@n8n/n8n-nodes-langchain.outputParserStructured",
+      "typeVersion": 1.3,
+      "position": [
+        2340,
+        940
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "// ขั้น AI Recommend · โค้ดสร้างจาก workflows/code/ad-recommend.js ด้วย scripts/lib/ai-recommend-nodes.js ห้ามแก้ตรงนี้ ให้แก้ที่ไฟล์ต้นทางแล้ว build ใหม่\n// ขั้น AI Recommend (skill ad-performance-report Phase 3–4): เตรียมข้อมูลให้ AI และตรวจคำตอบของ AI\n// AI เขียนได้แค่ executive_summary + recommendations (ข้อความแนะนำให้คนอ่าน) ไม่มี tool ไม่สร้าง proposal ไม่แตะ Ads\n// กฎเหล็กข้อ 5–6: คำตอบต้องตรง schema และทุกตัวเลขที่ AI เขียนต้องมีอยู่ในข้อมูลที่ส่งให้ ไม่ผ่าน = ทิ้งและบันทึกเหตุผล ห้ามเดา\n//\n// ใช้ได้ 2 ที่: require() ใน node (ทดสอบ) และฝังใน n8n Code node (scripts/lib/ai-recommend-nodes.js)\n\nconst RECOMMEND_LIMITS = { max_recommendations: 5, max_summary_chars: 700, max_text_chars: 400, max_evidence: 4, small_int: 10 };\n\n// ---------- ข้อมูลที่ส่งให้ AI (ตัดให้สั้น เหลือแต่ข้อเท็จจริงที่ตัววิเคราะห์คิดไว้แล้ว) ----------\n// แปลงหน่วยด้วยโค้ดก่อนส่ง เพื่อให้ AI คัดลอกตัวเลขไปใช้ได้เลยโดยไม่ต้องคำนวณ:\n// อัตราส่วน (0.6288) → % (62.88) ในชื่อ field ที่ลงท้าย _pct · เงินเป็นบาทอยู่แล้ว (บอกหน่วยใน units)\n// ผลวิเคราะห์ที่บันทึก (/analyses) ยังเก็บอัตราส่วนแบบเดิม แปลงเฉพาะสำเนาที่ส่งให้ AI\nconst RATIO_KEYS = ['ctr', 'cvr', 'share_of_spend', 'share_of_conversions', 'search_budget_lost_is'];\nconst MONEY_KEYS = ['spend', 'revenue', 'cpa', 'cpc', 'daily_budget'];\nconst toPct = v => (typeof v === 'number' && isFinite(v) ? Math.round(v * 10000) / 100 : v);\n// คัด field ที่ต้องการ และเปลี่ยน field อัตราส่วนเป็น <ชื่อ>_pct\nfunction pickPct(o, keys) {\n  const out = {};\n  for (const k of keys) {\n    if (!o || o[k] === undefined || o[k] === null) continue;\n    if (RATIO_KEYS.includes(k)) out[k + '_pct'] = toPct(o[k]); else out[k] = o[k];\n  }\n  return out;\n}\nfunction buildRecommendInput(analysis) {\n  const a = analysis || {};\n  if (a.status === 'blocked') return { skip_reason: 'gate ไม่ผ่าน (' + ((a.gate && a.gate.missing) || []).join(', ') + ') ไม่มีข้อมูลพอให้แนะนำ' };\n  if (!Array.isArray(a.campaigns) || !a.campaigns.length) return { skip_reason: 'ไม่มีแคมเปญในช่วงที่วิเคราะห์' };\n  const kw = k => pickPct(k, ['id', 'text', 'match_type', 'campaign_id', 'spend', 'clicks', 'conversions', 'cpa', 'roas']);\n  const campaigns = a.campaigns.slice(0, 15).map(c => pickPct(c, ['platform', 'id', 'name', 'status', 'serving_status', 'bidding_strategy_type', 'daily_budget', 'spend', 'clicks', 'ctr', 'conversions', 'cpa', 'roas', 'share_of_spend', 'share_of_conversions', 'search_budget_lost_is', 'label', 'label_th', 'action_hint']));\n  const unit = k => (RATIO_KEYS.includes(k) ? '%' : MONEY_KEYS.includes(k) ? '฿' : k === 'roas' ? 'x' : 'count');\n  const core = (a.core_metrics || []).filter(m => m.usable !== false).map(m => {\n    const r = RATIO_KEYS.includes(m.key);\n    return Object.assign(pickPct(m, ['key', 'label', 'change_pct', 'verdict', 'primary']), { unit: unit(m.key), current: r ? toPct(m.current) : m.current, previous: r ? toPct(m.previous) : m.previous });\n  });\n  const totalSpend = ((a.core_metrics || []).find(m => m.key === 'spend') || {}).current || 0;\n  const shareOfTotal = v => (totalSpend ? Math.round(v / totalSpend * 10000) / 100 : null);\n  const kwWasted = a.keywords ? a.keywords.wasted_spend || 0 : 0, stWasted = a.search_terms ? a.search_terms.wasted_spend || 0 : 0;\n  const facts = JSON.parse(JSON.stringify(a.facts || {}));\n  for (const f of Object.values(facts)) if (f && typeof f === 'object') for (const k of RATIO_KEYS) if (k in f) { f[k + '_pct'] = toPct(f[k]); delete f[k]; }\n  if (facts.biggest_concern && facts.biggest_concern.spend !== undefined) facts.biggest_concern.share_of_total_spend_pct = shareOfTotal(facts.biggest_concern.spend);\n  return {\n    ai_input: {\n      units: { money: 'บาท (เขียน ฿ นำหน้า)', '*_pct / change_pct / gap_pct': 'เปอร์เซ็นต์แล้ว (เขียน % ต่อท้าย ห้ามแปลงซ้ำ)', roas: 'เท่า', core_metrics: 'ดู unit ของแต่ละตัว' },\n      platforms: a.platforms || [],\n      period: a.period || null, compare: a.compare || null,\n      status: a.status, primary_kpi: a.primary_kpi, revenue_tracked: !!a.revenue_tracked,\n      flags: (a.flags || []).map(f => pickPct(f, ['code', 'severity', 'message'])),\n      core_metrics: core,\n      platform_breakdown: (a.platform_breakdown || []).map(p => pickPct(p, ['platform', 'spend', 'revenue', 'roas', 'cpa', 'ctr', 'conversions', 'share_of_spend'])),\n      benchmarks: (a.benchmarks || []).map(b => {\n        const r = RATIO_KEYS.includes(b.metric);\n        return Object.assign(pickPct(b, ['metric', 'source', 'status', 'gap_pct']), { unit: unit(b.metric), value: r ? toPct(b.value) : b.value, benchmark: r ? toPct(b.benchmark) : b.benchmark });\n      }),\n      campaigns, campaigns_total: a.campaigns.length,\n      performers: { top_ids: ((a.performers && a.performers.top) || []).map(c => c.id), under_ids: ((a.performers && a.performers.under) || []).map(c => c.id), basis: a.performers && a.performers.basis },\n      keywords: { top: ((a.keywords && a.keywords.top) || []).map(kw), wasted: ((a.keywords && a.keywords.wasted) || []).map(kw), wasted_spend: kwWasted, wasted_share_of_total_spend_pct: shareOfTotal(kwWasted) },\n      search_terms: { wasted: ((a.search_terms && a.search_terms.wasted) || []).map(s => pickPct(s, ['search_term', 'campaign_id', 'spend', 'clicks'])), wasted_count: a.search_terms ? a.search_terms.wasted_count : 0, wasted_spend: stWasted, wasted_share_of_total_spend_pct: shareOfTotal(stWasted) },\n      facts\n    }\n  };\n}\n\n// ---------- ตัวเลขที่ AI อ้างได้ ----------\nfunction allowedNumbers(input) {\n  const set = new Set();\n  const add = v => { if (typeof v === 'number' && isFinite(v)) for (const x of variants(v)) set.add(x); };\n  const walk = o => { if (o === null || o === undefined) return; if (typeof o === 'number') return add(o); if (typeof o === 'string') { for (const n of numbersIn(o)) add(n); return; } if (Array.isArray(o)) return o.forEach(walk); if (typeof o === 'object') Object.values(o).forEach(walk); };\n  walk(input);\n  return set;\n}\n// ค่าเดียวกันที่เขียนได้หลายแบบ: ปัดเศษ 0–2 ตำแหน่ง และค่าสัมบูรณ์ (−5.13% → ลดลง 5.13%) · ไม่ยอมคูณ 100 เอง เพราะ Build AI Input แปลงเป็น % ให้แล้ว\nfunction variants(v) {\n  const out = [];\n  for (const x of [v, Math.abs(v)]) {\n    for (const d of [0, 1, 2]) out.push(Math.round(x * 10 ** d) / 10 ** d);\n  }\n  return out;\n}\n// ดึงตัวเลขจากข้อความ ตัดวันที่ (YYYY-MM-DD) และ id ยาวในวงเล็บเหลี่ยมออกก่อน · \"1,240\" → 1240\nfunction numbersIn(text) {\n  const s = String(text || '').replace(/\\d{4}-\\d{2}-\\d{2}/g, ' ');\n  return (s.match(/\\d[\\d,]*(?:\\.\\d+)?/g) || []).map(x => Number(x.replace(/,/g, ''))).filter(isFinite);\n}\nfunction unknownNumbers(text, allowed) {\n  return numbersIn(text).filter(n => !(Number.isInteger(n) && n <= RECOMMEND_LIMITS.small_int) && !allowed.has(Math.round(n * 100) / 100));\n}\n\n// ---------- ตรวจคำตอบของ AI แล้วรวมเข้าผลวิเคราะห์ ----------\n// raw: item ที่ออกจาก node AI ({ output } เมื่อมี output parser, { text } ถ้าไม่มี, { error } เมื่อ AI ล้ม) หรือ { skip_reason }\nfunction applyRecommendations(analysis, input, raw, meta) {\n  const out = JSON.parse(JSON.stringify(analysis || {}));\n  out.flags = out.flags || [];\n  const m = meta || {};\n  const ai = { step: 'ai_recommend', model: m.model || null, status: 'ok', rejected: [], checked_at: m.now || new Date().toISOString() };\n  const finish = (status, flag) => {\n    ai.status = status;\n    if (flag) out.flags.push(flag);\n    out.ai = ai;\n    if (!Array.isArray(out.recommendations)) out.recommendations = [];\n    if (out.executive_summary === undefined) out.executive_summary = null;\n    out.next_step = status === 'ok' || status === 'partial' ? 'human_review' : 'ai_suggestion';\n    return out;\n  };\n  const r = raw || {};\n  if (input && input.skip_reason) { ai.reason = input.skip_reason; return finish('skipped', { code: 'AI_SKIPPED', severity: 'info', message: 'ไม่ได้เรียก AI: ' + input.skip_reason }); }\n  if (r.skip_reason) { ai.reason = r.skip_reason; return finish('skipped', { code: 'AI_SKIPPED', severity: 'info', message: 'ไม่ได้เรียก AI: ' + r.skip_reason }); }\n  if (r.error) { ai.reason = String(r.error.message || r.error).slice(0, 300); return finish('failed', { code: 'AI_FAILED', severity: 'warn', message: 'เรียก AI ไม่สำเร็จ จึงยังไม่มีคำแนะนำ: ' + ai.reason }); }\n\n  let o = r.output !== undefined ? r.output : r.text;\n  if (typeof o === 'string') { try { o = JSON.parse(o.replace(/^```(?:json)?\\s*|\\s*```$/g, '')); } catch (e) { o = null; } }\n  if (!o || typeof o !== 'object' || Array.isArray(o)) { ai.reason = 'คำตอบไม่ใช่ JSON object'; return finish('rejected', { code: 'AI_OUTPUT_REJECTED', severity: 'warn', message: 'คำตอบ AI อ่านไม่ได้ (ไม่ใช่ JSON ตาม schema) จึงทิ้งทั้งหมด' }); }\n\n  const data = (input && input.ai_input) || {};\n  const allowed = allowedNumbers(data);\n  const L = RECOMMEND_LIMITS;\n  const str = v => (typeof v === 'string' ? v.trim() : '');\n\n  // executive summary\n  const summary = str(o.executive_summary);\n  if (!summary) ai.rejected.push({ part: 'executive_summary', reasons: ['ว่างหรือไม่ใช่ข้อความ'] });\n  else if (summary.length > L.max_summary_chars) ai.rejected.push({ part: 'executive_summary', reasons: ['ยาวเกิน ' + L.max_summary_chars + ' ตัวอักษร'] });\n  else { const bad = unknownNumbers(summary, allowed); if (bad.length) ai.rejected.push({ part: 'executive_summary', reasons: ['ตัวเลขไม่มีในข้อมูล: ' + bad.join(', ')], text: summary }); else out.executive_summary = summary; }\n\n  // recommendations\n  const ids = {\n    campaign: new Set((data.campaigns || []).map(c => String(c.id))),\n    keyword: new Set([...((data.keywords && data.keywords.top) || []), ...((data.keywords && data.keywords.wasted) || [])].map(k => String(k.id))),\n    search_term: new Set(((data.search_terms && data.search_terms.wasted) || []).map(s => String(s.search_term))),\n    platform: new Set((data.platforms || []).map(String)),\n    account: null\n  };\n  const recs = Array.isArray(o.recommendations) ? o.recommendations : [];\n  if (!Array.isArray(o.recommendations)) ai.rejected.push({ part: 'recommendations', reasons: ['ไม่ใช่ array'] });\n  const kept = [];\n  recs.forEach((rec, i) => {\n    const reasons = [];\n    if (!rec || typeof rec !== 'object') { ai.rejected.push({ part: 'recommendations[' + i + ']', reasons: ['ไม่ใช่ object'] }); return; }\n    if (kept.length >= L.max_recommendations) reasons.push('เกิน ' + L.max_recommendations + ' ข้อ');\n    if (!['high', 'medium', 'low'].includes(rec.priority)) reasons.push('priority ต้องเป็น high | medium | low');\n    const title = str(rec.title), action = str(rec.action), why = str(rec.why);\n    if (!title || !action || !why) reasons.push('ต้องมี title, action, why');\n    if ([title, action, why].some(t => t.length > L.max_text_chars)) reasons.push('ข้อความยาวเกิน ' + L.max_text_chars + ' ตัวอักษร');\n    const t = rec.target || {};\n    if (!Object.prototype.hasOwnProperty.call(ids, t.type)) reasons.push('target.type ไม่รู้จัก: ' + t.type);\n    else if (ids[t.type] && !ids[t.type].has(String(t.id))) reasons.push(t.type + ' \"' + t.id + '\" ไม่มีในข้อมูล');\n    const ev = Array.isArray(rec.evidence) ? rec.evidence : [];\n    if (!ev.length || ev.length > L.max_evidence) reasons.push('evidence ต้องมี 1–' + L.max_evidence + ' ข้อ');\n    for (const e of ev) {\n      if (!e || !str(e.metric) || typeof e.value !== 'number' || !isFinite(e.value)) { reasons.push('evidence ต้องเป็น { metric, value: number }'); break; }\n      if (!allowed.has(Math.round(e.value * 100) / 100)) reasons.push('evidence ' + e.metric + ' = ' + e.value + ' ไม่มีในข้อมูล');\n    }\n    const bad = [title, action, why].flatMap(x => unknownNumbers(x, allowed));\n    if (bad.length) reasons.push('ตัวเลขในข้อความไม่มีในข้อมูล: ' + [...new Set(bad)].join(', '));\n    if (reasons.length) { ai.rejected.push({ part: 'recommendations[' + i + ']', title: title || null, reasons }); return; }\n    kept.push({ priority: rec.priority, title, action, why, target: { type: t.type, id: t.type === 'account' ? null : String(t.id), name: str(t.name) || null }, evidence: ev.map(e => ({ metric: str(e.metric), value: e.value })), source: 'ai' });\n  });\n  const order = { high: 0, medium: 1, low: 2 };\n  out.recommendations = kept.sort((a, b) => order[a.priority] - order[b.priority]);\n\n  if (!kept.length && out.executive_summary === null) return finish('rejected', { code: 'AI_OUTPUT_REJECTED', severity: 'warn', message: 'คำตอบ AI ไม่ผ่านการตรวจทั้งหมด (ดู ai.rejected) จึงไม่มีคำแนะนำ' });\n  if (ai.rejected.length) return finish('partial', { code: 'AI_OUTPUT_PARTIAL', severity: 'info', message: 'ทิ้งคำตอบ AI ' + ai.rejected.length + ' ส่วนที่ไม่ผ่านการตรวจ (ดู ai.rejected)' });\n  return finish('ok');\n}\n\n\nconst analysis = $('Analyze Ad Performance').first().json;\nconst input = $('Build AI Input').first().json;\nreturn [{ json: applyRecommendations(analysis, input, $input.first().json, { model: 'gpt-6.1-sol', now: $now.toISO() }) }];"
+      },
+      "id": "2bd8669c-7202-0490-07f6-632472cd1ca7",
+      "name": "Check AI Output",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        2540,
+        640
+      ]
+    },
+    {
+      "parameters": {
+        "content": "## AI Recommend (อ่านอย่างเดียว)\nAI เขียน **executive summary + คำแนะนำ 3–5 ข้อ** จากผลวิเคราะห์ · ไม่มี tool · ไม่สร้าง proposal · ไม่แตะ Ads\n`Check AI Output` ทิ้งข้อที่มีตัวเลขไม่อยู่ในข้อมูล/อ้าง id ที่ไม่มี (บันทึกที่ `ai.rejected`) · AI ล้มเหลว → ยังบันทึก analysis พร้อม flag `AI_FAILED`\nปิดได้ที่ `enable_ai_recommend` · ผูก credential OpenAI ที่ node โมเดล · prompt: `prompts/ad-recommend.md`",
+        "width": 1010,
+        "height": 740,
+        "color": 6
+      },
+      "id": "da3772d0-064b-d733-6708-a16e1a6ad21a",
+      "name": "Note AI Recommend",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        1730,
+        490
+      ]
+    },
+    {
+      "parameters": {
+        "content": "กดรันเองตอนทดสอบ",
+        "width": 190,
+        "height": 130,
+        "color": 4
+      },
+      "id": "be155039-83ff-0d05-a81e-3afaddbe8e0d",
+      "name": "Label: Manual Run",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        -45,
+        62
+      ]
+    },
+    {
+      "parameters": {
+        "content": "รันอัตโนมัติทุกวัน 06:00",
+        "width": 190,
+        "height": 130,
+        "color": 4
+      },
+      "id": "10bebbfa-5971-0724-6247-8935ca97a9b0",
+      "name": "Label: Daily 06:00",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        -45,
+        544
+      ]
+    },
+    {
+      "parameters": {
+        "content": "ตั้งค่า Google: customer_id, URL Smartboss, จำนวนวัน, KPI หลัก, เปิด/ปิด AI",
+        "width": 190,
+        "height": 130,
+        "color": 4
+      },
+      "id": "c9049e23-2150-763c-54c9-fcd17588f73e",
+      "name": "Label: Pipeline Config",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        175,
+        444
+      ]
+    },
+    {
+      "parameters": {
+        "content": "ตรวจ customer_id แล้วคิดช่วงวันที่ sync และช่วงวิเคราะห์ (นับถึงเมื่อวาน)",
+        "width": 190,
+        "height": 130,
+        "color": 4
+      },
+      "id": "6992eac2-672d-32b3-3c34-9132a1ae400c",
+      "name": "Label: Run Context",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        395,
+        444
+      ]
+    },
+    {
+      "parameters": {
+        "content": "run_sync = true → ดึง Google ใหม่ · false → วิเคราะห์จากข้อมูลเดิม",
+        "width": 190,
+        "height": 130,
+        "color": 5
+      },
+      "id": "bca8c25d-a9cf-11e1-7ed8-c62f51557b26",
+      "name": "Label: Run Sync?",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        615,
+        444
+      ]
+    },
+    {
+      "parameters": {
+        "content": "enable_google = true → ดึง Google · false → ข้ามไปวิเคราะห์",
+        "width": 190,
+        "height": 130,
+        "color": 5
+      },
+      "id": "d193ce91-596a-6297-0e5c-cd74f19968ff",
+      "name": "Label: Google Ads Enabled?",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        835,
+        264
+      ]
+    },
+    {
+      "parameters": {
+        "content": "อ่านข้อมูลบัญชี Google Ads (ชื่อ, สกุลเงิน, timezone) · อ่านอย่างเดียว",
+        "width": 190,
+        "height": 130,
+        "color": 5
+      },
+      "id": "7698913c-5e0e-149f-5847-6cdb9d7b58fe",
+      "name": "Label: Fetch Account",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        1055,
+        264
+      ]
+    },
+    {
+      "parameters": {
+        "content": "เตรียมช่วงวันที่ที่จะวิเคราะห์",
+        "width": 190,
+        "height": 130,
+        "color": 5
+      },
+      "id": "f5112132-457a-26c9-a1cb-b5875b814673",
+      "name": "Label: Analysis Window",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        1055,
+        784
+      ]
+    },
+    {
+      "parameters": {
+        "content": "แปลงข้อมูลบัญชีเป็นรูปแบบ Smartboss",
+        "width": 190,
+        "height": 130,
+        "color": 5
+      },
+      "id": "17b73f2e-e5ac-21ba-35e6-6681afacf404",
+      "name": "Label: Map Account",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        1275,
+        264
+      ]
+    },
+    {
+      "parameters": {
+        "content": "ขอรายงานจาก Smartboss (/report) ช่วงนี้เทียบช่วงก่อน",
+        "width": 190,
+        "height": 130,
+        "color": 5
+      },
+      "id": "0fe14fb9-7f9a-9fdb-43ba-1be18eb83c43",
+      "name": "Label: Get Google Report",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        1275,
+        784
+      ]
+    },
+    {
+      "parameters": {
+        "content": "ส่งข้อมูลบัญชีเข้า Smartboss (/accounts)",
+        "width": 190,
+        "height": 130,
+        "color": 5
+      },
+      "id": "ab795048-9ac3-4eb8-f37e-1418a71e8f06",
+      "name": "Label: Send Account",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        1495,
+        264
+      ]
+    },
+    {
+      "parameters": {
+        "content": "วิเคราะห์ด้วยกฎ ไม่ใช้ AI: gate, KPI, เทียบช่วงก่อน, ป้ายแคมเปญ, flags",
+        "width": 190,
+        "height": 130,
+        "color": 5
+      },
+      "id": "a2c12eb5-4873-76cb-301f-796395f08f63",
+      "name": "Label: Analyze Ad Performance",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        1495,
+        784
+      ]
+    },
+    {
+      "parameters": {
+        "content": "อ่าน metrics แคมเปญรายวัน + งบ + impression share · อ่านอย่างเดียว",
+        "width": 190,
+        "height": 130,
+        "color": 5
+      },
+      "id": "5eaeca00-6783-4051-2a12-74d1bbd7e6fb",
+      "name": "Label: Fetch Campaign Daily",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        1715,
+        264
+      ]
+    },
+    {
+      "parameters": {
+        "content": "แปลงเป็นแถวรายวันของแคมเปญ แบ่งก้อนละ 5,000",
+        "width": 190,
+        "height": 130,
+        "color": 5
+      },
+      "id": "cd0764c4-db63-ade6-472b-80e04439c2f9",
+      "name": "Label: Map Campaign Rows",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        1935,
+        264
+      ]
+    },
+    {
+      "parameters": {
+        "content": "ส่งแถวแคมเปญเข้า Smartboss (/ingest/campaigns)",
+        "width": 190,
+        "height": 130,
+        "color": 5
+      },
+      "id": "b0711aa8-6b1e-973c-51d1-83dff4e719ed",
+      "name": "Label: Send Campaign Rows",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        2155,
+        264
+      ]
+    },
+    {
+      "parameters": {
+        "content": "อ่าน metrics ad group รายวัน · อ่านอย่างเดียว",
+        "width": 190,
+        "height": 130,
+        "color": 5
+      },
+      "id": "8b6e1b6c-28a6-9a0c-1fea-700cb7f0ab53",
+      "name": "Label: Fetch Ad Group Daily",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        2375,
+        264
+      ]
+    },
+    {
+      "parameters": {
+        "content": "แปลงเป็นแถวรายวันของ ad group",
+        "width": 190,
+        "height": 130,
+        "color": 5
+      },
+      "id": "0d56f5a5-fde6-53a1-4a8c-ef3e331e7a33",
+      "name": "Label: Map Ad Group Rows",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        2595,
+        264
+      ]
+    },
+    {
+      "parameters": {
+        "content": "บันทึกผลวิเคราะห์ + คำแนะนำ AI ที่ Smartboss (/analyses)",
+        "width": 190,
+        "height": 130,
+        "color": 5
+      },
+      "id": "47122c97-c92a-a1c1-31fc-f76f8de5bbe4",
+      "name": "Label: Save Analysis",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        2719,
+        784
+      ]
+    },
+    {
+      "parameters": {
+        "content": "ส่งแถว ad group เข้า Smartboss (/ingest/ad-groups)",
+        "width": 190,
+        "height": 130,
+        "color": 5
+      },
+      "id": "a803ede0-db80-c8fe-c212-114020fe0eaa",
+      "name": "Label: Send Ad Group Rows",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        2815,
+        264
+      ]
+    },
+    {
+      "parameters": {
+        "content": "อ่าน metrics คีย์เวิร์ดรายวัน · อ่านอย่างเดียว",
+        "width": 190,
+        "height": 130,
+        "color": 5
+      },
+      "id": "2ec92db9-ba33-6b09-7fba-4e594d5276d1",
+      "name": "Label: Fetch Keyword Daily",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        3035,
+        264
+      ]
+    },
+    {
+      "parameters": {
+        "content": "แปลงเป็นแถวรายวันของคีย์เวิร์ด",
+        "width": 190,
+        "height": 130,
+        "color": 5
+      },
+      "id": "e9078a43-43fa-07a2-705d-d6e77a10cd82",
+      "name": "Label: Map Keyword Rows",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        3255,
+        264
+      ]
+    },
+    {
+      "parameters": {
+        "content": "ส่งแถวคีย์เวิร์ดเข้า Smartboss (/ingest/keywords)",
+        "width": 190,
+        "height": 130,
+        "color": 5
+      },
+      "id": "3183af60-ec17-e445-8cee-b2e7cf8ac1be",
+      "name": "Label: Send Keyword Rows",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        3475,
+        264
+      ]
+    },
+    {
+      "parameters": {
+        "content": "อ่านคำค้นที่ลูกค้าพิมพ์จริงรายวัน · อ่านอย่างเดียว",
+        "width": 190,
+        "height": 130,
+        "color": 5
+      },
+      "id": "500ef98d-bfda-451d-f6a0-1fd38fe93ad7",
+      "name": "Label: Fetch Search Terms Daily",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        3695,
+        264
+      ]
+    },
+    {
+      "parameters": {
+        "content": "แปลงเป็นแถวรายวันของคำค้น",
+        "width": 190,
+        "height": 130,
+        "color": 5
+      },
+      "id": "f5fecc78-a838-3784-cf43-d449d65e60e6",
+      "name": "Label: Map Search Term Rows",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        3915,
+        264
+      ]
+    },
+    {
+      "parameters": {
+        "content": "ส่งแถวคำค้นเข้า Smartboss (/ingest/search-terms)",
+        "width": 190,
+        "height": 130,
+        "color": 5
+      },
+      "id": "37dd42ba-9529-501f-27dd-a5aec9b54cf2",
+      "name": "Label: Send Search Term Rows",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        4135,
+        264
+      ]
+    },
+    {
+      "parameters": {
+        "content": "นับแถวที่ส่งและเวลาที่ใช้ของรอบนี้",
+        "width": 190,
+        "height": 130,
+        "color": 5
+      },
+      "id": "7e6e6c29-0416-e0ea-5594-7ad7f6591254",
+      "name": "Label: Summarize Sync",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        4355,
+        264
+      ]
+    },
+    {
+      "parameters": {
+        "content": "แจ้ง Smartboss ว่า sync สำเร็จ (/ingest/complete)",
+        "width": 190,
+        "height": 130,
+        "color": 5
+      },
+      "id": "6d8495a7-2e35-303a-ca7f-cf058808d24f",
+      "name": "Label: Complete Sync",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        4575,
+        264
+      ]
+    },
+    {
+      "parameters": {
+        "content": "เตรียมข้อมูลให้ AI ด้วยโค้ด: ตัดให้สั้น, แปลงเป็น %, บอกหน่วย ฿",
+        "width": 190,
+        "height": 130,
+        "color": 6
+      },
+      "id": "ca266092-60b9-4a0e-a647-81b7be3165d3",
+      "name": "Label: Build AI Input",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        1719,
+        784
+      ]
+    },
+    {
+      "parameters": {
+        "content": "มีข้อมูลพอ → เรียก AI · ไม่งั้นข้าม (AI_SKIPPED)",
+        "width": 190,
+        "height": 130,
+        "color": 6
+      },
+      "id": "691c8c15-2063-f52b-21ca-d961cd7ced05",
+      "name": "Label: Use AI Recommend?",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        1943,
+        784
+      ]
+    },
+    {
+      "parameters": {
+        "content": "โมเดล OpenAI · ผูก credential ที่นี่ · ห้ามตั้ง temperature",
+        "width": 184,
+        "height": 130,
+        "color": 6
+      },
+      "id": "694c65ce-b638-61b1-2b3e-ba63d6b03d48",
+      "name": "Label: OpenAI Model (Recommend)",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        2088,
+        1064
+      ]
+    },
+    {
+      "parameters": {
+        "content": "AI เขียนสรุป + คำแนะนำ 3–5 ข้อ · ไม่มี tool ไม่แตะ Ads",
+        "width": 190,
+        "height": 130,
+        "color": 6
+      },
+      "id": "bc73a260-521c-182e-f698-87a517239bc3",
+      "name": "Label: AI Recommend",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        2247,
+        784
+      ]
+    },
+    {
+      "parameters": {
+        "content": "บังคับให้ AI ตอบ JSON ตาม schema",
+        "width": 184,
+        "height": 130,
+        "color": 6
+      },
+      "id": "245243cf-7430-149d-f037-826fd58d2bcf",
+      "name": "Label: Recommend JSON Schema",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        2288,
+        1064
+      ]
+    },
+    {
+      "parameters": {
+        "content": "ตรวจคำตอบ AI: ตัวเลข/id ต้องมีในข้อมูลจริง ไม่ผ่าน = ทิ้ง",
+        "width": 190,
+        "height": 130,
+        "color": 6
+      },
+      "id": "ba17837f-9777-a9aa-6a56-0848b554b114",
+      "name": "Label: Check AI Output",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        2495,
+        784
+      ]
     }
   ],
   "connections": {
@@ -969,8 +1633,81 @@
       "main": [
         [
           {
+            "node": "Build AI Input",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Build AI Input": {
+      "main": [
+        [
+          {
+            "node": "Use AI Recommend?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Use AI Recommend?": {
+      "main": [
+        [
+          {
+            "node": "AI Recommend",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Check AI Output",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "AI Recommend": {
+      "main": [
+        [
+          {
+            "node": "Check AI Output",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Check AI Output": {
+      "main": [
+        [
+          {
             "node": "Save Analysis",
             "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "OpenAI Model (Recommend)": {
+      "ai_languageModel": [
+        [
+          {
+            "node": "AI Recommend",
+            "type": "ai_languageModel",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Recommend JSON Schema": {
+      "ai_outputParser": [
+        [
+          {
+            "node": "AI Recommend",
+            "type": "ai_outputParser",
             "index": 0
           }
         ]

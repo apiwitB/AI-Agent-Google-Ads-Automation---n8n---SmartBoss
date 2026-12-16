@@ -1,0 +1,216 @@
+{
+  "name": "Smartboss Ads 2.1 - W5 Error",
+  "nodes": [
+    {
+      "id": "70396108-c888-eac1-99d6-4f34609e9edf",
+      "name": "Error Trigger",
+      "type": "n8n-nodes-base.errorTrigger",
+      "typeVersion": 1,
+      "position": [
+        0,
+        300
+      ],
+      "parameters": {}
+    },
+    {
+      "id": "be2bbf2e-2721-d938-ce46-d846d4899e45",
+      "name": "Workflow Config",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        220,
+        300
+      ],
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "cfg0",
+              "name": "smartboss_base_url",
+              "value": "http://smartboss-web:8080",
+              "type": "string"
+            }
+          ]
+        },
+        "includeOtherFields": true,
+        "options": {}
+      }
+    },
+    {
+      "id": "7a9a9d2c-77d4-41fb-2c40-32bb7beacd12",
+      "name": "Format Error",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        440,
+        300
+      ],
+      "parameters": {
+        "jsCode": "const e = $('Error Trigger').first().json;\nconst wf = e.workflow?.name || 'workflow';\nconst node = e.execution?.lastNodeExecuted || e.trigger?.error?.node?.name || '-';\nconst message = String(e.execution?.error?.message || e.trigger?.error?.message || 'ไม่ทราบสาเหตุ').slice(0, 500);\n// sync ล้ม = workflow ชื่อ W1 Sync หรือ node ที่ล้มเป็นของงาน Sync (ไฟล์รวม)\nconst SYNC_NODES = new Set([\"Manual Run (Sync)\",\"Daily 06:00\",\"Sync Config\",\"Run Context\",\"Sync Enabled?\",\"Sync Disabled\",\"Fetch Account\",\"Map Account\",\"Send Account\",\"Fetch Campaign Daily\",\"Map Campaign Rows\",\"Send Campaign Rows\",\"Fetch Ad Group Daily\",\"Map Ad Group Rows\",\"Send Ad Group Rows\",\"Fetch Keyword Daily\",\"Map Keyword Rows\",\"Send Keyword Rows\",\"Fetch Search Terms Daily\",\"Map Search Term Rows\",\"Send Search Term Rows\",\"Fetch Ad Daily\",\"Map Ad Rows\",\"Send Ad Rows\",\"Summarize Sync\",\"Complete Sync\"]);\nreturn [{ json: { workflow: wf, node, message, is_sync: /W1 Sync/.test(wf) || SYNC_NODES.has(node), text: `⚠️ ${wf} ล้มเหลวที่ node \"${node}\"\\n${message}${e.execution?.id ? '\\nexecution ' + e.execution.id : ''}` } }];"
+      }
+    },
+    {
+      "id": "8967567b-961e-202a-9760-63ebe57ac162",
+      "name": "Sync Workflow?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        660,
+        300
+      ],
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "sy",
+              "leftValue": "={{ $json.is_sync }}",
+              "rightValue": true,
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      }
+    },
+    {
+      "id": "62c8301c-6916-bddf-03ab-30d7d5c9526d",
+      "name": "Mark Sync Failed",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.4,
+      "position": [
+        880,
+        180
+      ],
+      "parameters": {
+        "method": "POST",
+        "url": "={{ $('Workflow Config').first().json.smartboss_base_url }}/api/agent/ads/ingest/complete",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ platform: 'google', status: 'failed', error: $json.node + ': ' + $json.message }) }}",
+        "options": {}
+      },
+      "credentials": {
+        "httpHeaderAuth": {
+          "name": "Smartboss Ads API"
+        }
+      }
+    },
+    {
+      "id": "2585f1a1-c251-e975-f832-4a4b0077f7c5",
+      "name": "Post Error In Chat",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.4,
+      "position": [
+        880,
+        420
+      ],
+      "parameters": {
+        "method": "POST",
+        "url": "={{ $('Workflow Config').first().json.smartboss_base_url }}/api/agent/ads/messages",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ text: $json.text }) }}",
+        "options": {}
+      },
+      "credentials": {
+        "httpHeaderAuth": {
+          "name": "Smartboss Ads API"
+        }
+      }
+    },
+    {
+      "id": "b92146ab-9c8b-3a5c-bbfc-97e722b1ff8a",
+      "name": "Note Error",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        -40,
+        -60
+      ],
+      "parameters": {
+        "content": "## 🟧 W5 Error: แจ้งเมื่อ W1 / W3 / W4 ล้มเหลว\nตั้ง workflow นี้เป็น **Error Workflow** ใน Settings ของ W1, W3, W4 (หรือของไฟล์รวม All in one)\n- W1 Sync ล้ม → `/ingest/complete` status failed (เว็บบันทึกรอบที่ล้มและโพสต์ ⚠️ เข้าแชทเอง)\n- อื่นๆ → โพสต์ข้อความเข้าแชท (ชื่อ workflow, node, สาเหตุ)",
+        "width": 1120,
+        "height": 280,
+        "color": 2
+      }
+    }
+  ],
+  "connections": {
+    "Error Trigger": {
+      "main": [
+        [
+          {
+            "node": "Workflow Config",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Workflow Config": {
+      "main": [
+        [
+          {
+            "node": "Format Error",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Format Error": {
+      "main": [
+        [
+          {
+            "node": "Sync Workflow?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Sync Workflow?": {
+      "main": [
+        [
+          {
+            "node": "Mark Sync Failed",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Post Error In Chat",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1",
+    "timezone": "Asia/Bangkok"
+  },
+  "pinData": {},
+  "meta": {
+    "templateCredsSetupCompleted": false
+  },
+  "tags": []
+}

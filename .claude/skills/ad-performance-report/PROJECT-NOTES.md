@@ -9,7 +9,7 @@
 | Phase 1 Report Setup + GATE (ต้องมี spend และ conversion/revenue) | `workflows/code/ad-performance-analyze.js` (`gate`, `primary_kpi`) | ทำแล้ว ไม่ใช้ AI |
 | Phase 2 Core Metrics, Platform Breakdown, Benchmarks | ไฟล์เดียวกัน (`core_metrics`, `platform_breakdown`, `benchmarks`) | ทำแล้ว ไม่ใช้ AI |
 | Phase 3 Creative Performance | แทนด้วยระดับแคมเปญ/คีย์เวิร์ด/คำค้น (`campaigns`, `performers`, `keywords`, `search_terms`) เพราะยังไม่ได้ดึงข้อมูลระดับโฆษณา | ทำแล้วบางส่วน |
-| Phase 3 Recommendations, Phase 4 Executive Summary | `recommendations`, `executive_summary` ว่างไว้ ให้ขั้น AI เติมจาก `facts` และตัวเลขที่คิดแล้ว | ยังไม่ทำ |
+| Phase 3 Recommendations, Phase 4 Executive Summary | ขั้น AI Recommend: `workflows/code/ad-recommend.js` + `prompts/ad-recommend.md` (AI เขียน, โค้ดตรวจตัวเลข/ id ทิ้งข้อที่ไม่ผ่าน) ดู `docs/step1-ai-recommend.md` | ทำแล้ว (ยังไม่ได้ลองกับ OpenAI จริง) |
 | Recovery (ROAS < 1, ไม่มี conversion tracking, ไม่มีช่วงเทียบ, ข้อมูลไม่ครบ) | `flags` | ทำแล้ว |
 
 ## ต่างจาก skill ต้นฉบับ

@@ -1,0 +1,3184 @@
+{
+  "name": "Smartboss Ads 2.1 - All in one (Sync + Weekly AI + Execute)",
+  "nodes": [
+    {
+      "id": "3c2e3eb9-362e-8883-8162-2259506f65f8",
+      "name": "Manual Run (Sync)",
+      "type": "n8n-nodes-base.manualTrigger",
+      "typeVersion": 1,
+      "position": [
+        0,
+        320
+      ],
+      "parameters": {}
+    },
+    {
+      "id": "ac720ddc-b293-80e7-26c4-21ef20d4ca44",
+      "name": "Daily 06:00",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.2,
+      "position": [
+        0,
+        520
+      ],
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "triggerAtHour": 6
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "c7eedbfc-ab78-cca4-f01b-d0ff5ae685a0",
+      "name": "Sync Config",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        220,
+        420
+      ],
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "cfg0",
+              "name": "smartboss_base_url",
+              "value": "http://smartboss-web:8080",
+              "type": "string"
+            },
+            {
+              "id": "cfg1",
+              "name": "customer_id",
+              "value": "",
+              "type": "string"
+            },
+            {
+              "id": "cfg2",
+              "name": "login_customer_id",
+              "value": "",
+              "type": "string"
+            },
+            {
+              "id": "cfg3",
+              "name": "ads_api_version",
+              "value": "v26",
+              "type": "string"
+            },
+            {
+              "id": "cfg4",
+              "name": "sync_days",
+              "value": 35,
+              "type": "number"
+            },
+            {
+              "id": "cfg5",
+              "name": "enable_sync",
+              "value": true,
+              "type": "boolean"
+            }
+          ]
+        },
+        "includeOtherFields": true,
+        "options": {}
+      }
+    },
+    {
+      "id": "e21ec648-b426-f35e-ca8b-426aedc7e8c6",
+      "name": "Run Context",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        440,
+        420
+      ],
+      "parameters": {
+        "jsCode": "// ช่วงวันที่ (เวลาไทย นับถึงเมื่อวาน) · หน้าเปรียบเทียบต้องมีข้อมูลย้อนหลังอย่างน้อย 31 วัน\nconst cfg = $('Sync Config').first().json;\nconst customer_id = String(cfg.customer_id || '').replace(/-/g, '');\nif (!/^\\d{10}$/.test(customer_id)) throw new Error('ใส่ customer_id 10 หลักใน Workflow Config ก่อน');\nconst days = Math.max(31, Number(cfg.sync_days) || 35);\nconst today = $now.setZone('Asia/Bangkok').startOf('day');\nreturn [{ json: { customer_id, login_customer_id: String(cfg.login_customer_id || '').replace(/-/g, ''), sync_from: today.minus({ days }).toFormat('yyyy-MM-dd'), sync_to: today.minus({ days: 1 }).toFormat('yyyy-MM-dd'), started_at: $now.toISO() } }];"
+      }
+    },
+    {
+      "id": "6e7f2bff-42d9-0893-aee1-4794ae74e25f",
+      "name": "Sync Enabled?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        660,
+        420
+      ],
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "en",
+              "leftValue": "={{ $('Sync Config').first().json.enable_sync }}",
+              "rightValue": true,
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      }
+    },
+    {
+      "id": "7b1cc0ba-750c-02f1-cff0-d1cddad1a5c3",
+      "name": "Sync Disabled",
+      "type": "n8n-nodes-base.noOp",
+      "typeVersion": 1,
+      "position": [
+        880,
+        620
+      ],
+      "parameters": {}
+    },
+    {
+      "id": "52092e86-aec0-fe90-b96b-b59f474aeb3d",
+      "name": "Fetch Account",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.4,
+      "position": [
+        880,
+        240
+      ],
+      "parameters": {
+        "method": "POST",
+        "url": "=https://googleads.googleapis.com/{{ $('Sync Config').first().json.ads_api_version }}/customers/{{ $('Run Context').first().json.customer_id }}/googleAds:searchStream",
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "googleApi",
+        "sendHeaders": true,
+        "specifyHeaders": "json",
+        "jsonHeaders": "={{ JSON.stringify($('Run Context').first().json.login_customer_id ? { 'login-customer-id': $('Run Context').first().json.login_customer_id } : {}) }}",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ query: \"SELECT customer.id, customer.descriptive_name, customer.currency_code, customer.time_zone FROM customer\".replace('{FROM}', $('Run Context').first().json.sync_from).replace('{TO}', $('Run Context').first().json.sync_to) }) }}",
+        "options": {}
+      },
+      "alwaysOutputData": true,
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 3000
+    },
+    {
+      "id": "0757fab1-b8ce-92a9-34fa-8e3946d4d7d6",
+      "name": "Map Account",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1100,
+        240
+      ],
+      "parameters": {
+        "jsCode": "const r = $input.all().flatMap(i => i.json.results || [])[0];\nif (!r) throw new Error('อ่านข้อมูลบัญชีจาก Google Ads ไม่ได้');\nreturn [{ json: { accounts: [{ customer_id: String(r.customer.id), name: r.customer.descriptiveName || null, currency_code: r.customer.currencyCode || null, time_zone: r.customer.timeZone || null }] } }];"
+      }
+    },
+    {
+      "id": "8d9c0a0f-1926-9c53-9599-7362ee20828e",
+      "name": "Send Account",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.4,
+      "position": [
+        1320,
+        240
+      ],
+      "parameters": {
+        "method": "POST",
+        "url": "={{ $('Sync Config').first().json.smartboss_base_url }}/api/agent/ads/accounts",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify($json) }}",
+        "options": {}
+      },
+      "credentials": {
+        "httpHeaderAuth": {
+          "name": "Smartboss Ads API"
+        }
+      }
+    },
+    {
+      "id": "b47edae2-4736-7e33-024f-69b5eaa108ec",
+      "name": "Fetch Campaign Daily",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.4,
+      "position": [
+        1540,
+        240
+      ],
+      "parameters": {
+        "method": "POST",
+        "url": "=https://googleads.googleapis.com/{{ $('Sync Config').first().json.ads_api_version }}/customers/{{ $('Run Context').first().json.customer_id }}/googleAds:searchStream",
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "googleApi",
+        "sendHeaders": true,
+        "specifyHeaders": "json",
+        "jsonHeaders": "={{ JSON.stringify($('Run Context').first().json.login_customer_id ? { 'login-customer-id': $('Run Context').first().json.login_customer_id } : {}) }}",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ query: \"SELECT campaign.id, campaign.name, campaign.status, campaign.advertising_channel_type, campaign.primary_status, campaign.bidding_strategy_type, campaign.campaign_budget, campaign_budget.amount_micros, campaign_budget.reference_count, campaign_budget.explicitly_shared, segments.date, metrics.impressions, metrics.clicks, metrics.cost_micros, metrics.conversions, metrics.conversions_value, metrics.search_impression_share, metrics.search_budget_lost_impression_share, metrics.search_rank_lost_impression_share, metrics.top_impression_percentage, metrics.absolute_top_impression_percentage FROM campaign WHERE segments.date BETWEEN '{FROM}' AND '{TO}'\".replace('{FROM}', $('Run Context').first().json.sync_from).replace('{TO}', $('Run Context').first().json.sync_to) }) }}",
+        "options": {}
+      },
+      "alwaysOutputData": true,
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 3000,
+      "executeOnce": true
+    },
+    {
+      "id": "7a2584d1-6fb8-7f76-6c67-86e74aebb26c",
+      "name": "Map Campaign Rows",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1760,
+        240
+      ],
+      "parameters": {
+        "jsCode": "const cid = $('Run Context').first().json.customer_id;\nconst res = $input.all().flatMap(i => Array.isArray(i.json.results) ? i.json.results : []);\nconst n = v => (v === undefined || v === null ? 0 : Number(v));\nconst nn = v => (v === undefined || v === null ? null : Number(v));\nconst s = v => (v === undefined || v === null ? null : String(v));\nconst rows = res.map(r => ({\n    campaign_id: s(r.campaign?.id), name: s(r.campaign?.name), status: s(r.campaign?.status), channel_type: s(r.campaign?.advertisingChannelType),\n    primary_status: s(r.campaign?.primaryStatus), bidding_strategy_type: s(r.campaign?.biddingStrategyType),\n    budget_resource: s(r.campaign?.campaignBudget), budget_reference_count: nn(r.campaignBudget?.referenceCount), budget_explicitly_shared: r.campaignBudget?.explicitlyShared === true,\n    daily_budget_micros: nn(r.campaignBudget?.amountMicros), date: r.segments?.date,\n    impressions: n(r.metrics?.impressions), clicks: n(r.metrics?.clicks), cost_micros: n(r.metrics?.costMicros),\n    conversions: n(r.metrics?.conversions), conversions_value: n(r.metrics?.conversionsValue),\n    search_impr_share: nn(r.metrics?.searchImpressionShare), search_budget_lost_is: nn(r.metrics?.searchBudgetLostImpressionShare),\n    search_rank_lost_is: nn(r.metrics?.searchRankLostImpressionShare), top_impr_pct: nn(r.metrics?.topImpressionPercentage),\n    abs_top_impr_pct: nn(r.metrics?.absoluteTopImpressionPercentage)\n  }));\n// ส่งครั้งละไม่เกิน 5,000 แถว (ข้อจำกัดของ API)\nconst out = [];\nfor (let i = 0; i < rows.length; i += 5000) out.push({ json: { customer_id: cid, rows: rows.slice(i, i + 5000) } });\nreturn out.length ? out : [{ json: { customer_id: cid, rows: [] } }];"
+      }
+    },
+    {
+      "id": "6fb3f3c1-ea99-cc31-254e-8f2c057afa0c",
+      "name": "Send Campaign Rows",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.4,
+      "position": [
+        1980,
+        240
+      ],
+      "parameters": {
+        "method": "POST",
+        "url": "={{ $('Sync Config').first().json.smartboss_base_url }}/api/agent/ads/ingest/campaigns",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify($json) }}",
+        "options": {}
+      },
+      "credentials": {
+        "httpHeaderAuth": {
+          "name": "Smartboss Ads API"
+        }
+      }
+    },
+    {
+      "id": "3b877433-bc2b-9ad0-7204-bf60fd32c039",
+      "name": "Fetch Ad Group Daily",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.4,
+      "position": [
+        2200,
+        240
+      ],
+      "parameters": {
+        "method": "POST",
+        "url": "=https://googleads.googleapis.com/{{ $('Sync Config').first().json.ads_api_version }}/customers/{{ $('Run Context').first().json.customer_id }}/googleAds:searchStream",
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "googleApi",
+        "sendHeaders": true,
+        "specifyHeaders": "json",
+        "jsonHeaders": "={{ JSON.stringify($('Run Context').first().json.login_customer_id ? { 'login-customer-id': $('Run Context').first().json.login_customer_id } : {}) }}",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ query: \"SELECT ad_group.id, ad_group.name, ad_group.status, campaign.id, segments.date, metrics.impressions, metrics.clicks, metrics.cost_micros, metrics.conversions, metrics.conversions_value, metrics.top_impression_percentage, metrics.absolute_top_impression_percentage FROM ad_group WHERE segments.date BETWEEN '{FROM}' AND '{TO}'\".replace('{FROM}', $('Run Context').first().json.sync_from).replace('{TO}', $('Run Context').first().json.sync_to) }) }}",
+        "options": {}
+      },
+      "alwaysOutputData": true,
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 3000,
+      "executeOnce": true
+    },
+    {
+      "id": "1e22439b-fd92-6908-00cd-a69373eb2de1",
+      "name": "Map Ad Group Rows",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        2420,
+        240
+      ],
+      "parameters": {
+        "jsCode": "const cid = $('Run Context').first().json.customer_id;\nconst res = $input.all().flatMap(i => Array.isArray(i.json.results) ? i.json.results : []);\nconst n = v => (v === undefined || v === null ? 0 : Number(v));\nconst nn = v => (v === undefined || v === null ? null : Number(v));\nconst s = v => (v === undefined || v === null ? null : String(v));\nconst rows = res.map(r => ({\n    ad_group_id: s(r.adGroup?.id), campaign_id: s(r.campaign?.id), name: s(r.adGroup?.name), status: s(r.adGroup?.status), date: r.segments?.date,\n    impressions: n(r.metrics?.impressions), clicks: n(r.metrics?.clicks), cost_micros: n(r.metrics?.costMicros),\n    conversions: n(r.metrics?.conversions), conversions_value: n(r.metrics?.conversionsValue),\n    top_impr_pct: nn(r.metrics?.topImpressionPercentage), abs_top_impr_pct: nn(r.metrics?.absoluteTopImpressionPercentage)\n  }));\n// ส่งครั้งละไม่เกิน 5,000 แถว (ข้อจำกัดของ API)\nconst out = [];\nfor (let i = 0; i < rows.length; i += 5000) out.push({ json: { customer_id: cid, rows: rows.slice(i, i + 5000) } });\nreturn out.length ? out : [{ json: { customer_id: cid, rows: [] } }];"
+      }
+    },
+    {
+      "id": "fc2b747d-fd67-ae0d-a4db-b705799d204b",
+      "name": "Send Ad Group Rows",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.4,
+      "position": [
+        2640,
+        240
+      ],
+      "parameters": {
+        "method": "POST",
+        "url": "={{ $('Sync Config').first().json.smartboss_base_url }}/api/agent/ads/ingest/ad-groups",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify($json) }}",
+        "options": {}
+      },
+      "credentials": {
+        "httpHeaderAuth": {
+          "name": "Smartboss Ads API"
+        }
+      }
+    },
+    {
+      "id": "c9296f69-2435-4741-a354-1cec4519009c",
+      "name": "Fetch Keyword Daily",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.4,
+      "position": [
+        2860,
+        240
+      ],
+      "parameters": {
+        "method": "POST",
+        "url": "=https://googleads.googleapis.com/{{ $('Sync Config').first().json.ads_api_version }}/customers/{{ $('Run Context').first().json.customer_id }}/googleAds:searchStream",
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "googleApi",
+        "sendHeaders": true,
+        "specifyHeaders": "json",
+        "jsonHeaders": "={{ JSON.stringify($('Run Context').first().json.login_customer_id ? { 'login-customer-id': $('Run Context').first().json.login_customer_id } : {}) }}",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ query: \"SELECT ad_group_criterion.criterion_id, ad_group_criterion.keyword.text, ad_group_criterion.keyword.match_type, ad_group_criterion.status, ad_group.id, campaign.id, segments.date, metrics.impressions, metrics.clicks, metrics.cost_micros, metrics.conversions, metrics.conversions_value FROM keyword_view WHERE segments.date BETWEEN '{FROM}' AND '{TO}' AND metrics.impressions > 0\".replace('{FROM}', $('Run Context').first().json.sync_from).replace('{TO}', $('Run Context').first().json.sync_to) }) }}",
+        "options": {}
+      },
+      "alwaysOutputData": true,
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 3000,
+      "executeOnce": true
+    },
+    {
+      "id": "c2c8a061-7822-4b95-6fa7-57247c528ef6",
+      "name": "Map Keyword Rows",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        3080,
+        240
+      ],
+      "parameters": {
+        "jsCode": "const cid = $('Run Context').first().json.customer_id;\nconst res = $input.all().flatMap(i => Array.isArray(i.json.results) ? i.json.results : []);\nconst n = v => (v === undefined || v === null ? 0 : Number(v));\nconst nn = v => (v === undefined || v === null ? null : Number(v));\nconst s = v => (v === undefined || v === null ? null : String(v));\nconst rows = res.map(r => ({\n    criterion_id: s(r.adGroupCriterion?.criterionId), ad_group_id: s(r.adGroup?.id), campaign_id: s(r.campaign?.id),\n    text: s(r.adGroupCriterion?.keyword?.text), match_type: s(r.adGroupCriterion?.keyword?.matchType), status: s(r.adGroupCriterion?.status), date: r.segments?.date,\n    impressions: n(r.metrics?.impressions), clicks: n(r.metrics?.clicks), cost_micros: n(r.metrics?.costMicros),\n    conversions: n(r.metrics?.conversions), conversions_value: n(r.metrics?.conversionsValue)\n  }));\n// ส่งครั้งละไม่เกิน 5,000 แถว (ข้อจำกัดของ API)\nconst out = [];\nfor (let i = 0; i < rows.length; i += 5000) out.push({ json: { customer_id: cid, rows: rows.slice(i, i + 5000) } });\nreturn out.length ? out : [{ json: { customer_id: cid, rows: [] } }];"
+      }
+    },
+    {
+      "id": "dc15bba4-9e9b-5b33-9675-3954471daba3",
+      "name": "Send Keyword Rows",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.4,
+      "position": [
+        3300,
+        240
+      ],
+      "parameters": {
+        "method": "POST",
+        "url": "={{ $('Sync Config').first().json.smartboss_base_url }}/api/agent/ads/ingest/keywords",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify($json) }}",
+        "options": {}
+      },
+      "credentials": {
+        "httpHeaderAuth": {
+          "name": "Smartboss Ads API"
+        }
+      }
+    },
+    {
+      "id": "166eb7c4-b43c-1968-8afc-16cb66e3c75c",
+      "name": "Fetch Search Terms Daily",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.4,
+      "position": [
+        3520,
+        240
+      ],
+      "parameters": {
+        "method": "POST",
+        "url": "=https://googleads.googleapis.com/{{ $('Sync Config').first().json.ads_api_version }}/customers/{{ $('Run Context').first().json.customer_id }}/googleAds:searchStream",
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "googleApi",
+        "sendHeaders": true,
+        "specifyHeaders": "json",
+        "jsonHeaders": "={{ JSON.stringify($('Run Context').first().json.login_customer_id ? { 'login-customer-id': $('Run Context').first().json.login_customer_id } : {}) }}",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ query: \"SELECT search_term_view.search_term, ad_group.id, campaign.id, segments.date, metrics.impressions, metrics.clicks, metrics.cost_micros, metrics.conversions, metrics.conversions_value FROM search_term_view WHERE segments.date BETWEEN '{FROM}' AND '{TO}' AND metrics.impressions > 0\".replace('{FROM}', $('Run Context').first().json.sync_from).replace('{TO}', $('Run Context').first().json.sync_to) }) }}",
+        "options": {}
+      },
+      "alwaysOutputData": true,
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 3000,
+      "executeOnce": true
+    },
+    {
+      "id": "e5b3fe35-d17b-69da-045c-3abdb4575983",
+      "name": "Map Search Term Rows",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        3740,
+        240
+      ],
+      "parameters": {
+        "jsCode": "const cid = $('Run Context').first().json.customer_id;\nconst res = $input.all().flatMap(i => Array.isArray(i.json.results) ? i.json.results : []);\nconst n = v => (v === undefined || v === null ? 0 : Number(v));\nconst nn = v => (v === undefined || v === null ? null : Number(v));\nconst s = v => (v === undefined || v === null ? null : String(v));\nconst rows = res.map(r => ({\n    search_term: s(r.searchTermView?.searchTerm), ad_group_id: s(r.adGroup?.id), campaign_id: s(r.campaign?.id), date: r.segments?.date,\n    impressions: n(r.metrics?.impressions), clicks: n(r.metrics?.clicks), cost_micros: n(r.metrics?.costMicros),\n    conversions: n(r.metrics?.conversions), conversions_value: n(r.metrics?.conversionsValue)\n  }));\n// ส่งครั้งละไม่เกิน 5,000 แถว (ข้อจำกัดของ API)\nconst out = [];\nfor (let i = 0; i < rows.length; i += 5000) out.push({ json: { customer_id: cid, rows: rows.slice(i, i + 5000) } });\nreturn out.length ? out : [{ json: { customer_id: cid, rows: [] } }];"
+      }
+    },
+    {
+      "id": "1f7e96b3-486e-e3af-424b-e29e2ad6e101",
+      "name": "Send Search Term Rows",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.4,
+      "position": [
+        3960,
+        240
+      ],
+      "parameters": {
+        "method": "POST",
+        "url": "={{ $('Sync Config').first().json.smartboss_base_url }}/api/agent/ads/ingest/search-terms",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify($json) }}",
+        "options": {}
+      },
+      "credentials": {
+        "httpHeaderAuth": {
+          "name": "Smartboss Ads API"
+        }
+      }
+    },
+    {
+      "id": "c01b2cd5-223d-ee41-c85e-e8984f8c253d",
+      "name": "Fetch Ad Daily",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.4,
+      "position": [
+        4180,
+        240
+      ],
+      "parameters": {
+        "method": "POST",
+        "url": "=https://googleads.googleapis.com/{{ $('Sync Config').first().json.ads_api_version }}/customers/{{ $('Run Context').first().json.customer_id }}/googleAds:searchStream",
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "googleApi",
+        "sendHeaders": true,
+        "specifyHeaders": "json",
+        "jsonHeaders": "={{ JSON.stringify($('Run Context').first().json.login_customer_id ? { 'login-customer-id': $('Run Context').first().json.login_customer_id } : {}) }}",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ query: \"SELECT ad_group_ad.ad.id, ad_group_ad.ad.name, ad_group_ad.ad.type, ad_group_ad.ad.final_urls, ad_group_ad.ad.responsive_search_ad.headlines, ad_group_ad.status, ad_group.id, campaign.id, segments.date, metrics.impressions, metrics.clicks, metrics.cost_micros, metrics.conversions, metrics.conversions_value FROM ad_group_ad WHERE segments.date BETWEEN '{FROM}' AND '{TO}' AND metrics.impressions > 0\".replace('{FROM}', $('Run Context').first().json.sync_from).replace('{TO}', $('Run Context').first().json.sync_to) }) }}",
+        "options": {}
+      },
+      "alwaysOutputData": true,
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 3000,
+      "executeOnce": true
+    },
+    {
+      "id": "db68b0c8-01ac-150c-4d01-50919b38ff37",
+      "name": "Map Ad Rows",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        4400,
+        240
+      ],
+      "parameters": {
+        "jsCode": "const cid = $('Run Context').first().json.customer_id;\nconst res = $input.all().flatMap(i => Array.isArray(i.json.results) ? i.json.results : []);\nconst n = v => (v === undefined || v === null ? 0 : Number(v));\nconst nn = v => (v === undefined || v === null ? null : Number(v));\nconst s = v => (v === undefined || v === null ? null : String(v));\nconst rows = res.map(r => ({\n    ad_id: s(r.adGroupAd?.ad?.id), ad_group_id: s(r.adGroup?.id), campaign_id: s(r.campaign?.id),\n    name: s(r.adGroupAd?.ad?.name) || (r.adGroupAd?.ad?.responsiveSearchAd?.headlines || []).slice(0, 2).map(h => h.text).join(' | ') || null,\n    ad_type: s(r.adGroupAd?.ad?.type), status: s(r.adGroupAd?.status), final_url: s((r.adGroupAd?.ad?.finalUrls || [])[0]), date: r.segments?.date,\n    impressions: n(r.metrics?.impressions), clicks: n(r.metrics?.clicks), cost_micros: n(r.metrics?.costMicros),\n    conversions: n(r.metrics?.conversions), conversions_value: n(r.metrics?.conversionsValue)\n  }));\n// ส่งครั้งละไม่เกิน 5,000 แถว (ข้อจำกัดของ API)\nconst out = [];\nfor (let i = 0; i < rows.length; i += 5000) out.push({ json: { customer_id: cid, rows: rows.slice(i, i + 5000) } });\nreturn out.length ? out : [{ json: { customer_id: cid, rows: [] } }];"
+      }
+    },
+    {
+      "id": "0a364912-fc52-1218-04e1-2184eab58204",
+      "name": "Send Ad Rows",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.4,
+      "position": [
+        4620,
+        240
+      ],
+      "parameters": {
+        "method": "POST",
+        "url": "={{ $('Sync Config').first().json.smartboss_base_url }}/api/agent/ads/ingest/ads",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify($json) }}",
+        "options": {}
+      },
+      "credentials": {
+        "httpHeaderAuth": {
+          "name": "Smartboss Ads API"
+        }
+      }
+    },
+    {
+      "id": "adcd6784-da7d-6267-d6d4-a04230e2bed8",
+      "name": "Summarize Sync",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        4840,
+        240
+      ],
+      "parameters": {
+        "jsCode": "const ctx = $('Run Context').first().json;\nconst count = name => $(name).all().reduce((sum, i) => sum + (i.json.rows || []).length, 0);\nconst rows = ['Map Campaign Rows', 'Map Ad Group Rows', 'Map Keyword Rows', 'Map Search Term Rows', 'Map Ad Rows'].reduce((sum, n) => sum + count(n), 0);\nreturn [{ json: { platform: 'google', customer_id: ctx.customer_id, from: ctx.sync_from, to: ctx.sync_to, status: 'success', rows_upserted: rows, duration_ms: Date.now() - Date.parse(ctx.started_at) } }];"
+      },
+      "executeOnce": true
+    },
+    {
+      "id": "e2e6a84c-9aa8-815a-ce03-306f1b51e354",
+      "name": "Complete Sync",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.4,
+      "position": [
+        5060,
+        240
+      ],
+      "parameters": {
+        "method": "POST",
+        "url": "={{ $('Sync Config').first().json.smartboss_base_url }}/api/agent/ads/ingest/complete",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify($json) }}",
+        "options": {}
+      },
+      "credentials": {
+        "httpHeaderAuth": {
+          "name": "Smartboss Ads API"
+        }
+      }
+    },
+    {
+      "id": "a04fdebe-b812-3564-0b8a-58fa4908f0c6",
+      "name": "Note Config (Sync)",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        -40,
+        0
+      ],
+      "parameters": {
+        "content": "## ⚙️ ตั้งค่า W1 Sync\n- **customer_id** เลขบัญชี 10 หลัก (ห้ามว่าง) · **login_customer_id** ใส่เมื่อเข้าผ่าน MCC\n- **smartboss_base_url** = `http://smartboss-web:8080` (เว็บ workflows 2.1)\n- **sync_days** ย้อนหลังที่ดึง (ขั้นต่ำ 31 เพราะหน้าเปรียบเทียบใช้ 30 วัน + วันล่าสุด) · ดึงซ้ำได้ (upsert)\n- **enable_sync** = false เพื่อหยุดงานนี้ (อย่าใช้ปิด node แทน)",
+        "width": 680,
+        "height": 260,
+        "color": 4
+      }
+    },
+    {
+      "id": "8117c8f9-0b6c-cfef-74a2-e77b6ae4a236",
+      "name": "Note Sync Row",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        860,
+        0
+      ],
+      "parameters": {
+        "content": "## 🟦 W1 Sync: อ่าน Google Ads อย่างเดียว → เว็บ workflows 2.1 (Postgres) · ไม่มี AI · ไม่มี mutate\naccounts → campaigns → ad-groups → keywords → search-terms → ads (โฆษณา) → **/ingest/complete** · พอเรียก complete เว็บจะเทียบวันล่าสุดกับค่าเฉลี่ย 7/14/30 วัน แล้วโพสต์แจ้งเตือนเข้าแชทเอง (ไม่ต้องมี workflow เปรียบเทียบแยก)\nถ้า Google ตอบ error workflow หยุดตรงนั้น → W5 Error ตั้ง sync failed และแจ้งแชท · credential: Google (googleApi) + Smartboss Ads API (Header Auth)",
+        "width": 4420,
+        "height": 220,
+        "color": 5
+      }
+    },
+    {
+      "id": "7e3ba452-715d-7178-bc72-a0622da84ba2",
+      "name": "Manual Run (AI)",
+      "type": "n8n-nodes-base.manualTrigger",
+      "typeVersion": 1,
+      "position": [
+        0,
+        1860
+      ],
+      "parameters": {}
+    },
+    {
+      "id": "dc208a00-176f-b602-444b-636ba1b26dd7",
+      "name": "Weekly Monday 08:00",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.2,
+      "position": [
+        0,
+        2060
+      ],
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "field": "weeks",
+              "weeksInterval": 1,
+              "triggerAtDay": [
+                1
+              ],
+              "triggerAtHour": 8
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "f0ffc637-a537-c362-d0bf-7ab933f1e449",
+      "name": "AI Config",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        220,
+        1960
+      ],
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "cfg0",
+              "name": "smartboss_base_url",
+              "value": "http://smartboss-web:8080",
+              "type": "string"
+            },
+            {
+              "id": "cfg1",
+              "name": "customer_id",
+              "value": "",
+              "type": "string"
+            },
+            {
+              "id": "cfg2",
+              "name": "login_customer_id",
+              "value": "",
+              "type": "string"
+            },
+            {
+              "id": "cfg3",
+              "name": "ads_api_version",
+              "value": "v26",
+              "type": "string"
+            },
+            {
+              "id": "cfg4",
+              "name": "analysis_days",
+              "value": 30,
+              "type": "number"
+            },
+            {
+              "id": "cfg5",
+              "name": "enable_ai",
+              "value": true,
+              "type": "boolean"
+            },
+            {
+              "id": "cfg6",
+              "name": "max_revisions",
+              "value": 2,
+              "type": "number"
+            },
+            {
+              "id": "cfg7",
+              "name": "star_score",
+              "value": 80,
+              "type": "number"
+            },
+            {
+              "id": "cfg8",
+              "name": "min_score",
+              "value": 50,
+              "type": "number"
+            },
+            {
+              "id": "cfg9",
+              "name": "max_change_pct",
+              "value": 30,
+              "type": "number"
+            },
+            {
+              "id": "cfg10",
+              "name": "min_clicks",
+              "value": 30,
+              "type": "number"
+            },
+            {
+              "id": "cfg11",
+              "name": "max_cards",
+              "value": 10,
+              "type": "number"
+            },
+            {
+              "id": "cfg12",
+              "name": "google_write_mode",
+              "value": "simulate",
+              "type": "string"
+            }
+          ]
+        },
+        "includeOtherFields": true,
+        "options": {}
+      }
+    },
+    {
+      "id": "4d1a29dc-7147-c8ec-ef7f-f90c34ca4bfd",
+      "name": "Get Report",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.4,
+      "position": [
+        440,
+        1960
+      ],
+      "parameters": {
+        "method": "GET",
+        "url": "={{ $('AI Config').first().json.smartboss_base_url }}/api/agent/ads/report?customer_id={{ String($('AI Config').first().json.customer_id).replace(/-/g, '') }}&from={{ $now.setZone('Asia/Bangkok').minus({ days: $('AI Config').first().json.analysis_days }).toFormat('yyyy-MM-dd') }}&to={{ $now.setZone('Asia/Bangkok').minus({ days: 1 }).toFormat('yyyy-MM-dd') }}&compare=previous",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "options": {}
+      },
+      "credentials": {
+        "httpHeaderAuth": {
+          "name": "Smartboss Ads API"
+        }
+      }
+    },
+    {
+      "id": "301f9a19-d6f6-110d-da7a-f7ceb840cc6d",
+      "name": "Get Compare",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.4,
+      "position": [
+        660,
+        1960
+      ],
+      "parameters": {
+        "method": "GET",
+        "url": "={{ $('AI Config').first().json.smartboss_base_url }}/api/agent/ads/compare?platform=google&customer_id={{ String($('AI Config').first().json.customer_id).replace(/-/g, '') }}",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "options": {}
+      },
+      "credentials": {
+        "httpHeaderAuth": {
+          "name": "Smartboss Ads API"
+        }
+      }
+    },
+    {
+      "id": "858618d7-27f0-15bd-55aa-81dfa649399f",
+      "name": "Build AI Input",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        880,
+        1960
+      ],
+      "parameters": {
+        "jsCode": "// โค้ดสร้างจาก workflows-2.1/code/w3-proposals.js ด้วย workflows-2.1/build.js ห้ามแก้ตรงนี้ ให้แก้ที่ไฟล์ต้นทางแล้ว build ใหม่\n// W3 Weekly AI — โค้ดส่วนที่ไม่ใช้ AI (ใช้ใน Code node ของ W3 และทดสอบด้วย workflows-2.1/test-workflows.js)\n//   buildAiInput(report, compare, cfg)       → ข้อมูลย่อที่ส่งให้ AI + ดัชนีไว้ตรวจ\n//   checkProposals(input, proposals, reviews, cfg) → การ์ดที่ส่งได้ / ทิ้ง (คะแนนต่ำ) / ปฏิเสธ (ผิดกฎ) พร้อมเหตุผล\n// หลักการ: AI เสนอได้แค่ \"จะทำอะไรกับอะไร\" ค่าเดิม (before) และตัวเลขทั้งหมดมาจากข้อมูลจริง ไม่เชื่อตัวเลขจาก AI\n// คะแนน ≥ star_score = การ์ด ⭐ แนะนำ · ≥ min_score = การ์ดปกติ · ต่ำกว่า = ไม่ส่งการ์ด (ทุกใบยังต้องกดอนุมัติ ไม่มีการปรับเอง)\n'use strict';\n\n// ทุกระดับ: แคมเปญ (งบ / หยุด) · กลุ่มโฆษณา (หยุด) · คีย์เวิร์ด (หยุด / คำเชิงลบ) · โฆษณา (หยุด)\nconst ALLOWED_TYPES = ['set_campaign_budget', 'pause_campaign', 'pause_ad_group', 'pause_keyword', 'add_negative_keywords', 'pause_ad'];\nconst LEVEL_OF = { set_campaign_budget: 'campaign', pause_campaign: 'campaign', pause_ad_group: 'ad_group', pause_keyword: 'keyword', add_negative_keywords: 'keyword', pause_ad: 'ad' };\nconst r2 = v => (v === null || v === undefined || !isFinite(v) ? null : Math.round(Number(v) * 100) / 100);\nconst isId = v => /^\\d+$/.test(String(v ?? ''));\nconst DEFAULTS = { max_change_pct: 30, big_change_pct: 20, min_clicks: 30, star_score: 80, min_score: 50, max_negatives: 10, max_cards: 10, top_campaigns: 20, top_keywords: 40, top_terms: 30, top_ad_groups: 40, top_ads: 40 };\n\nfunction buildAiInput(report, compare, cfg = {}) {\n  const C = { ...DEFAULTS, ...cfg };\n  // ค่าเฉลี่ยต่อวันของ 7 วันก่อนวันล่าสุด (จาก /compare) ไว้ดูว่าช่วงหลังดีขึ้นหรือแย่ลงจากภาพ 28 วัน\n  const w7 = new Map((compare?.campaigns || []).map(x => [String(x.campaign_id), (x.windows || []).find(w => w.days === 7)]));\n  const last7 = id => { const w = w7.get(String(id)); return w && w.avg && w.avg.days_with_data ? { cost: r2(w.avg.cost), conversions: r2(w.avg.conversions), cpa: r2(w.avg.cpa), days_with_data: w.avg.days_with_data } : null; };\n  const campaigns = (report.campaigns || []).filter(c => c.status !== 'REMOVED').slice(0, C.top_campaigns).map(c => ({\n    campaign_id: String(c.campaign_id), name: c.name, status: c.status, channel_type: c.channel_type || null, bidding: c.bidding_strategy_type || null,\n    daily_budget: r2(c.daily_budget), cost: r2(c.cost), clicks: c.clicks, conversions: r2(c.conversions), cpa: r2(c.cpa),\n    ctr_pct: c.ctr === null || c.ctr === undefined ? null : r2(c.ctr * 100),\n    budget_lost_is_pct: c.search_budget_lost_is === null || c.search_budget_lost_is === undefined ? null : r2(c.search_budget_lost_is * 100),\n    shared_budget: !!c.budget_shared, has_budget_resource: !!c.budget_resource,\n    last_7d_avg_per_day: last7(c.campaign_id)\n  }));\n  const enabledAg = {}, enabledAds = {};\n  for (const g of report.ad_groups || []) if (String(g.status || 'ENABLED') === 'ENABLED') enabledAg[g.campaign_id] = (enabledAg[g.campaign_id] || 0) + 1;\n  for (const a of report.ads || []) if (String(a.status || 'ENABLED') === 'ENABLED') enabledAds[a.ad_group_id] = (enabledAds[a.ad_group_id] || 0) + 1;\n  for (const c of campaigns) c.enabled_ad_groups = enabledAg[c.campaign_id] || 0;\n  const ctrPct = v => v === null || v === undefined ? null : r2(v * 100);\n  const ad_groups = (report.ad_groups || []).filter(g => String(g.status || 'ENABLED') === 'ENABLED').slice(0, C.top_ad_groups).map(g => ({\n    ad_group_id: String(g.ad_group_id), campaign_id: String(g.campaign_id), name: g.name, cost: r2(g.cost), clicks: g.clicks, conversions: r2(g.conversions), cpa: r2(g.cpa), ctr_pct: ctrPct(g.ctr),\n    enabled_ads: enabledAds[g.ad_group_id] || 0\n  }));\n  const ads = (report.ads || []).filter(a => String(a.status || 'ENABLED') === 'ENABLED').slice(0, C.top_ads).map(a => ({\n    ad_id: String(a.ad_id), ad_group_id: String(a.ad_group_id), campaign_id: a.campaign_id ? String(a.campaign_id) : null, name: a.name, cost: r2(a.cost), clicks: a.clicks, conversions: r2(a.conversions), cpa: r2(a.cpa), ctr_pct: ctrPct(a.ctr)\n  }));\n  const keywords = (report.keywords || []).filter(k => String(k.status || 'ENABLED') === 'ENABLED').slice(0, C.top_keywords).map(k => ({\n    criterion_id: String(k.criterion_id), ad_group_id: String(k.ad_group_id), campaign_id: k.campaign_id ? String(k.campaign_id) : null,\n    text: k.text, match_type: k.match_type, cost: r2(k.cost), clicks: k.clicks, conversions: r2(k.conversions), cpa: r2(k.cpa)\n  }));\n  const search_terms = (report.wasted_search_terms || []).slice(0, C.top_terms).map(t => ({\n    search_term: t.search_term, campaign_id: t.campaign_id ? String(t.campaign_id) : null, ad_group_id: t.ad_group_id ? String(t.ad_group_id) : null,\n    cost: r2(t.cost), clicks: t.clicks, conversions: r2(t.conversions)\n  }));\n  const trend = compare && compare.date ? {\n    date: compare.date,\n    today: { cost: r2(compare.totals.cost), conversions: r2(compare.totals.conversions), cpa: r2(compare.totals.cpa) },\n    change_pct: Object.fromEntries((compare.windows || []).map(w => [`avg_${w.days}d`, { cost: w.change_pct.cost, conversions: w.change_pct.conversions, cpa: w.change_pct.cpa }])),\n    alerts: (compare.alerts || []).slice(0, 8).map(a => a.message)\n  } : null;\n  const t = report.totals || {};\n  const ai_input = {\n    period: report.period, totals: { cost: r2(t.cost), clicks: t.clicks, conversions: r2(t.conversions), cpa: r2(t.cpa),\n      change_vs_previous_pct: t.change_pct ? { cost: r2(t.change_pct.cost), conversions: r2(t.change_pct.conversions), cpa: r2(t.change_pct.cpa) } : null },\n    campaigns, ad_groups, keywords, ads, search_terms, trend,\n    rules: { allowed_types: ALLOWED_TYPES, max_change_pct: C.max_change_pct, max_negatives_per_card: C.max_negatives, currency: 'THB' }\n  };\n  const skip_reason = !campaigns.length ? 'ไม่มีข้อมูลแคมเปญในช่วงนี้ (รัน W1 Sync ก่อน)' : null;\n  // resource ของงบไม่ส่งให้ AI (ไม่จำเป็นต่อการตัดสินใจ) แต่เก็บไว้สร้างคำสั่งตรวจกับ Google\n  const budget_resources = Object.fromEntries((report.campaigns || []).filter(c => c.budget_resource).map(c => [String(c.campaign_id), c.budget_resource]));\n  return { ai_input, budget_resources, skip_reason, customer_id: report.account?.customer_id ? String(report.account.customer_id).replace(/-/g, '') : null };\n}\n\n// ตัวเลขทุกตัวในเหตุผลต้องมาจากข้อมูล (กฎเหล็กข้อ 6) · ยอมให้ปัดเศษ 0–2 ตำแหน่ง และจำนวนเต็มเล็ก ≤ 31 (เช่น 7 วัน, 3 คำ)\nfunction numbersIn(text) {\n  return (String(text).match(/\\d[\\d,]*(?:\\.\\d+)?/g) || []).map(s => Number(s.replace(/,/g, ''))).filter(n => isFinite(n));\n}\nfunction allowedNumbers(values) {\n  const set = new Set();\n  for (const v of values) {\n    if (v === null || v === undefined || !isFinite(v)) continue;\n    const n = Math.abs(Number(v));\n    for (const d of [0, 1, 2]) set.add(Math.round(n * 10 ** d) / 10 ** d);\n  }\n  return set;\n}\nconst numberOk = (n, set) => (Number.isInteger(n) && n <= 31) || set.has(n) || set.has(Math.round(n)) || set.has(Math.round(n * 10) / 10);\n\n// แหล่งอ้างอิงที่ AI เลือกได้ (references[].source) · ค่าจริงโค้ดเติมจากข้อมูลเอง AI ใส่ตัวเลขเองไม่ได้\n// [label, หน่วย, (ctx) => ค่า] · ctx = { c: แคมเปญ, k: คีย์เวิร์ด, terms: คำค้นที่เลือก, t: ทั้งบัญชี, days }\n// [label, หน่วย, (ctx) => ค่า, ช่วง] · ช่วง: period = \"ใน N วัน\", last7 = \"เฉลี่ยต่อวัน ช่วง 7 วันล่าสุด\", prev = \"เทียบ N วันก่อนหน้า\", now = ค่าปัจจุบัน\n// ประโยคที่แสดง = label + ค่า + ช่วง เช่น \"ค่าใช้จ่ายคีย์เวิร์ด 338.91 บาท ใน 30 วัน\"\nconst REF_SOURCES = {\n  'campaign.cost': ['ค่าใช้จ่ายแคมเปญ', 'baht', x => x.c.cost, 'period'],\n  'campaign.clicks': ['แคมเปญถูกคลิก', 'times', x => x.c.clicks, 'period'],\n  'campaign.conversions': ['แคมเปญได้ลูกค้า (conversion)', 'n2', x => x.c.conversions, 'period'],\n  'campaign.cpa': ['ต้นทุนต่อลูกค้า (CPA) ของแคมเปญ', 'baht', x => x.c.cpa, 'period'],\n  'campaign.ctr_pct': ['อัตราคนเห็นแล้วกด (CTR) ของแคมเปญ', 'pct', x => x.c.ctr_pct, 'period'],\n  'campaign.daily_budget': ['งบรายวันของแคมเปญตอนนี้', 'baht', x => x.c.daily_budget, 'now'],\n  'campaign.budget_lost_is_pct': ['โฆษณาไม่ได้แสดงเพราะงบรายวันหมด', 'pct', x => x.c.budget_lost_is_pct, 'period'],\n  'campaign.last_7d.cost': ['ค่าใช้จ่ายแคมเปญ', 'baht', x => x.c.last_7d_avg_per_day?.cost, 'last7'],\n  'campaign.last_7d.conversions': ['แคมเปญได้ลูกค้า (conversion)', 'n2', x => x.c.last_7d_avg_per_day?.conversions, 'last7'],\n  'campaign.last_7d.cpa': ['ต้นทุนต่อลูกค้า (CPA) ของแคมเปญ', 'baht', x => x.c.last_7d_avg_per_day?.cpa, 'last7cpa'],\n  'account.cost': ['ค่าใช้จ่ายทั้งบัญชี', 'baht', x => x.t.cost, 'period'],\n  'account.conversions': ['ทั้งบัญชีได้ลูกค้า (conversion)', 'n2', x => x.t.conversions, 'period'],\n  'account.cpa': ['ต้นทุนต่อลูกค้า (CPA) เฉลี่ยทั้งบัญชี', 'baht', x => x.t.cpa, 'period'],\n  'account.change.cpa': ['CPA ทั้งบัญชีเปลี่ยนไป', 'chg', x => x.t.change_vs_previous_pct?.cpa, 'prev'],\n  'account.change.conversions': ['ลูกค้าทั้งบัญชีเปลี่ยนไป', 'chg', x => x.t.change_vs_previous_pct?.conversions, 'prev'],\n  'keyword.cost': ['ค่าใช้จ่ายคีย์เวิร์ด', 'baht', x => x.k?.cost, 'period'],\n  'keyword.clicks': ['คีย์เวิร์ดถูกคลิก', 'times', x => x.k?.clicks, 'period'],\n  'keyword.conversions': ['คีย์เวิร์ดได้ลูกค้า (conversion)', 'n2', x => x.k?.conversions, 'period'],\n  'keyword.cpa': ['ต้นทุนต่อลูกค้า (CPA) ของคีย์เวิร์ด', 'baht', x => x.k?.cpa, 'period'],\n  'ad_group.cost': ['ค่าใช้จ่ายกลุ่มโฆษณา', 'baht', x => x.g?.cost, 'period'],\n  'ad_group.clicks': ['กลุ่มโฆษณาถูกคลิก', 'times', x => x.g?.clicks, 'period'],\n  'ad_group.conversions': ['กลุ่มโฆษณาได้ลูกค้า (conversion)', 'n2', x => x.g?.conversions, 'period'],\n  'ad_group.cpa': ['ต้นทุนต่อลูกค้า (CPA) ของกลุ่มโฆษณา', 'baht', x => x.g?.cpa, 'period'],\n  'ad_group.ctr_pct': ['อัตราคนเห็นแล้วกด (CTR) ของกลุ่มโฆษณา', 'pct', x => x.g?.ctr_pct, 'period'],\n  'ad.cost': ['ค่าใช้จ่ายโฆษณาชิ้นนี้', 'baht', x => x.a?.cost, 'period'],\n  'ad.clicks': ['โฆษณาชิ้นนี้ถูกคลิก', 'times', x => x.a?.clicks, 'period'],\n  'ad.conversions': ['โฆษณาชิ้นนี้ได้ลูกค้า (conversion)', 'n2', x => x.a?.conversions, 'period'],\n  'ad.cpa': ['ต้นทุนต่อลูกค้า (CPA) ของโฆษณาชิ้นนี้', 'baht', x => x.a?.cpa, 'period'],\n  'ad.ctr_pct': ['อัตราคนเห็นแล้วกด (CTR) ของโฆษณาชิ้นนี้', 'pct', x => x.a?.ctr_pct, 'period'],\n  'search_terms.cost': ['คำค้นที่จะกันใช้เงินรวม', 'baht', x => x.terms && x.terms.reduce((s, t) => s + (t.cost || 0), 0), 'period'],\n  'search_terms.clicks': ['คำค้นที่จะกันถูกคลิกรวม', 'times', x => x.terms && x.terms.reduce((s, t) => s + (t.clicks || 0), 0), 'period'],\n  'search_terms.conversions': ['คำค้นที่จะกันได้ลูกค้ารวม', 'n2', x => x.terms && x.terms.reduce((s, t) => s + (t.conversions || 0), 0), 'period']\n};\nconst PERIOD_TH = { period: 'ใน {d} วัน', last7: 'ต่อวัน (เฉลี่ย 7 วันล่าสุด)', last7cpa: 'ช่วง 7 วันล่าสุด', prev: 'เทียบกับ {d} วันก่อนหน้า', now: '' };\nconst fmtRef = (unit, v) => {\n  const n = Number(v);\n  if (unit === 'baht') return '฿' + n.toLocaleString('en-US', { maximumFractionDigits: 2 });\n  if (unit === 'pct') return r2(n) + '%';\n  if (unit === 'chg') return (n > 0 ? '+' : '') + r2(n) + '%';\n  if (unit === 'times') return n.toLocaleString('en-US', { maximumFractionDigits: 0 }) + ' ครั้ง';\n  return n.toLocaleString('en-US', { maximumFractionDigits: 2 });\n};\nfunction resolveRefs(list, ctx) {\n  const out = [], seen = new Set();\n  for (const r of Array.isArray(list) ? list : []) {\n    const src = String(typeof r === 'string' ? r : r?.source || '');\n    const def = REF_SOURCES[src];\n    if (!def || seen.has(src)) continue;\n    const v = def[2](ctx);\n    if (v === null || v === undefined || !isFinite(v)) continue;\n    seen.add(src);\n    const text = fmtRef(def[1], v), period_th = PERIOD_TH[def[3]].replace('{d}', ctx.days);\n    out.push({ source: src, label: def[0], value: r2(v), text, period_th, sentence: [def[0], text, period_th].filter(Boolean).join(' ') });\n  }\n  return out;\n}\nconst periodDays = p => p && p.from && p.to ? Math.round((Date.parse(p.to) - Date.parse(p.from)) / 864e5) + 1 : '?';\n\nfunction checkProposals(input, proposals, reviews, cfg = {}) {\n  const C = { ...DEFAULTS, ...cfg };\n  const data = input.ai_input;\n  const cid = String(input.customer_id || '').replace(/-/g, '');\n  const camp = new Map(data.campaigns.map(c => [c.campaign_id, c]));\n  const kw = new Map(data.keywords.map(k => [k.ad_group_id + '~' + k.criterion_id, k]));\n  const agMap = new Map((data.ad_groups || []).map(g => [g.ad_group_id, g]));\n  const adMap = new Map((data.ads || []).map(a => [a.ad_group_id + '~' + a.ad_id, a]));\n  const enabledCampaigns = data.campaigns.filter(c => String(c.status || 'ENABLED') === 'ENABLED').length;\n  const reviewOf = new Map((reviews || []).map(r => [Number(r.index), r]));\n  const t = data.totals || {}, days = periodDays(data.period);\n  const tc = t.change_vs_previous_pct || {};\n  const tr = data.trend || {};\n  const accountNums = [t.cost, t.clicks, t.conversions, t.cpa, tc.cost, tc.conversions, tc.cpa, tr.today?.cost, tr.today?.conversions, tr.today?.cpa,\n    ...Object.values(tr.change_pct || {}).flatMap(o => [o.cost, o.conversions, o.cpa])];\n  const cards = [], discarded = [], rejected = [], seen = new Set();\n\n  (proposals || []).forEach((p, index) => {\n    const reject = why => rejected.push({ index, type: p && p.type, reason: why });\n    if (!p || typeof p !== 'object') return reject('ไม่ใช่ object');\n    if (!ALLOWED_TYPES.includes(p.type)) return reject(`ชนิด ${p.type} ไม่อยู่ในรายการที่อนุญาต`);\n    const reason = String(p.reason_th || '').trim();\n    const plan = String(p.plan_th || '').trim();\n    if (plan.length < 10) return reject('ไม่มีแผน (plan_th) ภาษาไทย');\n    if (reason.length < 10) return reject('ไม่มีเหตุผลภาษาไทย');\n    const c = camp.get(String(p.campaign_id || ''));\n    if (!c) return reject(`ไม่พบแคมเปญ ${p.campaign_id} ในข้อมูล`);\n\n    const l7 = c.last_7d_avg_per_day || {};\n    let card, target, k = null, terms = null, g = null, ad = null, changePct = 0, nums = [...accountNums, c.cost, c.clicks, c.conversions, c.cpa, c.daily_budget, c.ctr_pct, c.budget_lost_is_pct, l7.cost, l7.conversions, l7.cpa];\n    if (p.type === 'set_campaign_budget') {\n      if (!c.has_budget_resource) return reject('ไม่มี resource ของงบแคมเปญ (รัน W1 Sync รุ่น 2.1 ก่อน)');\n      if (c.shared_budget) return reject('งบนี้ใช้ร่วมหลายแคมเปญ ไม่เสนอให้');\n      const before = Number(c.daily_budget), after = r2(Number(p.proposed_amount));\n      if (!(before > 0)) return reject('ไม่รู้งบปัจจุบัน');\n      if (!(after > 0)) return reject('งบใหม่ต้องมากกว่า 0');\n      changePct = r2(Math.abs(after - before) / before * 100);\n      if (changePct > C.max_change_pct + 1e-9) return reject(`เปลี่ยนงบ ${changePct}% เกินเพดาน ${C.max_change_pct}%`);\n      if (changePct === 0) return reject('งบใหม่เท่าเดิม');\n      target = 'campaign:' + c.campaign_id;\n      nums.push(before, after, changePct, Math.abs(after - before));\n      card = { campaign_id: c.campaign_id, campaign_name: c.name, before: { amount: before }, proposed: { amount: after },\n        validate: { collection: 'campaignBudgets', operations: [{ update: { resourceName: (input.budget_resources || {})[c.campaign_id], amountMicros: String(Math.round(after * 1e6)) }, updateMask: 'amount_micros' }] } };\n    } else if (p.type === 'pause_campaign') {\n      if (String(c.status || 'ENABLED') !== 'ENABLED') return reject('แคมเปญนี้ไม่ได้เปิดอยู่');\n      if (enabledCampaigns < 2) return reject('เป็นแคมเปญเดียวที่เปิดอยู่ หยุดแล้วโฆษณาจะไม่ขึ้นเลย');\n      target = 'campaign-status:' + c.campaign_id;\n      card = { campaign_id: c.campaign_id, campaign_name: c.name, before: { status: 'ENABLED' }, proposed: { status: 'PAUSED' },\n        validate: { collection: 'campaigns', operations: [{ update: { resourceName: `customers/${cid}/campaigns/${c.campaign_id}`, status: 'PAUSED' }, updateMask: 'status' }] } };\n    } else if (p.type === 'pause_ad_group') {\n      g = agMap.get(String(p.ad_group_id || ''));\n      if (!g) return reject(`ไม่พบกลุ่มโฆษณา ${p.ad_group_id} ในข้อมูล`);\n      if (g.campaign_id !== c.campaign_id) return reject('กลุ่มโฆษณาไม่อยู่ในแคมเปญที่อ้าง');\n      if ((c.enabled_ad_groups || 0) < 2) return reject('ถ้าหยุดกลุ่มนี้ แคมเปญจะไม่เหลือกลุ่มโฆษณาที่เปิดอยู่');\n      target = 'ag:' + g.ad_group_id;\n      nums.push(g.cost, g.clicks, g.conversions, g.cpa, g.ctr_pct);\n      card = { campaign_id: c.campaign_id, campaign_name: c.name, ad_group_id: g.ad_group_id, ad_group_name: g.name, target_name: g.name, before: { status: 'ENABLED' }, proposed: { status: 'PAUSED' },\n        validate: { collection: 'adGroups', operations: [{ update: { resourceName: `customers/${cid}/adGroups/${g.ad_group_id}`, status: 'PAUSED' }, updateMask: 'status' }] }, _clicks: g.clicks };\n    } else if (p.type === 'pause_ad') {\n      ad = adMap.get(String(p.ad_group_id || '') + '~' + String(p.ad_id || ''));\n      if (!ad) return reject(`ไม่พบโฆษณา ${p.ad_id} ในกลุ่ม ${p.ad_group_id}`);\n      if (ad.campaign_id && ad.campaign_id !== c.campaign_id) return reject('โฆษณาไม่อยู่ในแคมเปญที่อ้าง');\n      g = agMap.get(ad.ad_group_id) || null;\n      if (g && g.enabled_ads < 2) return reject('ถ้าหยุดโฆษณานี้ กลุ่มโฆษณาจะไม่เหลือโฆษณาที่เปิดอยู่');\n      target = 'ad:' + ad.ad_group_id + '~' + ad.ad_id;\n      nums.push(ad.cost, ad.clicks, ad.conversions, ad.cpa, ad.ctr_pct);\n      if (g) nums.push(g.cost, g.clicks, g.conversions, g.cpa, g.ctr_pct);\n      card = { campaign_id: c.campaign_id, campaign_name: c.name, ad_group_id: ad.ad_group_id, ad_group_name: g?.name || null, target_id: ad.ad_id, target_name: ad.name || 'โฆษณา ' + ad.ad_id, before: { status: 'ENABLED' }, proposed: { status: 'PAUSED' },\n        validate: { collection: 'adGroupAds', operations: [{ update: { resourceName: `customers/${cid}/adGroupAds/${ad.ad_group_id}~${ad.ad_id}`, status: 'PAUSED' }, updateMask: 'status' }] }, _clicks: ad.clicks };\n    } else if (p.type === 'pause_keyword') {\n      k = kw.get(String(p.ad_group_id || '') + '~' + String(p.criterion_id || ''));\n      if (!k) return reject(`ไม่พบคีย์เวิร์ด ${p.criterion_id} ในกลุ่ม ${p.ad_group_id}`);\n      if (k.campaign_id && k.campaign_id !== c.campaign_id) return reject('คีย์เวิร์ดไม่อยู่ในแคมเปญที่อ้าง');\n      target = 'kw:' + k.ad_group_id + '~' + k.criterion_id;\n      nums.push(k.cost, k.clicks, k.conversions, k.cpa);\n      card = { campaign_id: c.campaign_id, campaign_name: c.name, ad_group_id: k.ad_group_id, target_id: k.criterion_id, target_name: k.text, before: { status: 'ENABLED' }, proposed: { status: 'PAUSED' },\n        validate: { collection: 'adGroupCriteria', operations: [{ update: { resourceName: `customers/${cid}/adGroupCriteria/${k.ad_group_id}~${k.criterion_id}`, status: 'PAUSED' }, updateMask: 'status' }] }, _clicks: k.clicks };\n    } else {\n      // คำเชิงลบต้องเป็นคำค้นที่มีในข้อมูลของแคมเปญนี้เท่านั้น (AI แต่งคำใหม่ไม่ได้)\n      const campTerms = data.search_terms.filter(t => !t.campaign_id || t.campaign_id === c.campaign_id);\n      const byText = new Map(campTerms.map(t => [String(t.search_term).toLowerCase(), t]));\n      const picked = [], dropped = [];\n      for (const raw of Array.isArray(p.keywords) ? p.keywords : []) {\n        const t = byText.get(String(typeof raw === 'string' ? raw : raw?.text || '').trim().toLowerCase());\n        if (t && !picked.some(x => x.search_term === t.search_term)) picked.push(t); else dropped.push(raw);\n      }\n      if (!picked.length) return reject('คำเชิงลบไม่ตรงกับคำค้นในข้อมูล');\n      const list = picked.slice(0, C.max_negatives); terms = list;\n      target = 'neg:' + c.campaign_id + ':' + list.map(t => t.search_term).sort().join('|');\n      for (const t of list) nums.push(t.cost, t.clicks, t.conversions);\n      nums.push(list.reduce((s, t) => s + (t.cost || 0), 0), list.length);\n      card = { campaign_id: c.campaign_id, campaign_name: c.name, before: {}, proposed: { keywords: list.map(t => ({ text: t.search_term, match_type: 'EXACT' })), level: 'campaign' },\n        validate: { collection: 'campaignCriteria', operations: list.map(t => ({ create: { campaign: `customers/${cid}/campaigns/${c.campaign_id}`, negative: true, keyword: { text: t.search_term, matchType: 'EXACT' } } })) },\n        dropped_keywords: dropped, _clicks: list.reduce((s, t) => s + (t.clicks || 0), 0) };\n    }\n    if (seen.has(target)) return reject('ซ้ำกับข้อเสนออื่นในรอบนี้');\n    const followUp = String(p.follow_up_th || '').trim();\n    const refs = resolveRefs(p.references, { c, k, terms, t, days, g: g || (k ? agMap.get(k.ad_group_id) : null), a: ad });\n    if (!refs.length) return reject('ไม่มีข้อมูลอ้างอิง (references) ที่ใช้ได้');\n    nums.push(...refs.map(r => r.value));\n    const bad = numbersIn(plan + ' ' + reason + ' ' + followUp).filter(n => !numberOk(n, allowedNumbers(nums)));\n    if (bad.length) return reject('ตัวเลขในแผน/เหตุผลไม่อยู่ในข้อมูล: ' + bad.join(', '));\n\n    const rv = reviewOf.get(index);\n    if (!rv) return reject('Reviewer ไม่ได้ตรวจข้อนี้');\n    if (rv.pass !== true) return reject('Reviewer ไม่ผ่าน: ' + String(rv.comment_th || '').slice(0, 200));\n    let score = Math.max(0, Math.min(100, Math.round(Number(rv.score) || 0)));\n    const penalties = [];\n    const clicks = card._clicks ?? c.clicks ?? 0;\n    if (clicks < C.min_clicks) { score -= 30; penalties.push(`ข้อมูลน้อย (คลิก ${clicks} < ${C.min_clicks})`); }\n    if (changePct > C.big_change_pct) { score -= 20; penalties.push(`เปลี่ยนแรง ${changePct}%`); }\n    if (p.type === 'pause_campaign') { score -= 20; penalties.push('หยุดทั้งแคมเปญ (ผลกระทบใหญ่)'); }\n    score = Math.max(0, score);\n    seen.add(target);\n    const tier = score >= C.star_score ? 'star' : score >= C.min_score ? 'normal' : 'discard';\n    const risk = p.type === 'pause_campaign' ? 'high' : p.type === 'pause_ad_group' ? 'medium' : p.type === 'set_campaign_budget' ? (changePct > C.big_change_pct ? 'medium' : 'low') : 'low';\n    delete card._clicks;\n    const out = { ...card, type: p.type, level: LEVEL_OF[p.type], platform: 'google', customer_id: cid, source: 'ai', risk, score, tier, score_penalties: penalties,\n      plan: plan, reason: (tier === 'star' ? '⭐ แนะนำ · ' : '') + reason + ` (คะแนน ${score})`, follow_up: followUp || null,\n      references: refs,\n      // evidence = ชิปในการ์ด: ข้อมูลอ้างอิง (ค่าจริงจากข้อมูล) ก่อน แล้วคะแนน / Reviewer / ช่วงข้อมูล\n      evidence: [...refs.map(r => ({ label: r.label + (r.period_th ? ' ' + r.period_th : ''), value: r.text })), { label: 'คะแนน', value: String(score) }, { label: 'Reviewer', value: String(rv.comment_th || '').slice(0, 200) }, { label: 'ช่วงข้อมูล', value: `${data.period?.from || '?'} ถึง ${data.period?.to || '?'}` }] };\n    (tier === 'discard' ? discarded : cards).push(out);\n  });\n  cards.sort((a, b) => b.score - a.score);\n  const overflow = cards.splice(C.max_cards);\n  discarded.push(...overflow.map(x => ({ ...x, tier: 'discard', discard_reason: `เกินจำนวนการ์ดสูงสุด ${C.max_cards} ใบต่อรอบ` })));\n  return { cards, discarded, rejected };\n}\n\n\nconst cfg = $('AI Config').first().json;\nif (!/^\\d{10}$/.test(String(cfg.customer_id || '').replace(/-/g, ''))) throw new Error('ใส่ customer_id 10 หลักใน Workflow Config ก่อน');\nconst out = buildAiInput($('Get Report').first().json, $('Get Compare').first().json, { max_change_pct: cfg.max_change_pct });\nout.customer_id = String(cfg.customer_id).replace(/-/g, '');\nif (cfg.enable_ai === false || String(cfg.enable_ai) === 'false') out.skip_reason = 'ปิด AI ไว้ใน Workflow Config (enable_ai = false)';\nreturn [{ json: out }];"
+      }
+    },
+    {
+      "id": "01904602-3c55-ee99-a69e-d20c85c2f66c",
+      "name": "Enough Data?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        1100,
+        1960
+      ],
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "go",
+              "leftValue": "={{ !$json.skip_reason }}",
+              "rightValue": true,
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      }
+    },
+    {
+      "id": "5894452f-fbbb-a661-71a7-d67b65872ada",
+      "name": "Post Skip Message",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.4,
+      "position": [
+        1320,
+        2480
+      ],
+      "parameters": {
+        "method": "POST",
+        "url": "={{ $('AI Config').first().json.smartboss_base_url }}/api/agent/ads/messages",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ text: '🤖 AI รายสัปดาห์ไม่ได้ทำงาน: ' + $json.skip_reason }) }}",
+        "options": {}
+      },
+      "credentials": {
+        "httpHeaderAuth": {
+          "name": "Smartboss Ads API"
+        }
+      }
+    },
+    {
+      "id": "9e45dc70-0a69-2ef0-9906-b39c4324a519",
+      "name": "AI Analyst",
+      "type": "@n8n/n8n-nodes-langchain.chainLlm",
+      "typeVersion": 1.9,
+      "position": [
+        1320,
+        1960
+      ],
+      "parameters": {
+        "promptType": "define",
+        "text": "=คุณคือนักวิเคราะห์ข้อมูลโฆษณา Google Ads ของธุรกิจในไทย (สกุลเงินบาท)\nอ่านข้อมูล JSON ด้านล่าง (แคมเปญ / กลุ่มโฆษณา / คีย์เวิร์ด / โฆษณา / คำค้น · ช่วง 30 วันเต็มถึงเมื่อวาน ไม่นับวันนี้ + แนวโน้มเทียบค่าเฉลี่ย 7/14/30 วัน) แล้วหา \"ปัญหาหรือโอกาส\" ที่สำคัญที่สุดไม่เกิน 6 ข้อ\n\nกติกา:\n- campaigns[].last_7d_avg_per_day คือค่าเฉลี่ยต่อวัน 7 วันล่าสุด ใช้ดูว่าช่วงหลังต่างจากภาพ 30 วันไหม · totals.change_vs_previous_pct คือเทียบช่วงก่อนหน้า\n- ใช้เฉพาะตัวเลขที่อยู่ในข้อมูล ห้ามคำนวณตัวเลขใหม่ที่ไม่อยู่ในข้อมูล ห้ามเดา\n- ทุกข้อต้องอ้าง campaign_id ที่มีในข้อมูล และใส่ evidence เป็นชื่อ metric กับค่าจากข้อมูลตรงตัว\n- เขียน issue_th เป็นภาษาไทย สั้น ชัด 1 ประโยค\n- ถ้าข้อมูลน้อยเกินไปจนสรุปไม่ได้ ให้ findings เป็น [] และบอกใน summary_th\n- ตอบเป็น JSON ตาม schema เท่านั้น\n\nข้อมูล (JSON):\n{{ JSON.stringify($json.ai_input) }}",
+        "hasOutputParser": true,
+        "batching": {}
+      },
+      "retryOnFail": true,
+      "maxTries": 2,
+      "waitBetweenTries": 3000
+    },
+    {
+      "id": "7a8bdfd3-0f1a-ecc5-8cf6-cc1f69b45b54",
+      "name": "OpenAI Model (Analyst)",
+      "type": "@n8n/n8n-nodes-langchain.lmChatOpenAi",
+      "typeVersion": 1.3,
+      "position": [
+        1260,
+        2200
+      ],
+      "parameters": {
+        "model": {
+          "__rl": true,
+          "mode": "id",
+          "value": "gpt-6.1-sol"
+        },
+        "responsesApiEnabled": false,
+        "options": {}
+      }
+    },
+    {
+      "id": "8ed99248-5fb3-d8c7-659f-e443de223efa",
+      "name": "Analyst JSON Schema",
+      "type": "@n8n/n8n-nodes-langchain.outputParserStructured",
+      "typeVersion": 1.3,
+      "position": [
+        1440,
+        2200
+      ],
+      "parameters": {
+        "schemaType": "manual",
+        "inputSchema": "{\n  \"type\": \"object\",\n  \"properties\": {\n    \"summary_th\": {\n      \"type\": \"string\"\n    },\n    \"findings\": {\n      \"type\": \"array\",\n      \"items\": {\n        \"type\": \"object\",\n        \"properties\": {\n          \"issue_th\": {\n            \"type\": \"string\"\n          },\n          \"campaign_id\": {\n            \"type\": \"string\"\n          },\n          \"evidence\": {\n            \"type\": \"array\",\n            \"items\": {\n              \"type\": \"object\",\n              \"properties\": {\n                \"metric\": {\n                  \"type\": \"string\"\n                },\n                \"value\": {\n                  \"type\": [\n                    \"number\",\n                    \"string\"\n                  ]\n                }\n              },\n              \"required\": [\n                \"metric\",\n                \"value\"\n              ]\n            }\n          }\n        },\n        \"required\": [\n          \"issue_th\",\n          \"campaign_id\",\n          \"evidence\"\n        ]\n      }\n    }\n  },\n  \"required\": [\n    \"summary_th\",\n    \"findings\"\n  ]\n}",
+        "autoFix": false
+      }
+    },
+    {
+      "id": "f1efd41a-dea2-8722-d446-0727f72fb086",
+      "name": "Build Optimizer Input",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1640,
+        1960
+      ],
+      "parameters": {
+        "jsCode": "// ส่งต่อข้อมูล + ผลวิเคราะห์ให้ Optimizer (รอบแรก ไม่มี feedback)\nconst a = $input.first().json.output;\nif (!a || !Array.isArray(a.findings)) throw new Error('AI Analyst ตอบไม่ตรง schema (กฎเหล็กข้อ 5: ทิ้งรอบนี้)');\nreturn [{ json: { ai_input: $('Build AI Input').first().json.ai_input, findings: a.findings, analyst_summary: a.summary_th || '', feedback: [], previous_proposals: [], round: 0 } }];"
+      }
+    },
+    {
+      "id": "ff4f0fd9-c455-c2de-b262-2ec85f43bca8",
+      "name": "AI Optimizer",
+      "type": "@n8n/n8n-nodes-langchain.chainLlm",
+      "typeVersion": 1.9,
+      "position": [
+        1860,
+        1960
+      ],
+      "parameters": {
+        "promptType": "define",
+        "text": "=คุณคือผู้เชี่ยวชาญ Google Ads ที่เสนอแผนปรับปรุงให้เจ้าของธุรกิจอ่านเข้าใจได้ทันที จากข้อมูลและผลวิเคราะห์ด้านล่าง\n\nข้อมูลที่มี:\n- campaigns / keywords / search_terms = ยอดรวมของช่วงวิเคราะห์ (period, 30 วันเต็มถึงเมื่อวาน)\n- campaigns[].last_7d_avg_per_day = ค่าเฉลี่ยต่อวันของ 7 วันล่าสุด (ดูว่าช่วงหลังดีขึ้นหรือแย่ลง)\n- totals = ทั้งบัญชี · totals.change_vs_previous_pct = เปลี่ยนกี่ % จากช่วงก่อนหน้าเท่ากัน\n- trend = วันล่าสุดเทียบค่าเฉลี่ย 7/14/30 วัน\n\nเสนอไม่เกิน 6 ข้อ เลือกเฉพาะชนิดใน rules.allowed_types · **เลือกระดับให้ตรงกับต้นเหตุ** และถ้าข้อมูลสนับสนุน ให้มีหลายระดับปนกัน ไม่ใช่แค่คีย์เวิร์ด:\n\nระดับแคมเปญ (campaigns)\n- set_campaign_budget: ปรับงบรายวัน ใส่ campaign_id และ proposed_amount (บาท) เปลี่ยนจาก daily_budget ได้ไม่เกิน rules.max_change_pct % · ห้ามกับแคมเปญที่ shared_budget = true หรือ has_budget_resource = false · ใช้เมื่อแคมเปญได้ลูกค้าคุ้มแต่โฆษณาไม่ได้แสดงเพราะงบหมด (หรือแพงมากจนควรลดงบ)\n- pause_campaign: หยุดทั้งแคมเปญ ใส่ campaign_id · ใช้เมื่อทั้งแคมเปญใช้เงินแต่แทบไม่ได้ลูกค้าทั้งช่วงยาวและช่วง 7 วันล่าสุด · ผลกระทบใหญ่ ใช้น้อยที่สุด\n\nระดับกลุ่มโฆษณา (ad_groups)\n- pause_ad_group: หยุดกลุ่มโฆษณา ใส่ campaign_id และ ad_group_id · ใช้เมื่อปัญหาเป็นทั้งกลุ่ม (หลายคีย์เวิร์ดในกลุ่มแย่) ไม่ใช่คำเดียว · ต้องเหลือกลุ่มอื่นที่เปิดในแคมเปญ (campaigns[].enabled_ad_groups ≥ 2)\n\nระดับคีย์เวิร์ด (keywords / search_terms)\n- pause_keyword: หยุดคีย์เวิร์ด ใส่ campaign_id, ad_group_id, criterion_id · ใช้เมื่อคำเดียวแย่กว่ากลุ่มของมันชัดเจน\n- add_negative_keywords: กันคำค้นไม่ให้โฆษณาขึ้น ใส่ campaign_id และ keywords เป็นข้อความ search_term จากรายการ search_terms ตรงตัว (ห้ามแต่งคำใหม่) ไม่เกิน rules.max_negatives_per_card คำ\n\nระดับโฆษณา (ads)\n- pause_ad: หยุดโฆษณาชิ้นหนึ่ง ใส่ campaign_id, ad_group_id, ad_id · ใช้เมื่อโฆษณาชิ้นนั้นแย่กว่าโฆษณาชิ้นอื่นในกลุ่มเดียวกันชัดเจน · ต้องเหลือโฆษณาอื่นในกลุ่ม (ad_groups[].enabled_ads ≥ 2)\n\nแต่ละข้อต้องมี (เขียนเป็นภาษาคน ไม่ใช้ศัพท์โค้ด ไม่ใส่ชื่อ field):\n- plan_th: แผนว่าจะทำอะไร กับอะไร จากเท่าไรเป็นเท่าไร 1 ประโยค เช่น \"เพิ่มงบรายวันแคมเปญ BP_Search-Location จาก 740 เป็น 900 บาท\"\n- reason_th: ทำไมควรทำ 1–2 ประโยค เล่าเหตุและผลจากข้อมูล (ดีหรือแย่กว่าค่าเฉลี่ยบัญชี, ช่วง 7 วันหลังเป็นยังไง, เสียโอกาสเพราะอะไร)\n- references: ข้อมูลที่ใช้ตัดสินใจ 2–4 รายการ เลือก source จากรายการใน schema ให้ตรงระดับ (campaign.* / ad_group.* / keyword.* / ad.* / account.*) ระบบจะเติมตัวเลขจริงให้เอง เช่น campaign.cpa กับ account.cpa เมื่ออ้างว่า CPA ต่ำกว่าค่าเฉลี่ยบัญชี\n- follow_up_th: หลังทำแล้วควรดูอะไร ภายในกี่วัน 1 ประโยค\n\nกติกา:\n- เรียงคำแบบคนพูด: สิ่งที่วัด → ตัวเลข+หน่วย → ช่วงเวลา เช่น \"ใช้เงิน 338.91 บาท ใน 30 วัน\" ไม่ใช่ \"ใช้เงิน 30 วัน 338.91 บาท\" · เรียก conversion ว่า \"ลูกค้า\" ได้ และ CPA ว่า \"ต้นทุนต่อลูกค้า\"\n- ตัวเลขทุกตัวใน plan_th / reason_th / follow_up_th ต้องคัดมาจากข้อมูลตรงตัว (หรือเป็นจำนวนวัน) ห้ามคำนวณตัวเลขใหม่ ถ้าอยากเทียบให้บอกเป็นคำ เช่น \"ต่ำกว่าค่าเฉลี่ยบัญชี\" แล้วใส่ทั้งสองค่าใน references\n- ห้ามลบ (remove) อะไรทั้งสิ้น ห้ามแตะ billing, conversion, สิทธิ์บัญชี\n- ถ้ามี feedback จากรอบก่อน ให้แก้ตาม feedback หรือตัดข้อนั้นออก\n- ไม่มีอะไรควรทำ ให้ proposals เป็น []\n- ตอบเป็น JSON ตาม schema เท่านั้น\n\nข้อมูล (JSON):\n{{ JSON.stringify($json.ai_input) }}\n\nผลวิเคราะห์ (findings):\n{{ JSON.stringify($json.findings) }}\n\nข้อเสนอรอบก่อน:\n{{ JSON.stringify($json.previous_proposals || []) }}\n\nfeedback จาก Reviewer:\n{{ JSON.stringify($json.feedback || []) }}",
+        "hasOutputParser": true,
+        "batching": {}
+      },
+      "retryOnFail": true,
+      "maxTries": 2,
+      "waitBetweenTries": 3000
+    },
+    {
+      "id": "4edf7541-de80-ffc2-0865-0c18f42a0c01",
+      "name": "OpenAI Model (Optimizer)",
+      "type": "@n8n/n8n-nodes-langchain.lmChatOpenAi",
+      "typeVersion": 1.3,
+      "position": [
+        1800,
+        2200
+      ],
+      "parameters": {
+        "model": {
+          "__rl": true,
+          "mode": "id",
+          "value": "gpt-6.1-sol"
+        },
+        "responsesApiEnabled": false,
+        "options": {}
+      }
+    },
+    {
+      "id": "9f8de138-fe32-04f7-bf82-208572a671b7",
+      "name": "Optimizer JSON Schema",
+      "type": "@n8n/n8n-nodes-langchain.outputParserStructured",
+      "typeVersion": 1.3,
+      "position": [
+        1980,
+        2200
+      ],
+      "parameters": {
+        "schemaType": "manual",
+        "inputSchema": "{\n  \"type\": \"object\",\n  \"properties\": {\n    \"proposals\": {\n      \"type\": \"array\",\n      \"items\": {\n        \"type\": \"object\",\n        \"properties\": {\n          \"type\": {\n            \"type\": \"string\",\n            \"enum\": [\n              \"set_campaign_budget\",\n              \"pause_campaign\",\n              \"pause_ad_group\",\n              \"pause_keyword\",\n              \"add_negative_keywords\",\n              \"pause_ad\"\n            ]\n          },\n          \"campaign_id\": {\n            \"type\": \"string\"\n          },\n          \"ad_group_id\": {\n            \"type\": \"string\"\n          },\n          \"criterion_id\": {\n            \"type\": \"string\"\n          },\n          \"ad_id\": {\n            \"type\": \"string\"\n          },\n          \"keywords\": {\n            \"type\": \"array\",\n            \"items\": {\n              \"type\": \"string\"\n            }\n          },\n          \"proposed_amount\": {\n            \"type\": \"number\"\n          },\n          \"plan_th\": {\n            \"type\": \"string\"\n          },\n          \"reason_th\": {\n            \"type\": \"string\"\n          },\n          \"references\": {\n            \"type\": \"array\",\n            \"minItems\": 1,\n            \"items\": {\n              \"type\": \"object\",\n              \"properties\": {\n                \"source\": {\n                  \"type\": \"string\",\n                  \"enum\": [\n                    \"campaign.cost\",\n                    \"campaign.clicks\",\n                    \"campaign.conversions\",\n                    \"campaign.cpa\",\n                    \"campaign.ctr_pct\",\n                    \"campaign.daily_budget\",\n                    \"campaign.budget_lost_is_pct\",\n                    \"campaign.last_7d.cost\",\n                    \"campaign.last_7d.conversions\",\n                    \"campaign.last_7d.cpa\",\n                    \"account.cost\",\n                    \"account.conversions\",\n                    \"account.cpa\",\n                    \"account.change.cpa\",\n                    \"account.change.conversions\",\n                    \"keyword.cost\",\n                    \"keyword.clicks\",\n                    \"keyword.conversions\",\n                    \"keyword.cpa\",\n                    \"ad_group.cost\",\n                    \"ad_group.clicks\",\n                    \"ad_group.conversions\",\n                    \"ad_group.cpa\",\n                    \"ad_group.ctr_pct\",\n                    \"ad.cost\",\n                    \"ad.clicks\",\n                    \"ad.conversions\",\n                    \"ad.cpa\",\n                    \"ad.ctr_pct\",\n                    \"search_terms.cost\",\n                    \"search_terms.clicks\",\n                    \"search_terms.conversions\"\n                  ]\n                }\n              },\n              \"required\": [\n                \"source\"\n              ]\n            }\n          },\n          \"follow_up_th\": {\n            \"type\": \"string\"\n          }\n        },\n        \"required\": [\n          \"type\",\n          \"campaign_id\",\n          \"plan_th\",\n          \"reason_th\",\n          \"references\"\n        ]\n      }\n    }\n  },\n  \"required\": [\n    \"proposals\"\n  ]\n}",
+        "autoFix": false
+      }
+    },
+    {
+      "id": "181a228b-e1ce-fc17-83b7-ced292f37515",
+      "name": "AI Reviewer",
+      "type": "@n8n/n8n-nodes-langchain.chainLlm",
+      "typeVersion": 1.9,
+      "position": [
+        2180,
+        1960
+      ],
+      "parameters": {
+        "promptType": "define",
+        "text": "=คุณคือผู้จัดการทีมโฆษณาที่ตรวจข้อเสนอก่อนส่งให้เจ้าของบัญชีอนุมัติ\nตรวจทีละข้อ (index เริ่มที่ 0 ตามลำดับใน proposals) เทียบกับข้อมูลจริง แล้วให้:\n- pass: true เมื่อแผน (plan_th) ทำได้จริง เหตุผล (reason_th) สมเหตุสมผล ตัวเลขตรงกับข้อมูล references ที่เลือกสนับสนุนเหตุผลจริง และไม่เสี่ยงเกินไป · false เมื่อผิด/ไม่มีหลักฐาน/อ้างอิงไม่เกี่ยว/เสี่ยง\n- ดูทั้งภาพช่วงวิเคราะห์และ last_7d_avg_per_day ถ้า 7 วันหลังสวนทางกับเหตุผล ให้คะแนนต่ำหรือไม่ผ่าน\n- score: 0–100 ความมั่นใจว่าทำแล้วผลดีขึ้น (ข้อมูลน้อย หรือผลกระทบไม่ชัด ให้คะแนนต่ำ)\n- comment_th: ภาษาไทยสั้นๆ ถ้าไม่ผ่านให้บอกว่าต้องแก้อะไร\n\nต้องมีผลตรวจครบทุกข้อ ตอบเป็น JSON ตาม schema เท่านั้น\n\nข้อมูล (JSON):\n{{ JSON.stringify($('Build AI Input').first().json.ai_input) }}\n\nproposals:\n{{ JSON.stringify($json.output.proposals || []) }}",
+        "hasOutputParser": true,
+        "batching": {}
+      },
+      "retryOnFail": true,
+      "maxTries": 2,
+      "waitBetweenTries": 3000
+    },
+    {
+      "id": "5fca9f32-0235-03c5-a533-5c8451747f1d",
+      "name": "OpenAI Model (Reviewer)",
+      "type": "@n8n/n8n-nodes-langchain.lmChatOpenAi",
+      "typeVersion": 1.3,
+      "position": [
+        2120,
+        2200
+      ],
+      "parameters": {
+        "model": {
+          "__rl": true,
+          "mode": "id",
+          "value": "gpt-6.1-sol"
+        },
+        "responsesApiEnabled": false,
+        "options": {}
+      }
+    },
+    {
+      "id": "d5a648d6-d25a-15a5-fb23-4be868656d62",
+      "name": "Reviewer JSON Schema",
+      "type": "@n8n/n8n-nodes-langchain.outputParserStructured",
+      "typeVersion": 1.3,
+      "position": [
+        2300,
+        2200
+      ],
+      "parameters": {
+        "schemaType": "manual",
+        "inputSchema": "{\n  \"type\": \"object\",\n  \"properties\": {\n    \"reviews\": {\n      \"type\": \"array\",\n      \"items\": {\n        \"type\": \"object\",\n        \"properties\": {\n          \"index\": {\n            \"type\": \"integer\"\n          },\n          \"pass\": {\n            \"type\": \"boolean\"\n          },\n          \"score\": {\n            \"type\": \"integer\",\n            \"minimum\": 0,\n            \"maximum\": 100\n          },\n          \"comment_th\": {\n            \"type\": \"string\"\n          }\n        },\n        \"required\": [\n          \"index\",\n          \"pass\",\n          \"score\",\n          \"comment_th\"\n        ]\n      }\n    }\n  },\n  \"required\": [\n    \"reviews\"\n  ]\n}",
+        "autoFix": false
+      }
+    },
+    {
+      "id": "3571f232-edc5-1730-7d52-42dcab276fc1",
+      "name": "Collect Review",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        2500,
+        1960
+      ],
+      "parameters": {
+        "jsCode": "// รอบที่เท่าไร = จำนวนครั้งที่ node นี้รัน ($runIndex) · ข้อเสนอของรอบเดียวกันอยู่ที่ AI Optimizer run เดียวกัน\nconst round = $runIndex;\nconst opt = $('AI Optimizer').first(0, round).json.output;\nconst rev = $input.first().json.output;\nif (!opt || !Array.isArray(opt.proposals) || !rev || !Array.isArray(rev.reviews)) throw new Error('AI Optimizer / Reviewer ตอบไม่ตรง schema (กฎเหล็กข้อ 5: ทิ้งรอบนี้)');\nconst failed = opt.proposals.map((p, i) => ({ index: i, proposal: p, review: rev.reviews.find(r => Number(r.index) === i) || null })).filter(x => !x.review || x.review.pass !== true);\nconst max = Number($('AI Config').first().json.max_revisions ?? 2);\nreturn [{ json: { round, proposals: opt.proposals, reviews: rev.reviews, failed, revise: failed.length > 0 && round < max } }];"
+      }
+    },
+    {
+      "id": "bd1123fb-e519-2df0-f130-deaf69334b48",
+      "name": "Revise?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        2720,
+        1960
+      ],
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "rv",
+              "leftValue": "={{ $json.revise }}",
+              "rightValue": true,
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      }
+    },
+    {
+      "id": "a71caa81-70e8-c917-d61e-6271f3beab8d",
+      "name": "Prepare Revision",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        2720,
+        1700
+      ],
+      "parameters": {
+        "jsCode": "// ส่งข้อที่ Reviewer ไม่ผ่านกลับไปให้ Optimizer แก้ (หรือตัดทิ้ง)\nconst c = $input.first().json;\nconst b = $('Build Optimizer Input').first().json;\nreturn [{ json: { ai_input: b.ai_input, findings: b.findings, analyst_summary: b.analyst_summary, previous_proposals: c.proposals, feedback: c.failed.map(f => ({ index: f.index, comment: f.review ? f.review.comment_th : 'Reviewer ไม่ได้ตรวจข้อนี้' })), round: c.round + 1 } }];"
+      }
+    },
+    {
+      "id": "54e886b5-87ef-8737-5f2b-16c16d24c115",
+      "name": "Check Proposals",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        2940,
+        1960
+      ],
+      "parameters": {
+        "jsCode": "// โค้ดสร้างจาก workflows-2.1/code/w3-proposals.js ด้วย workflows-2.1/build.js ห้ามแก้ตรงนี้ ให้แก้ที่ไฟล์ต้นทางแล้ว build ใหม่\n// W3 Weekly AI — โค้ดส่วนที่ไม่ใช้ AI (ใช้ใน Code node ของ W3 และทดสอบด้วย workflows-2.1/test-workflows.js)\n//   buildAiInput(report, compare, cfg)       → ข้อมูลย่อที่ส่งให้ AI + ดัชนีไว้ตรวจ\n//   checkProposals(input, proposals, reviews, cfg) → การ์ดที่ส่งได้ / ทิ้ง (คะแนนต่ำ) / ปฏิเสธ (ผิดกฎ) พร้อมเหตุผล\n// หลักการ: AI เสนอได้แค่ \"จะทำอะไรกับอะไร\" ค่าเดิม (before) และตัวเลขทั้งหมดมาจากข้อมูลจริง ไม่เชื่อตัวเลขจาก AI\n// คะแนน ≥ star_score = การ์ด ⭐ แนะนำ · ≥ min_score = การ์ดปกติ · ต่ำกว่า = ไม่ส่งการ์ด (ทุกใบยังต้องกดอนุมัติ ไม่มีการปรับเอง)\n'use strict';\n\n// ทุกระดับ: แคมเปญ (งบ / หยุด) · กลุ่มโฆษณา (หยุด) · คีย์เวิร์ด (หยุด / คำเชิงลบ) · โฆษณา (หยุด)\nconst ALLOWED_TYPES = ['set_campaign_budget', 'pause_campaign', 'pause_ad_group', 'pause_keyword', 'add_negative_keywords', 'pause_ad'];\nconst LEVEL_OF = { set_campaign_budget: 'campaign', pause_campaign: 'campaign', pause_ad_group: 'ad_group', pause_keyword: 'keyword', add_negative_keywords: 'keyword', pause_ad: 'ad' };\nconst r2 = v => (v === null || v === undefined || !isFinite(v) ? null : Math.round(Number(v) * 100) / 100);\nconst isId = v => /^\\d+$/.test(String(v ?? ''));\nconst DEFAULTS = { max_change_pct: 30, big_change_pct: 20, min_clicks: 30, star_score: 80, min_score: 50, max_negatives: 10, max_cards: 10, top_campaigns: 20, top_keywords: 40, top_terms: 30, top_ad_groups: 40, top_ads: 40 };\n\nfunction buildAiInput(report, compare, cfg = {}) {\n  const C = { ...DEFAULTS, ...cfg };\n  // ค่าเฉลี่ยต่อวันของ 7 วันก่อนวันล่าสุด (จาก /compare) ไว้ดูว่าช่วงหลังดีขึ้นหรือแย่ลงจากภาพ 28 วัน\n  const w7 = new Map((compare?.campaigns || []).map(x => [String(x.campaign_id), (x.windows || []).find(w => w.days === 7)]));\n  const last7 = id => { const w = w7.get(String(id)); return w && w.avg && w.avg.days_with_data ? { cost: r2(w.avg.cost), conversions: r2(w.avg.conversions), cpa: r2(w.avg.cpa), days_with_data: w.avg.days_with_data } : null; };\n  const campaigns = (report.campaigns || []).filter(c => c.status !== 'REMOVED').slice(0, C.top_campaigns).map(c => ({\n    campaign_id: String(c.campaign_id), name: c.name, status: c.status, channel_type: c.channel_type || null, bidding: c.bidding_strategy_type || null,\n    daily_budget: r2(c.daily_budget), cost: r2(c.cost), clicks: c.clicks, conversions: r2(c.conversions), cpa: r2(c.cpa),\n    ctr_pct: c.ctr === null || c.ctr === undefined ? null : r2(c.ctr * 100),\n    budget_lost_is_pct: c.search_budget_lost_is === null || c.search_budget_lost_is === undefined ? null : r2(c.search_budget_lost_is * 100),\n    shared_budget: !!c.budget_shared, has_budget_resource: !!c.budget_resource,\n    last_7d_avg_per_day: last7(c.campaign_id)\n  }));\n  const enabledAg = {}, enabledAds = {};\n  for (const g of report.ad_groups || []) if (String(g.status || 'ENABLED') === 'ENABLED') enabledAg[g.campaign_id] = (enabledAg[g.campaign_id] || 0) + 1;\n  for (const a of report.ads || []) if (String(a.status || 'ENABLED') === 'ENABLED') enabledAds[a.ad_group_id] = (enabledAds[a.ad_group_id] || 0) + 1;\n  for (const c of campaigns) c.enabled_ad_groups = enabledAg[c.campaign_id] || 0;\n  const ctrPct = v => v === null || v === undefined ? null : r2(v * 100);\n  const ad_groups = (report.ad_groups || []).filter(g => String(g.status || 'ENABLED') === 'ENABLED').slice(0, C.top_ad_groups).map(g => ({\n    ad_group_id: String(g.ad_group_id), campaign_id: String(g.campaign_id), name: g.name, cost: r2(g.cost), clicks: g.clicks, conversions: r2(g.conversions), cpa: r2(g.cpa), ctr_pct: ctrPct(g.ctr),\n    enabled_ads: enabledAds[g.ad_group_id] || 0\n  }));\n  const ads = (report.ads || []).filter(a => String(a.status || 'ENABLED') === 'ENABLED').slice(0, C.top_ads).map(a => ({\n    ad_id: String(a.ad_id), ad_group_id: String(a.ad_group_id), campaign_id: a.campaign_id ? String(a.campaign_id) : null, name: a.name, cost: r2(a.cost), clicks: a.clicks, conversions: r2(a.conversions), cpa: r2(a.cpa), ctr_pct: ctrPct(a.ctr)\n  }));\n  const keywords = (report.keywords || []).filter(k => String(k.status || 'ENABLED') === 'ENABLED').slice(0, C.top_keywords).map(k => ({\n    criterion_id: String(k.criterion_id), ad_group_id: String(k.ad_group_id), campaign_id: k.campaign_id ? String(k.campaign_id) : null,\n    text: k.text, match_type: k.match_type, cost: r2(k.cost), clicks: k.clicks, conversions: r2(k.conversions), cpa: r2(k.cpa)\n  }));\n  const search_terms = (report.wasted_search_terms || []).slice(0, C.top_terms).map(t => ({\n    search_term: t.search_term, campaign_id: t.campaign_id ? String(t.campaign_id) : null, ad_group_id: t.ad_group_id ? String(t.ad_group_id) : null,\n    cost: r2(t.cost), clicks: t.clicks, conversions: r2(t.conversions)\n  }));\n  const trend = compare && compare.date ? {\n    date: compare.date,\n    today: { cost: r2(compare.totals.cost), conversions: r2(compare.totals.conversions), cpa: r2(compare.totals.cpa) },\n    change_pct: Object.fromEntries((compare.windows || []).map(w => [`avg_${w.days}d`, { cost: w.change_pct.cost, conversions: w.change_pct.conversions, cpa: w.change_pct.cpa }])),\n    alerts: (compare.alerts || []).slice(0, 8).map(a => a.message)\n  } : null;\n  const t = report.totals || {};\n  const ai_input = {\n    period: report.period, totals: { cost: r2(t.cost), clicks: t.clicks, conversions: r2(t.conversions), cpa: r2(t.cpa),\n      change_vs_previous_pct: t.change_pct ? { cost: r2(t.change_pct.cost), conversions: r2(t.change_pct.conversions), cpa: r2(t.change_pct.cpa) } : null },\n    campaigns, ad_groups, keywords, ads, search_terms, trend,\n    rules: { allowed_types: ALLOWED_TYPES, max_change_pct: C.max_change_pct, max_negatives_per_card: C.max_negatives, currency: 'THB' }\n  };\n  const skip_reason = !campaigns.length ? 'ไม่มีข้อมูลแคมเปญในช่วงนี้ (รัน W1 Sync ก่อน)' : null;\n  // resource ของงบไม่ส่งให้ AI (ไม่จำเป็นต่อการตัดสินใจ) แต่เก็บไว้สร้างคำสั่งตรวจกับ Google\n  const budget_resources = Object.fromEntries((report.campaigns || []).filter(c => c.budget_resource).map(c => [String(c.campaign_id), c.budget_resource]));\n  return { ai_input, budget_resources, skip_reason, customer_id: report.account?.customer_id ? String(report.account.customer_id).replace(/-/g, '') : null };\n}\n\n// ตัวเลขทุกตัวในเหตุผลต้องมาจากข้อมูล (กฎเหล็กข้อ 6) · ยอมให้ปัดเศษ 0–2 ตำแหน่ง และจำนวนเต็มเล็ก ≤ 31 (เช่น 7 วัน, 3 คำ)\nfunction numbersIn(text) {\n  return (String(text).match(/\\d[\\d,]*(?:\\.\\d+)?/g) || []).map(s => Number(s.replace(/,/g, ''))).filter(n => isFinite(n));\n}\nfunction allowedNumbers(values) {\n  const set = new Set();\n  for (const v of values) {\n    if (v === null || v === undefined || !isFinite(v)) continue;\n    const n = Math.abs(Number(v));\n    for (const d of [0, 1, 2]) set.add(Math.round(n * 10 ** d) / 10 ** d);\n  }\n  return set;\n}\nconst numberOk = (n, set) => (Number.isInteger(n) && n <= 31) || set.has(n) || set.has(Math.round(n)) || set.has(Math.round(n * 10) / 10);\n\n// แหล่งอ้างอิงที่ AI เลือกได้ (references[].source) · ค่าจริงโค้ดเติมจากข้อมูลเอง AI ใส่ตัวเลขเองไม่ได้\n// [label, หน่วย, (ctx) => ค่า] · ctx = { c: แคมเปญ, k: คีย์เวิร์ด, terms: คำค้นที่เลือก, t: ทั้งบัญชี, days }\n// [label, หน่วย, (ctx) => ค่า, ช่วง] · ช่วง: period = \"ใน N วัน\", last7 = \"เฉลี่ยต่อวัน ช่วง 7 วันล่าสุด\", prev = \"เทียบ N วันก่อนหน้า\", now = ค่าปัจจุบัน\n// ประโยคที่แสดง = label + ค่า + ช่วง เช่น \"ค่าใช้จ่ายคีย์เวิร์ด 338.91 บาท ใน 30 วัน\"\nconst REF_SOURCES = {\n  'campaign.cost': ['ค่าใช้จ่ายแคมเปญ', 'baht', x => x.c.cost, 'period'],\n  'campaign.clicks': ['แคมเปญถูกคลิก', 'times', x => x.c.clicks, 'period'],\n  'campaign.conversions': ['แคมเปญได้ลูกค้า (conversion)', 'n2', x => x.c.conversions, 'period'],\n  'campaign.cpa': ['ต้นทุนต่อลูกค้า (CPA) ของแคมเปญ', 'baht', x => x.c.cpa, 'period'],\n  'campaign.ctr_pct': ['อัตราคนเห็นแล้วกด (CTR) ของแคมเปญ', 'pct', x => x.c.ctr_pct, 'period'],\n  'campaign.daily_budget': ['งบรายวันของแคมเปญตอนนี้', 'baht', x => x.c.daily_budget, 'now'],\n  'campaign.budget_lost_is_pct': ['โฆษณาไม่ได้แสดงเพราะงบรายวันหมด', 'pct', x => x.c.budget_lost_is_pct, 'period'],\n  'campaign.last_7d.cost': ['ค่าใช้จ่ายแคมเปญ', 'baht', x => x.c.last_7d_avg_per_day?.cost, 'last7'],\n  'campaign.last_7d.conversions': ['แคมเปญได้ลูกค้า (conversion)', 'n2', x => x.c.last_7d_avg_per_day?.conversions, 'last7'],\n  'campaign.last_7d.cpa': ['ต้นทุนต่อลูกค้า (CPA) ของแคมเปญ', 'baht', x => x.c.last_7d_avg_per_day?.cpa, 'last7cpa'],\n  'account.cost': ['ค่าใช้จ่ายทั้งบัญชี', 'baht', x => x.t.cost, 'period'],\n  'account.conversions': ['ทั้งบัญชีได้ลูกค้า (conversion)', 'n2', x => x.t.conversions, 'period'],\n  'account.cpa': ['ต้นทุนต่อลูกค้า (CPA) เฉลี่ยทั้งบัญชี', 'baht', x => x.t.cpa, 'period'],\n  'account.change.cpa': ['CPA ทั้งบัญชีเปลี่ยนไป', 'chg', x => x.t.change_vs_previous_pct?.cpa, 'prev'],\n  'account.change.conversions': ['ลูกค้าทั้งบัญชีเปลี่ยนไป', 'chg', x => x.t.change_vs_previous_pct?.conversions, 'prev'],\n  'keyword.cost': ['ค่าใช้จ่ายคีย์เวิร์ด', 'baht', x => x.k?.cost, 'period'],\n  'keyword.clicks': ['คีย์เวิร์ดถูกคลิก', 'times', x => x.k?.clicks, 'period'],\n  'keyword.conversions': ['คีย์เวิร์ดได้ลูกค้า (conversion)', 'n2', x => x.k?.conversions, 'period'],\n  'keyword.cpa': ['ต้นทุนต่อลูกค้า (CPA) ของคีย์เวิร์ด', 'baht', x => x.k?.cpa, 'period'],\n  'ad_group.cost': ['ค่าใช้จ่ายกลุ่มโฆษณา', 'baht', x => x.g?.cost, 'period'],\n  'ad_group.clicks': ['กลุ่มโฆษณาถูกคลิก', 'times', x => x.g?.clicks, 'period'],\n  'ad_group.conversions': ['กลุ่มโฆษณาได้ลูกค้า (conversion)', 'n2', x => x.g?.conversions, 'period'],\n  'ad_group.cpa': ['ต้นทุนต่อลูกค้า (CPA) ของกลุ่มโฆษณา', 'baht', x => x.g?.cpa, 'period'],\n  'ad_group.ctr_pct': ['อัตราคนเห็นแล้วกด (CTR) ของกลุ่มโฆษณา', 'pct', x => x.g?.ctr_pct, 'period'],\n  'ad.cost': ['ค่าใช้จ่ายโฆษณาชิ้นนี้', 'baht', x => x.a?.cost, 'period'],\n  'ad.clicks': ['โฆษณาชิ้นนี้ถูกคลิก', 'times', x => x.a?.clicks, 'period'],\n  'ad.conversions': ['โฆษณาชิ้นนี้ได้ลูกค้า (conversion)', 'n2', x => x.a?.conversions, 'period'],\n  'ad.cpa': ['ต้นทุนต่อลูกค้า (CPA) ของโฆษณาชิ้นนี้', 'baht', x => x.a?.cpa, 'period'],\n  'ad.ctr_pct': ['อัตราคนเห็นแล้วกด (CTR) ของโฆษณาชิ้นนี้', 'pct', x => x.a?.ctr_pct, 'period'],\n  'search_terms.cost': ['คำค้นที่จะกันใช้เงินรวม', 'baht', x => x.terms && x.terms.reduce((s, t) => s + (t.cost || 0), 0), 'period'],\n  'search_terms.clicks': ['คำค้นที่จะกันถูกคลิกรวม', 'times', x => x.terms && x.terms.reduce((s, t) => s + (t.clicks || 0), 0), 'period'],\n  'search_terms.conversions': ['คำค้นที่จะกันได้ลูกค้ารวม', 'n2', x => x.terms && x.terms.reduce((s, t) => s + (t.conversions || 0), 0), 'period']\n};\nconst PERIOD_TH = { period: 'ใน {d} วัน', last7: 'ต่อวัน (เฉลี่ย 7 วันล่าสุด)', last7cpa: 'ช่วง 7 วันล่าสุด', prev: 'เทียบกับ {d} วันก่อนหน้า', now: '' };\nconst fmtRef = (unit, v) => {\n  const n = Number(v);\n  if (unit === 'baht') return '฿' + n.toLocaleString('en-US', { maximumFractionDigits: 2 });\n  if (unit === 'pct') return r2(n) + '%';\n  if (unit === 'chg') return (n > 0 ? '+' : '') + r2(n) + '%';\n  if (unit === 'times') return n.toLocaleString('en-US', { maximumFractionDigits: 0 }) + ' ครั้ง';\n  return n.toLocaleString('en-US', { maximumFractionDigits: 2 });\n};\nfunction resolveRefs(list, ctx) {\n  const out = [], seen = new Set();\n  for (const r of Array.isArray(list) ? list : []) {\n    const src = String(typeof r === 'string' ? r : r?.source || '');\n    const def = REF_SOURCES[src];\n    if (!def || seen.has(src)) continue;\n    const v = def[2](ctx);\n    if (v === null || v === undefined || !isFinite(v)) continue;\n    seen.add(src);\n    const text = fmtRef(def[1], v), period_th = PERIOD_TH[def[3]].replace('{d}', ctx.days);\n    out.push({ source: src, label: def[0], value: r2(v), text, period_th, sentence: [def[0], text, period_th].filter(Boolean).join(' ') });\n  }\n  return out;\n}\nconst periodDays = p => p && p.from && p.to ? Math.round((Date.parse(p.to) - Date.parse(p.from)) / 864e5) + 1 : '?';\n\nfunction checkProposals(input, proposals, reviews, cfg = {}) {\n  const C = { ...DEFAULTS, ...cfg };\n  const data = input.ai_input;\n  const cid = String(input.customer_id || '').replace(/-/g, '');\n  const camp = new Map(data.campaigns.map(c => [c.campaign_id, c]));\n  const kw = new Map(data.keywords.map(k => [k.ad_group_id + '~' + k.criterion_id, k]));\n  const agMap = new Map((data.ad_groups || []).map(g => [g.ad_group_id, g]));\n  const adMap = new Map((data.ads || []).map(a => [a.ad_group_id + '~' + a.ad_id, a]));\n  const enabledCampaigns = data.campaigns.filter(c => String(c.status || 'ENABLED') === 'ENABLED').length;\n  const reviewOf = new Map((reviews || []).map(r => [Number(r.index), r]));\n  const t = data.totals || {}, days = periodDays(data.period);\n  const tc = t.change_vs_previous_pct || {};\n  const tr = data.trend || {};\n  const accountNums = [t.cost, t.clicks, t.conversions, t.cpa, tc.cost, tc.conversions, tc.cpa, tr.today?.cost, tr.today?.conversions, tr.today?.cpa,\n    ...Object.values(tr.change_pct || {}).flatMap(o => [o.cost, o.conversions, o.cpa])];\n  const cards = [], discarded = [], rejected = [], seen = new Set();\n\n  (proposals || []).forEach((p, index) => {\n    const reject = why => rejected.push({ index, type: p && p.type, reason: why });\n    if (!p || typeof p !== 'object') return reject('ไม่ใช่ object');\n    if (!ALLOWED_TYPES.includes(p.type)) return reject(`ชนิด ${p.type} ไม่อยู่ในรายการที่อนุญาต`);\n    const reason = String(p.reason_th || '').trim();\n    const plan = String(p.plan_th || '').trim();\n    if (plan.length < 10) return reject('ไม่มีแผน (plan_th) ภาษาไทย');\n    if (reason.length < 10) return reject('ไม่มีเหตุผลภาษาไทย');\n    const c = camp.get(String(p.campaign_id || ''));\n    if (!c) return reject(`ไม่พบแคมเปญ ${p.campaign_id} ในข้อมูล`);\n\n    const l7 = c.last_7d_avg_per_day || {};\n    let card, target, k = null, terms = null, g = null, ad = null, changePct = 0, nums = [...accountNums, c.cost, c.clicks, c.conversions, c.cpa, c.daily_budget, c.ctr_pct, c.budget_lost_is_pct, l7.cost, l7.conversions, l7.cpa];\n    if (p.type === 'set_campaign_budget') {\n      if (!c.has_budget_resource) return reject('ไม่มี resource ของงบแคมเปญ (รัน W1 Sync รุ่น 2.1 ก่อน)');\n      if (c.shared_budget) return reject('งบนี้ใช้ร่วมหลายแคมเปญ ไม่เสนอให้');\n      const before = Number(c.daily_budget), after = r2(Number(p.proposed_amount));\n      if (!(before > 0)) return reject('ไม่รู้งบปัจจุบัน');\n      if (!(after > 0)) return reject('งบใหม่ต้องมากกว่า 0');\n      changePct = r2(Math.abs(after - before) / before * 100);\n      if (changePct > C.max_change_pct + 1e-9) return reject(`เปลี่ยนงบ ${changePct}% เกินเพดาน ${C.max_change_pct}%`);\n      if (changePct === 0) return reject('งบใหม่เท่าเดิม');\n      target = 'campaign:' + c.campaign_id;\n      nums.push(before, after, changePct, Math.abs(after - before));\n      card = { campaign_id: c.campaign_id, campaign_name: c.name, before: { amount: before }, proposed: { amount: after },\n        validate: { collection: 'campaignBudgets', operations: [{ update: { resourceName: (input.budget_resources || {})[c.campaign_id], amountMicros: String(Math.round(after * 1e6)) }, updateMask: 'amount_micros' }] } };\n    } else if (p.type === 'pause_campaign') {\n      if (String(c.status || 'ENABLED') !== 'ENABLED') return reject('แคมเปญนี้ไม่ได้เปิดอยู่');\n      if (enabledCampaigns < 2) return reject('เป็นแคมเปญเดียวที่เปิดอยู่ หยุดแล้วโฆษณาจะไม่ขึ้นเลย');\n      target = 'campaign-status:' + c.campaign_id;\n      card = { campaign_id: c.campaign_id, campaign_name: c.name, before: { status: 'ENABLED' }, proposed: { status: 'PAUSED' },\n        validate: { collection: 'campaigns', operations: [{ update: { resourceName: `customers/${cid}/campaigns/${c.campaign_id}`, status: 'PAUSED' }, updateMask: 'status' }] } };\n    } else if (p.type === 'pause_ad_group') {\n      g = agMap.get(String(p.ad_group_id || ''));\n      if (!g) return reject(`ไม่พบกลุ่มโฆษณา ${p.ad_group_id} ในข้อมูล`);\n      if (g.campaign_id !== c.campaign_id) return reject('กลุ่มโฆษณาไม่อยู่ในแคมเปญที่อ้าง');\n      if ((c.enabled_ad_groups || 0) < 2) return reject('ถ้าหยุดกลุ่มนี้ แคมเปญจะไม่เหลือกลุ่มโฆษณาที่เปิดอยู่');\n      target = 'ag:' + g.ad_group_id;\n      nums.push(g.cost, g.clicks, g.conversions, g.cpa, g.ctr_pct);\n      card = { campaign_id: c.campaign_id, campaign_name: c.name, ad_group_id: g.ad_group_id, ad_group_name: g.name, target_name: g.name, before: { status: 'ENABLED' }, proposed: { status: 'PAUSED' },\n        validate: { collection: 'adGroups', operations: [{ update: { resourceName: `customers/${cid}/adGroups/${g.ad_group_id}`, status: 'PAUSED' }, updateMask: 'status' }] }, _clicks: g.clicks };\n    } else if (p.type === 'pause_ad') {\n      ad = adMap.get(String(p.ad_group_id || '') + '~' + String(p.ad_id || ''));\n      if (!ad) return reject(`ไม่พบโฆษณา ${p.ad_id} ในกลุ่ม ${p.ad_group_id}`);\n      if (ad.campaign_id && ad.campaign_id !== c.campaign_id) return reject('โฆษณาไม่อยู่ในแคมเปญที่อ้าง');\n      g = agMap.get(ad.ad_group_id) || null;\n      if (g && g.enabled_ads < 2) return reject('ถ้าหยุดโฆษณานี้ กลุ่มโฆษณาจะไม่เหลือโฆษณาที่เปิดอยู่');\n      target = 'ad:' + ad.ad_group_id + '~' + ad.ad_id;\n      nums.push(ad.cost, ad.clicks, ad.conversions, ad.cpa, ad.ctr_pct);\n      if (g) nums.push(g.cost, g.clicks, g.conversions, g.cpa, g.ctr_pct);\n      card = { campaign_id: c.campaign_id, campaign_name: c.name, ad_group_id: ad.ad_group_id, ad_group_name: g?.name || null, target_id: ad.ad_id, target_name: ad.name || 'โฆษณา ' + ad.ad_id, before: { status: 'ENABLED' }, proposed: { status: 'PAUSED' },\n        validate: { collection: 'adGroupAds', operations: [{ update: { resourceName: `customers/${cid}/adGroupAds/${ad.ad_group_id}~${ad.ad_id}`, status: 'PAUSED' }, updateMask: 'status' }] }, _clicks: ad.clicks };\n    } else if (p.type === 'pause_keyword') {\n      k = kw.get(String(p.ad_group_id || '') + '~' + String(p.criterion_id || ''));\n      if (!k) return reject(`ไม่พบคีย์เวิร์ด ${p.criterion_id} ในกลุ่ม ${p.ad_group_id}`);\n      if (k.campaign_id && k.campaign_id !== c.campaign_id) return reject('คีย์เวิร์ดไม่อยู่ในแคมเปญที่อ้าง');\n      target = 'kw:' + k.ad_group_id + '~' + k.criterion_id;\n      nums.push(k.cost, k.clicks, k.conversions, k.cpa);\n      card = { campaign_id: c.campaign_id, campaign_name: c.name, ad_group_id: k.ad_group_id, target_id: k.criterion_id, target_name: k.text, before: { status: 'ENABLED' }, proposed: { status: 'PAUSED' },\n        validate: { collection: 'adGroupCriteria', operations: [{ update: { resourceName: `customers/${cid}/adGroupCriteria/${k.ad_group_id}~${k.criterion_id}`, status: 'PAUSED' }, updateMask: 'status' }] }, _clicks: k.clicks };\n    } else {\n      // คำเชิงลบต้องเป็นคำค้นที่มีในข้อมูลของแคมเปญนี้เท่านั้น (AI แต่งคำใหม่ไม่ได้)\n      const campTerms = data.search_terms.filter(t => !t.campaign_id || t.campaign_id === c.campaign_id);\n      const byText = new Map(campTerms.map(t => [String(t.search_term).toLowerCase(), t]));\n      const picked = [], dropped = [];\n      for (const raw of Array.isArray(p.keywords) ? p.keywords : []) {\n        const t = byText.get(String(typeof raw === 'string' ? raw : raw?.text || '').trim().toLowerCase());\n        if (t && !picked.some(x => x.search_term === t.search_term)) picked.push(t); else dropped.push(raw);\n      }\n      if (!picked.length) return reject('คำเชิงลบไม่ตรงกับคำค้นในข้อมูล');\n      const list = picked.slice(0, C.max_negatives); terms = list;\n      target = 'neg:' + c.campaign_id + ':' + list.map(t => t.search_term).sort().join('|');\n      for (const t of list) nums.push(t.cost, t.clicks, t.conversions);\n      nums.push(list.reduce((s, t) => s + (t.cost || 0), 0), list.length);\n      card = { campaign_id: c.campaign_id, campaign_name: c.name, before: {}, proposed: { keywords: list.map(t => ({ text: t.search_term, match_type: 'EXACT' })), level: 'campaign' },\n        validate: { collection: 'campaignCriteria', operations: list.map(t => ({ create: { campaign: `customers/${cid}/campaigns/${c.campaign_id}`, negative: true, keyword: { text: t.search_term, matchType: 'EXACT' } } })) },\n        dropped_keywords: dropped, _clicks: list.reduce((s, t) => s + (t.clicks || 0), 0) };\n    }\n    if (seen.has(target)) return reject('ซ้ำกับข้อเสนออื่นในรอบนี้');\n    const followUp = String(p.follow_up_th || '').trim();\n    const refs = resolveRefs(p.references, { c, k, terms, t, days, g: g || (k ? agMap.get(k.ad_group_id) : null), a: ad });\n    if (!refs.length) return reject('ไม่มีข้อมูลอ้างอิง (references) ที่ใช้ได้');\n    nums.push(...refs.map(r => r.value));\n    const bad = numbersIn(plan + ' ' + reason + ' ' + followUp).filter(n => !numberOk(n, allowedNumbers(nums)));\n    if (bad.length) return reject('ตัวเลขในแผน/เหตุผลไม่อยู่ในข้อมูล: ' + bad.join(', '));\n\n    const rv = reviewOf.get(index);\n    if (!rv) return reject('Reviewer ไม่ได้ตรวจข้อนี้');\n    if (rv.pass !== true) return reject('Reviewer ไม่ผ่าน: ' + String(rv.comment_th || '').slice(0, 200));\n    let score = Math.max(0, Math.min(100, Math.round(Number(rv.score) || 0)));\n    const penalties = [];\n    const clicks = card._clicks ?? c.clicks ?? 0;\n    if (clicks < C.min_clicks) { score -= 30; penalties.push(`ข้อมูลน้อย (คลิก ${clicks} < ${C.min_clicks})`); }\n    if (changePct > C.big_change_pct) { score -= 20; penalties.push(`เปลี่ยนแรง ${changePct}%`); }\n    if (p.type === 'pause_campaign') { score -= 20; penalties.push('หยุดทั้งแคมเปญ (ผลกระทบใหญ่)'); }\n    score = Math.max(0, score);\n    seen.add(target);\n    const tier = score >= C.star_score ? 'star' : score >= C.min_score ? 'normal' : 'discard';\n    const risk = p.type === 'pause_campaign' ? 'high' : p.type === 'pause_ad_group' ? 'medium' : p.type === 'set_campaign_budget' ? (changePct > C.big_change_pct ? 'medium' : 'low') : 'low';\n    delete card._clicks;\n    const out = { ...card, type: p.type, level: LEVEL_OF[p.type], platform: 'google', customer_id: cid, source: 'ai', risk, score, tier, score_penalties: penalties,\n      plan: plan, reason: (tier === 'star' ? '⭐ แนะนำ · ' : '') + reason + ` (คะแนน ${score})`, follow_up: followUp || null,\n      references: refs,\n      // evidence = ชิปในการ์ด: ข้อมูลอ้างอิง (ค่าจริงจากข้อมูล) ก่อน แล้วคะแนน / Reviewer / ช่วงข้อมูล\n      evidence: [...refs.map(r => ({ label: r.label + (r.period_th ? ' ' + r.period_th : ''), value: r.text })), { label: 'คะแนน', value: String(score) }, { label: 'Reviewer', value: String(rv.comment_th || '').slice(0, 200) }, { label: 'ช่วงข้อมูล', value: `${data.period?.from || '?'} ถึง ${data.period?.to || '?'}` }] };\n    (tier === 'discard' ? discarded : cards).push(out);\n  });\n  cards.sort((a, b) => b.score - a.score);\n  const overflow = cards.splice(C.max_cards);\n  discarded.push(...overflow.map(x => ({ ...x, tier: 'discard', discard_reason: `เกินจำนวนการ์ดสูงสุด ${C.max_cards} ใบต่อรอบ` })));\n  return { cards, discarded, rejected };\n}\n\n\n// ไม่ใช้ AI: ตรวจชนิด/ไอดี/เพดาน ±30%/ตัวเลขในเหตุผล แล้วคิดคะแนน → ⭐ แนะนำ / การ์ดปกติ / ไม่ส่ง\nconst cfg = $('AI Config').first().json;\nconst c = $input.first().json;\nconst r = checkProposals($('Build AI Input').first().json, c.proposals, c.reviews, { star_score: cfg.star_score, min_score: cfg.min_score, max_change_pct: cfg.max_change_pct, min_clicks: cfg.min_clicks, max_cards: cfg.max_cards });\nreturn [{ json: { ...r, rounds: c.round + 1, analyst_summary: $('Build Optimizer Input').first().json.analyst_summary } }];"
+      }
+    },
+    {
+      "id": "30072ca9-f599-88e4-c6e6-23114225fb25",
+      "name": "Split Cards",
+      "type": "n8n-nodes-base.splitOut",
+      "typeVersion": 1,
+      "position": [
+        3160,
+        1940
+      ],
+      "parameters": {
+        "fieldToSplitOut": "cards",
+        "options": {}
+      }
+    },
+    {
+      "id": "f16a50fa-346c-6884-8f34-da277497e6bf",
+      "name": "Simulate Google Write? (AI)",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        3380,
+        1940
+      ],
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "sim",
+              "leftValue": "={{ $('AI Config').first().json.google_write_mode !== 'google' }}",
+              "rightValue": true,
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "notes": "google_write_mode = simulate → ข้ามการตรวจกับ Google (สิทธิ์อ่านอย่างเดียว)"
+    },
+    {
+      "id": "5ab8d4e4-b71c-4516-0dc2-09300a7204af",
+      "name": "Simulate Validate",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        3600,
+        1720
+      ],
+      "parameters": {
+        "mode": "runOnceForEachItem",
+        "jsCode": "// 🧪 จำลอง: ไม่ได้ส่งอะไรไป Google · การ์ดจะติดป้ายว่ายังไม่ได้ตรวจกับ Google\n// ต่อยอด: ได้สิทธิ์เขียนแล้วตั้ง google_write_mode = google ใน Workflow Config แล้ว node นี้จะไม่ทำงาน\nreturn { json: { simulated: true } };"
+      }
+    },
+    {
+      "id": "0fd89dce-6969-7748-906a-a42e9ae13751",
+      "name": "Validate With Google",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.4,
+      "position": [
+        3600,
+        1940
+      ],
+      "parameters": {
+        "method": "POST",
+        "url": "=https://googleads.googleapis.com/{{ $('AI Config').first().json.ads_api_version }}/customers/{{ $json.customer_id }}/{{ $json.validate.collection }}:mutate",
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "googleApi",
+        "sendHeaders": true,
+        "specifyHeaders": "json",
+        "jsonHeaders": "={{ JSON.stringify($('AI Config').first().json.login_customer_id ? { 'login-customer-id': String($('AI Config').first().json.login_customer_id).replace(/-/g, '') } : {}) }}",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ operations: $json.validate.operations, partialFailure: false, validateOnly: true }) }}",
+        "options": {}
+      },
+      "onError": "continueErrorOutput",
+      "notes": "validateOnly: true ตายตัว ให้ Google ตรวจคำสั่งก่อนส่งการ์ด ไม่เปลี่ยนค่าใดๆ"
+    },
+    {
+      "id": "ffd2c8c5-f759-0a98-d21b-9c45a1cc8779",
+      "name": "Create Approval Card",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.4,
+      "position": [
+        3820,
+        1840
+      ],
+      "parameters": {
+        "method": "POST",
+        "url": "={{ $('AI Config').first().json.smartboss_base_url }}/api/agent/ads/proposals",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify((({ validate, ...card }) => ({ ...card, validated_by_google: !$json.simulated, simulated: !!$json.simulated, evidence: $json.simulated ? [...(card.evidence || []), { label: '🧪 จำลอง', value: 'ยังไม่ได้ให้ Google ตรวจคำสั่ง (google_write_mode = simulate)' }] : card.evidence }))($('Split Cards').item.json)) }}",
+        "options": {}
+      },
+      "credentials": {
+        "httpHeaderAuth": {
+          "name": "Smartboss Ads API"
+        }
+      },
+      "onError": "continueRegularOutput"
+    },
+    {
+      "id": "029ba458-694f-b62b-1721-67b414c0b56e",
+      "name": "Note Google Rejected",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        3820,
+        2040
+      ],
+      "parameters": {
+        "mode": "runOnceForEachItem",
+        "jsCode": "// Google ตรวจคำสั่งไม่ผ่าน → ไม่ส่งการ์ด (เก็บไว้ใส่บทสรุป)\nconst card = $('Split Cards').item.json;\nconst e = $json.error || $json;\nreturn { json: { type: card.type, campaign_name: card.campaign_name, target_name: card.target_name || null, error: String(e.message || e.description || JSON.stringify(e)).slice(0, 300) } };"
+      }
+    },
+    {
+      "id": "c2c6c840-181c-7e3b-ed65-37d609ff2ad8",
+      "name": "Build Summary",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        3160,
+        2220
+      ],
+      "parameters": {
+        "jsCode": "// บทสรุปรายสัปดาห์: ส่งการ์ดกี่ใบ, ไม่ส่ง (คะแนนต่ำ), ถูกตีกลับ (ผิดกฎ / Google ไม่ผ่าน)\nconst r = $input.first().json;\nconst ran = n => { try { return $(n).isExecuted ? $(n).all().map(i => i.json) : []; } catch (e) { return []; } };\nconst created = ran('Create Approval Card').filter(x => x.ok);\nconst simulated = ran('Simulate Validate').length;\nconst google = ran('Note Google Rejected');\nconst line = c => `• ${c.type} ${c.campaign_name || ''}${c.target_name ? ' / ' + c.target_name : ''} (คะแนน ${c.score})`;\nconst body = [\n  r.analyst_summary ? 'ภาพรวม: ' + r.analyst_summary : null,\n  `ส่งการ์ดขออนุมัติ ${created.length} ใบ (⭐ ${r.cards.filter(c => c.tier === 'star').length})`,\n  simulated ? `🧪 โหมดจำลอง: ${simulated} ข้อยังไม่ได้ให้ Google ตรวจคำสั่ง (บัญชีมีสิทธิ์อ่านอย่างเดียว)` : null,\n  r.discarded.length ? `ไม่ส่ง (คะแนนต่ำ/เกินจำนวน) ${r.discarded.length} ข้อ\\n` + r.discarded.map(line).join('\\n') : null,\n  r.rejected.length ? `ตีกลับเพราะผิดกฎ ${r.rejected.length} ข้อ\\n` + r.rejected.map(x => `• ${x.type || '?'}: ${x.reason}`).join('\\n') : null,\n  google.length ? `Google ตรวจคำสั่งไม่ผ่าน ${google.length} ข้อ\\n` + google.map(g => `• ${g.type} ${g.campaign_name || ''}: ${g.error}`).join('\\n') : null,\n  `AI ทำ ${r.rounds} รอบ (รวมรอบแก้)`\n].filter(Boolean).join('\\n\\n');\nconst cid = $('Build AI Input').first().json.customer_id;\nconst p = $('Get Report').first().json.period || {};\nreturn [{ json: { customer_id: cid, period_from: p.from, period_to: p.to, title: '🤖 สรุป AI รายสัปดาห์', body, notify: true, highlights: r.cards.map(c => c.reason).slice(0, 5) } }];"
+      }
+    },
+    {
+      "id": "6dc7dec9-6332-70d8-0d56-4353e60f1462",
+      "name": "Post Weekly Summary",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.4,
+      "position": [
+        3380,
+        2220
+      ],
+      "parameters": {
+        "method": "POST",
+        "url": "={{ $('AI Config').first().json.smartboss_base_url }}/api/agent/ads/summaries",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify($json) }}",
+        "options": {}
+      },
+      "credentials": {
+        "httpHeaderAuth": {
+          "name": "Smartboss Ads API"
+        }
+      }
+    },
+    {
+      "id": "d37e94bd-1195-2689-f59b-6d48110a4c56",
+      "name": "Note Config (AI)",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        -40,
+        1600
+      ],
+      "parameters": {
+        "content": "## ⚙️ ตั้งค่า W3 Weekly AI\n- **customer_id** / **login_customer_id** เหมือน W1\n- **max_revisions** รอบที่ Reviewer ส่งกลับให้แก้ได้ (2)\n- **star_score** ≥ 80 = การ์ด ⭐ แนะนำ · **min_score** < 50 = ไม่ส่งการ์ด (บันทึกในบทสรุป)\n- **max_change_pct** งบเปลี่ยนได้ไม่เกิน ±30% · **min_clicks** ข้อมูลน้อยกว่านี้หัก 30 คะแนน · **max_cards** ต่อรอบ\n- **enable_ai** = false เพื่อหยุดงานนี้ · ผูก credential OpenAI ที่ node OpenAI Model ทั้ง 3 ตัว",
+        "width": 660,
+        "height": 300,
+        "color": 4
+      }
+    },
+    {
+      "id": "9b80338d-b15d-2557-b01e-ece0aa6aafc2",
+      "name": "Note AI Zone",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        1260,
+        1600
+      ],
+      "parameters": {
+        "content": "## 🟪 AI 3 ตัว (อ่านอย่างเดียว ไม่มี tool)\n1. **AI Analyst** หาปัญหา/โอกาสจากข้อมูล 30 วัน (ถึงเมื่อวาน) + แนวโน้ม 7/14/30 วัน\n2. **AI Optimizer** เสนอการปรับ (งบ ±30%, หยุดคีย์เวิร์ด, คำเชิงลบจากคำค้นจริง)\n3. **AI Reviewer** ตรวจทีละข้อ ให้ผ่าน/ไม่ผ่าน + คะแนน 0–100 · ไม่ผ่าน → **Prepare Revision** ส่งกลับไปแก้ ≤ max_revisions รอบ\nตอบไม่ตรง schema → workflow หยุด (W5 แจ้งแชท) ไม่เดา",
+        "width": 1440,
+        "height": 700,
+        "color": 6
+      }
+    },
+    {
+      "id": "9fdff224-525c-a010-71db-212254742d47",
+      "name": "Note Simulate W3",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        3340,
+        1100
+      ],
+      "parameters": {
+        "content": "## 🧪 โหมดจำลอง (google_write_mode)\nตอนนี้ service account มี**สิทธิ์อ่านอย่างเดียว** เขียน Google Ads ไม่ได้ (แม้ validateOnly จะได้ 403 ACTION_NOT_PERMITTED)\n- `simulate` (ค่าเริ่มต้น) = ข้าม node ที่เขียน Google ทั้งหมด ผลติดป้าย 🧪 ในเว็บ/แชท\n- `google` = ใช้ Google จริง → ต้องได้สิทธิ์ Standard ขึ้นไปใน Google Ads (Admin → Access and security) ก่อน\nต่อยอด: ได้สิทธิ์เขียนแล้ว เปลี่ยนค่านี้เป็น `google` ใน build.js แล้ว build ใหม่ (หรือแก้ใน Workflow Config)",
+        "width": 720,
+        "height": 300,
+        "color": 2
+      }
+    },
+    {
+      "id": "7d1007c8-ebf5-79a6-d1a4-58995f4d6966",
+      "name": "Note Check",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        2880,
+        1560
+      ],
+      "parameters": {
+        "content": "## 🟥 ไม่มี AI: ตรวจกฎ + ให้ Google ตรวจ → การ์ด (ไม่แก้ Ads)\n**Check Proposals** (โค้ด `code/w3-proposals.js`): ค่าเดิมดึงจากข้อมูลจริงเสมอ · ไอดีต้องมีในข้อมูล · งบ ≤ ±30% · คำเชิงลบต้องเป็นคำค้นจริง · ตัวเลขในเหตุผลต้องอยู่ในข้อมูล\nคะแนน = Reviewer − 30 (ข้อมูลน้อย) − 20 (เปลี่ยน > 20%) → ≥ 80 ⭐ · 50–79 การ์ดปกติ · < 50 ไม่ส่ง\n**Validate With Google** ส่ง `validateOnly: true` ตายตัว · ผ่านแล้วค่อยสร้างการ์ด (โหมดจำลอง → **Simulate Validate** แทน) · **ทุกการ์ดต้องกดอนุมัติ** แล้ว W4 เป็นคนแก้",
+        "width": 1180,
+        "height": 740,
+        "color": 3
+      }
+    },
+    {
+      "id": "bb7996b7-c4e1-aaf2-2dfe-8c0ea86e1cad",
+      "name": "Smartboss Webhook",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2.1,
+      "position": [
+        0,
+        4080
+      ],
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "smartboss-ads-2-1",
+        "options": {
+          "rawBody": true
+        }
+      },
+      "webhookId": "8928a0d0-22d8-9c96-2cb0-1df8d843c477"
+    },
+    {
+      "id": "e9ded43e-5061-e2a2-797b-63addea42ddf",
+      "name": "Verify Signature",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        220,
+        4080
+      ],
+      "parameters": {
+        "jsCode": "const crypto = require('crypto');\nconst item = $input.first();\nconst h = item.json.headers || {};\nconst ts = String(h['x-smartboss-timestamp'] || '');\nconst sig = String(h['x-smartboss-signature'] || '');\nconst raw = item.binary && item.binary.data\n  ? (await this.helpers.getBinaryDataBuffer(0, 'data')).toString('utf8')\n  : JSON.stringify(item.json.body);\nconst secret = $env.SMARTBOSS_WEBHOOK_SECRET;\nif (!secret) throw new Error('ยังไม่ได้ตั้ง SMARTBOSS_WEBHOOK_SECRET');\nconst expected = 'sha256=' + crypto.createHmac('sha256', secret).update(ts + '.' + raw).digest('hex');\nconst fresh = Math.abs(Date.now() / 1000 - Number(ts)) <= 300;\nconst a = Buffer.from(sig);\nconst b = Buffer.from(expected);\nif (!fresh || a.length !== b.length || !crypto.timingSafeEqual(a, b)) {\n  throw new Error('ลายเซ็น webhook ไม่ถูกต้องหรือเก่าเกิน 5 นาที');\n}\nconst body = JSON.parse(raw);\nreturn [{ json: { event: body.event, org_id: body.org_id, data: body.data || {} } }];"
+      },
+      "notes": "HMAC-SHA256 บน \"<timestamp>.<raw body>\" ด้วย $env.SMARTBOSS_WEBHOOK_SECRET · เก่าเกิน 5 นาทีไม่รับ"
+    },
+    {
+      "id": "7f855e36-bf2f-4526-8c3b-70e4e38329dc",
+      "name": "Execute Config",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        440,
+        4080
+      ],
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "cfg0",
+              "name": "smartboss_base_url",
+              "value": "http://smartboss-web:8080",
+              "type": "string"
+            },
+            {
+              "id": "cfg1",
+              "name": "login_customer_id",
+              "value": "",
+              "type": "string"
+            },
+            {
+              "id": "cfg2",
+              "name": "ads_api_version",
+              "value": "v26",
+              "type": "string"
+            },
+            {
+              "id": "cfg3",
+              "name": "kill_switch",
+              "value": false,
+              "type": "boolean"
+            },
+            {
+              "id": "cfg4",
+              "name": "google_write_mode",
+              "value": "simulate",
+              "type": "string"
+            },
+            {
+              "id": "cfg5",
+              "name": "execute_mode",
+              "value": "validate_only",
+              "type": "string"
+            },
+            {
+              "id": "cfg6",
+              "name": "allowed_customer_ids",
+              "value": "",
+              "type": "string"
+            },
+            {
+              "id": "cfg7",
+              "name": "max_budget_change_pct",
+              "value": 30,
+              "type": "number"
+            },
+            {
+              "id": "cfg8",
+              "name": "negative_match_type",
+              "value": "EXACT",
+              "type": "string"
+            },
+            {
+              "id": "cfg9",
+              "name": "guard_auto_apply",
+              "value": false,
+              "type": "boolean"
+            }
+          ]
+        },
+        "includeOtherFields": true,
+        "options": {}
+      }
+    },
+    {
+      "id": "fa8a9604-4bad-f226-4ae7-c67f7fc7190b",
+      "name": "Approved Event?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        660,
+        4080
+      ],
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "ev",
+              "leftValue": "={{ $json.event }}",
+              "rightValue": "proposal.approved",
+              "operator": {
+                "type": "string",
+                "operation": "equals"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      }
+    },
+    {
+      "id": "2ed39c82-9c93-cd2c-c614-f27ea8758060",
+      "name": "Other Event",
+      "type": "n8n-nodes-base.noOp",
+      "typeVersion": 1,
+      "position": [
+        880,
+        4380
+      ],
+      "parameters": {},
+      "notes": "proposal.rejected / bot.message / ping: เว็บอัปเดตสถานะเองแล้ว ไม่ต้องทำอะไร"
+    },
+    {
+      "id": "211e22fc-d635-508f-fc78-197d75c7560f",
+      "name": "Kill Switch Off?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        880,
+        4080
+      ],
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "ks",
+              "leftValue": "={{ $('Execute Config').first().json.kill_switch }}",
+              "rightValue": true,
+              "operator": {
+                "type": "boolean",
+                "operation": "false",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      }
+    },
+    {
+      "id": "a5bf5176-0f4c-28a4-0b34-13e1cf18c067",
+      "name": "Post Kill Switch Notice",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.4,
+      "position": [
+        1100,
+        4380
+      ],
+      "parameters": {
+        "method": "POST",
+        "url": "={{ $('Execute Config').first().json.smartboss_base_url }}/api/agent/ads/messages",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ text: '⛔ ระบบปิดการแก้ Google Ads ชั่วคราว (kill_switch) คำขอ ' + ($('Execute Config').first().json.data.code || $('Execute Config').first().json.data.id) + ' ยังอนุมัติค้างไว้ ไม่มีอะไรเปลี่ยน' }) }}",
+        "options": {}
+      },
+      "credentials": {
+        "httpHeaderAuth": {
+          "name": "Smartboss Ads API"
+        }
+      }
+    },
+    {
+      "id": "a82a0010-e23d-13e0-76bb-0ad142b3ceea",
+      "name": "Claim Proposal",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.4,
+      "position": [
+        1100,
+        4080
+      ],
+      "parameters": {
+        "method": "POST",
+        "url": "={{ $('Execute Config').first().json.smartboss_base_url }}/api/agent/ads/proposals/{{ $('Execute Config').first().json.data.id }}/claim",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "options": {}
+      },
+      "credentials": {
+        "httpHeaderAuth": {
+          "name": "Smartboss Ads API"
+        }
+      },
+      "onError": "continueErrorOutput"
+    },
+    {
+      "id": "bf04fee4-c34d-60b5-fa64-c64508fdd990",
+      "name": "Claim Refused",
+      "type": "n8n-nodes-base.noOp",
+      "typeVersion": 1,
+      "position": [
+        1320,
+        4380
+      ],
+      "parameters": {},
+      "notes": "claim ไม่สำเร็จ (มีคนจองแล้ว / หมดอายุ / ยังไม่อนุมัติ) → ไม่แตะ Google Ads"
+    },
+    {
+      "id": "7770a51a-f6a6-77fe-0bf1-b60d03f1a96a",
+      "name": "Prepare Approved Change",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        1320,
+        4080
+      ],
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "h1",
+              "name": "source",
+              "value": "human",
+              "type": "string"
+            },
+            {
+              "id": "h2",
+              "name": "proposal_id",
+              "value": "={{ $json.proposal.id }}",
+              "type": "string"
+            },
+            {
+              "id": "h3",
+              "name": "customer_id",
+              "value": "={{ String($json.proposal.customer_id).replace(/-/g, '') }}",
+              "type": "string"
+            },
+            {
+              "id": "h4",
+              "name": "campaign_id",
+              "value": "={{ $json.proposal.campaign_id }}",
+              "type": "string"
+            },
+            {
+              "id": "h5",
+              "name": "campaign_name",
+              "value": "={{ $json.proposal.campaign_name }}",
+              "type": "string"
+            },
+            {
+              "id": "h6",
+              "name": "before_amount",
+              "value": "={{ $json.proposal.before?.amount ?? $json.proposal.before?.cpc_bid ?? 0 }}",
+              "type": "number"
+            },
+            {
+              "id": "h7",
+              "name": "new_amount",
+              "value": "={{ $json.proposal.approved?.amount ?? $json.proposal.approved?.cpc_bid ?? $json.proposal.proposed?.amount ?? $json.proposal.proposed?.cpc_bid ?? 0 }}",
+              "type": "number"
+            },
+            {
+              "id": "h8",
+              "name": "confidence",
+              "value": "={{ Number($json.proposal.score ?? 0) }}",
+              "type": "number"
+            },
+            {
+              "id": "h9",
+              "name": "reason",
+              "value": "={{ $json.proposal.reason }}",
+              "type": "string"
+            },
+            {
+              "id": "h10",
+              "name": "decided_by",
+              "value": "={{ $json.proposal.decided_by_name ?? $json.proposal.approved_by_name ?? 'ผู้อนุมัติใน SmartBoss' }}",
+              "type": "string"
+            },
+            {
+              "id": "h11",
+              "name": "change_type",
+              "value": "={{ $json.proposal.type ?? 'set_campaign_budget' }}",
+              "type": "string"
+            },
+            {
+              "id": "h12",
+              "name": "ad_group_id",
+              "value": "={{ String($json.proposal.ad_group_id ?? '') }}",
+              "type": "string"
+            },
+            {
+              "id": "h13",
+              "name": "criterion_id",
+              "value": "={{ String($json.proposal.target_id ?? '') }}",
+              "type": "string"
+            },
+            {
+              "id": "h14",
+              "name": "keyword_text",
+              "value": "={{ $json.proposal.target_name ?? '' }}",
+              "type": "string"
+            },
+            {
+              "id": "h15",
+              "name": "negatives",
+              "value": "={{ ($json.proposal.approved?.keywords ?? $json.proposal.proposed?.keywords ?? []) }}",
+              "type": "array"
+            },
+            {
+              "id": "h16",
+              "name": "before_value",
+              "value": "={{ $json.proposal.type === 'set_campaign_budget' ? '' : ($json.proposal.type === 'set_keyword_bid' ? '฿' + $json.proposal.before?.cpc_bid : ($json.proposal.before?.status ?? '-')) }}",
+              "type": "string"
+            },
+            {
+              "id": "h17",
+              "name": "after_value",
+              "value": "={{ $json.proposal.type === 'set_keyword_bid' ? '฿' + ($json.proposal.approved?.cpc_bid ?? $json.proposal.proposed?.cpc_bid) : $json.proposal.type === 'pause_keyword' ? 'PAUSED' : $json.proposal.type === 'enable_keyword' ? 'ENABLED' : $json.proposal.type === 'add_negative_keywords' ? 'เพิ่มคำเชิงลบ ' + ($json.proposal.approved?.keywords ?? $json.proposal.proposed?.keywords ?? []).length + ' คำ' : '' }}",
+              "type": "string"
+            },
+            {
+              "id": "h18",
+              "name": "target_label",
+              "value": "={{ $json.proposal.type === 'add_negative_keywords' ? 'คำเชิงลบ ' + ($json.proposal.approved?.keywords ?? $json.proposal.proposed?.keywords ?? []).length + ' คำ' : $json.proposal.target_name ? 'คีย์เวิร์ด \"' + $json.proposal.target_name + '\"' : '' }}",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      }
+    },
+    {
+      "id": "31ce73bf-af9c-9624-871f-06ddea9a3de2",
+      "name": "Build Read Request",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1540,
+        4080
+      ],
+      "parameters": {
+        "mode": "runOnceForEachItem",
+        "jsCode": "// Builds the read query for the current change type (one query per item).\n// Only numeric ids are allowed into GAQL strings.\nconst j = $json;\nconst type = j.change_type || 'set_campaign_budget';\nconst isId = (v) => /^\\d+$/.test(String(v ?? ''));\nif (!isId(j.campaign_id)) throw new Error('campaign_id ไม่ใช่ตัวเลข: ' + j.campaign_id);\nlet read_query;\nif (type === 'set_campaign_budget') {\n  read_query = 'SELECT campaign.id, campaign.campaign_budget, campaign_budget.amount_micros, campaign_budget.reference_count FROM campaign WHERE campaign.id = ' + j.campaign_id;\n} else if (type === 'pause_keyword' || type === 'enable_keyword') {\n  if (!isId(j.ad_group_id) || !isId(j.criterion_id)) throw new Error('ad_group_id / criterion_id ไม่ถูกต้อง');\n  read_query = \"SELECT ad_group.id, ad_group_criterion.criterion_id, ad_group_criterion.status, ad_group_criterion.keyword.text FROM ad_group_criterion WHERE ad_group.id = \" + j.ad_group_id + \" AND ad_group_criterion.type = 'KEYWORD' AND ad_group_criterion.negative = FALSE AND ad_group_criterion.status != 'REMOVED'\";\n} else if (type === 'set_keyword_bid') {\n  if (!isId(j.ad_group_id) || !isId(j.criterion_id)) throw new Error('ad_group_id / criterion_id ไม่ถูกต้อง');\n  read_query = 'SELECT campaign.bidding_strategy_type, ad_group_criterion.criterion_id, ad_group_criterion.status, ad_group_criterion.effective_cpc_bid_micros FROM ad_group_criterion WHERE ad_group.id = ' + j.ad_group_id + ' AND ad_group_criterion.criterion_id = ' + j.criterion_id;\n} else if (type === 'pause_campaign') {\n  if (j.source === 'auto' && j.decided_by !== 'Budget Guard') throw new Error('pause_campaign อัตโนมัติใช้ได้เฉพาะ Budget Guard');\n  read_query = 'SELECT campaign.id, campaign.status FROM campaign WHERE campaign.id = ' + j.campaign_id;\n} else if (type === 'pause_ad_group') {\n  if (!isId(j.ad_group_id)) throw new Error('ad_group_id ไม่ถูกต้อง');\n  read_query = \"SELECT campaign.id, ad_group.id, ad_group.status FROM ad_group WHERE campaign.id = \" + j.campaign_id + \" AND ad_group.status != 'REMOVED'\";\n} else if (type === 'pause_ad') {\n  if (!isId(j.ad_group_id) || !isId(j.criterion_id)) throw new Error('ad_group_id / ad id ไม่ถูกต้อง');\n  read_query = \"SELECT ad_group.id, ad_group_ad.ad.id, ad_group_ad.status FROM ad_group_ad WHERE ad_group.id = \" + j.ad_group_id + \" AND ad_group_ad.status != 'REMOVED'\";\n} else if (type === 'add_negative_keywords') {\n  read_query = \"SELECT campaign.id, campaign_criterion.criterion_id, campaign_criterion.keyword.text, campaign_criterion.keyword.match_type FROM campaign_criterion WHERE campaign.id = \" + j.campaign_id + \" AND campaign_criterion.negative = TRUE AND campaign_criterion.type = 'KEYWORD'\";\n} else {\n  throw new Error('ไม่รองรับชนิดคำขอ: ' + type);\n}\nreturn { json: { ...j, change_type: type, read_query } };"
+      }
+    },
+    {
+      "id": "ce2e55c3-c403-65bb-3ff4-b9fb90b2d960",
+      "name": "Read Current Value",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.4,
+      "position": [
+        1760,
+        4080
+      ],
+      "parameters": {
+        "method": "POST",
+        "url": "=https://googleads.googleapis.com/{{ $('Execute Config').first().json.ads_api_version }}/customers/{{ $json.customer_id }}/googleAds:search",
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "googleApi",
+        "sendHeaders": true,
+        "specifyHeaders": "json",
+        "jsonHeaders": "={{ JSON.stringify($('Execute Config').first().json.login_customer_id ? { 'login-customer-id': String($('Execute Config').first().json.login_customer_id).replace(/-/g, '') } : {}) }}",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ query: $json.read_query }) }}",
+        "options": {}
+      },
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 2000
+    },
+    {
+      "id": "8c529e02-2ed6-315e-31fa-5b46a7bf806e",
+      "name": "Check Current Value",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1980,
+        4080
+      ],
+      "parameters": {
+        "mode": "runOnceForEachItem",
+        "jsCode": "// v7: ยิงจริงได้เฉพาะ execute_mode = live และบัญชีอยู่ใน allowed_customer_ids · ไม่งั้นส่ง validateOnly ให้ Google แค่ตรวจ (กฎเหล็กข้อ 9)\nconst __cfg7 = $('Execute Config').first().json;\nconst __allowed7 = String(__cfg7.allowed_customer_ids ?? '').split(',').map((s) => s.replace(/[^0-9]/g, '')).filter(Boolean);\nconst LIVE = __cfg7.execute_mode === 'live' && __allowed7.includes(String($('Build Read Request').item.json.customer_id ?? '').replace(/-/g, ''));\n// Compare live value with the proposal's \"before\" and build the mutate body for the single write node.\nconst req = $('Build Read Request').item.json;\nconst res = $json;\nconst cfg = $('Execute Config').first().json;\nconst type = req.change_type;\nconst rows = res.results ?? [];\nconst cid = String(req.customer_id).replace(/-/g, '');\nconst fmt = (n) => Number(n).toLocaleString('en-US');\nconst esc = (s) => String(s).replace(/\\\\/g, '\\\\\\\\').replace(/'/g, \"\\\\'\");\n\nconst out = { ...req };\ndelete out.read_query;\nlet matches = false;\nlet stale_error = '';\nlet current_amount = 0;\nlet current_value = '';\nlet resource_name = '';\nlet mutate = null;\nlet read_back_query = '';\nlet ops_count = 1;\n\nif (type === 'set_campaign_budget') {\n  current_amount = Number(rows[0]?.campaignBudget?.amountMicros ?? -1e12) / 1e6;\n  matches = Math.abs(current_amount - Number(req.before_amount)) < 0.01;\n  stale_error = 'งบรายวันใน Google ตอนนี้ ฿' + fmt(Number(rows[0]?.campaignBudget?.amountMicros ?? 0) / 1e6) + ' ไม่ใช่ ฿' + fmt(Number(req.before_amount)) + ' แบบตอนเสนอ';\n  if (!matches) current_amount = Number(rows[0]?.campaignBudget?.amountMicros ?? 0) / 1e6;\n  if (Number(rows[0]?.campaignBudget?.referenceCount ?? 0) > 1) { matches = false; stale_error = 'งบนี้ใช้ร่วมหลายแคมเปญ ระบบไม่แก้ให้'; }\n  resource_name = rows[0]?.campaign?.campaignBudget ?? '';\n  if (matches) {\n    mutate = { collection: 'campaignBudgets', body: { operations: [{ update: { resourceName: resource_name, amountMicros: String(Math.round(Number(req.new_amount) * 1e6)) }, updateMask: 'amount_micros' }], validateOnly: !LIVE } };\n  }\n  read_back_query = 'SELECT campaign.id, campaign_budget.amount_micros FROM campaign WHERE campaign.id = ' + req.campaign_id;\n} else if (type === 'pause_keyword' || type === 'enable_keyword') {\n  const want = type === 'pause_keyword' ? 'PAUSED' : 'ENABLED';\n  const from = type === 'pause_keyword' ? 'ENABLED' : 'PAUSED';\n  const enabledCount = rows.filter((r) => r.adGroupCriterion?.status === 'ENABLED').length;\n  const row = rows.find((r) => String(r.adGroupCriterion?.criterionId) === String(req.criterion_id));\n  current_value = row?.adGroupCriterion?.status ?? '';\n  if (!row) stale_error = 'ไม่พบคีย์เวิร์ดนี้แล้ว';\n  else if (current_value !== from) stale_error = 'คีย์เวิร์ดนี้สถานะ ' + current_value + ' อยู่แล้ว ไม่ใช่ ' + from + ' แบบตอนเสนอ';\n  else if (type === 'pause_keyword' && enabledCount < 2) stale_error = 'ถ้าหยุดคำนี้ กลุ่มโฆษณาจะไม่เหลือคีย์เวิร์ดที่เปิดอยู่';\n  matches = stale_error === '';\n  resource_name = 'customers/' + cid + '/adGroupCriteria/' + req.ad_group_id + '~' + req.criterion_id;\n  if (matches) {\n    mutate = { collection: 'adGroupCriteria', body: { operations: [{ update: { resourceName: resource_name, status: want }, updateMask: 'status' }], validateOnly: !LIVE } };\n  }\n  read_back_query = 'SELECT ad_group.id, ad_group_criterion.criterion_id, ad_group_criterion.status, ad_group_criterion.keyword.text FROM ad_group_criterion WHERE ad_group.id = ' + req.ad_group_id + ' AND ad_group_criterion.criterion_id = ' + req.criterion_id;\n  out.expected_status = want;\n} else if (type === 'set_keyword_bid') {\n  const row = rows[0];\n  current_amount = Number(row?.adGroupCriterion?.effectiveCpcBidMicros ?? 0) / 1e6;\n  current_value = '฿' + current_amount;\n  const bf = Number(req.before_amount), nw = Number(req.new_amount), lim = Number(cfg.max_budget_change_pct);\n  if (!row) stale_error = 'ไม่พบคีย์เวิร์ดนี้แล้ว';\n  else if (row.campaign?.biddingStrategyType !== 'MANUAL_CPC') stale_error = 'แคมเปญไม่ได้ใช้ Manual CPC แล้ว';\n  else if (Math.abs(current_amount - bf) >= 0.01) stale_error = 'bid ใน Google ตอนนี้ ฿' + current_amount + ' ไม่ใช่ ฿' + bf + ' แบบตอนเสนอ';\n  else if (!(nw > 0) || (Math.abs(nw - bf) / bf) * 100 > lim + 0.5) stale_error = 'bid ใหม่เกินเพดาน ' + lim + '% ต่อครั้ง';\n  matches = stale_error === '';\n  resource_name = 'customers/' + cid + '/adGroupCriteria/' + req.ad_group_id + '~' + req.criterion_id;\n  if (matches) mutate = { collection: 'adGroupCriteria', body: { operations: [{ update: { resourceName: resource_name, cpcBidMicros: String(Math.round(nw * 100) * 10000) }, updateMask: 'cpc_bid_micros' }], validateOnly: !LIVE } };\n  read_back_query = 'SELECT ad_group_criterion.criterion_id, ad_group_criterion.cpc_bid_micros FROM ad_group_criterion WHERE ad_group.id = ' + req.ad_group_id + ' AND ad_group_criterion.criterion_id = ' + req.criterion_id;\n} else if (type === 'pause_campaign') {\n  current_value = rows[0]?.campaign?.status ?? '';\n  if (current_value !== 'ENABLED') stale_error = 'แคมเปญไม่ได้เปิดอยู่แล้ว (' + (current_value || 'ไม่พบ') + ')';\n  else if (req.source === 'auto' && cfg.guard_auto_apply !== true) stale_error = 'guard_auto_apply ปิดอยู่';\n  matches = stale_error === '';\n  resource_name = 'customers/' + cid + '/campaigns/' + req.campaign_id;\n  if (matches) mutate = { collection: 'campaigns', body: { operations: [{ update: { resourceName: resource_name, status: 'PAUSED' }, updateMask: 'status' }], validateOnly: !LIVE } };\n  read_back_query = 'SELECT campaign.id, campaign.status FROM campaign WHERE campaign.id = ' + req.campaign_id;\n} else if (type === 'pause_ad_group') {\n  // ต้องเหลือกลุ่มอื่นที่เปิดอยู่ในแคมเปญ\n  const row = rows.find((r) => String(r.adGroup?.id) === String(req.ad_group_id));\n  const enabledCount = rows.filter((r) => r.adGroup?.status === 'ENABLED').length;\n  current_value = row?.adGroup?.status ?? '';\n  if (!row) stale_error = 'ไม่พบกลุ่มโฆษณานี้แล้ว';\n  else if (current_value !== 'ENABLED') stale_error = 'กลุ่มโฆษณานี้สถานะ ' + current_value + ' อยู่แล้ว ไม่ใช่ ENABLED แบบตอนเสนอ';\n  else if (enabledCount < 2) stale_error = 'ถ้าหยุดกลุ่มนี้ แคมเปญจะไม่เหลือกลุ่มโฆษณาที่เปิดอยู่';\n  matches = stale_error === '';\n  resource_name = 'customers/' + cid + '/adGroups/' + req.ad_group_id;\n  if (matches) mutate = { collection: 'adGroups', body: { operations: [{ update: { resourceName: resource_name, status: 'PAUSED' }, updateMask: 'status' }], validateOnly: !LIVE } };\n  read_back_query = 'SELECT ad_group.id, ad_group.status FROM ad_group WHERE ad_group.id = ' + req.ad_group_id;\n  out.expected_status = 'PAUSED';\n} else if (type === 'pause_ad') {\n  // ต้องเหลือโฆษณาอื่นที่เปิดอยู่ในกลุ่ม\n  const row = rows.find((r) => String(r.adGroupAd?.ad?.id) === String(req.criterion_id));\n  const enabledCount = rows.filter((r) => r.adGroupAd?.status === 'ENABLED').length;\n  current_value = row?.adGroupAd?.status ?? '';\n  if (!row) stale_error = 'ไม่พบโฆษณานี้แล้ว';\n  else if (current_value !== 'ENABLED') stale_error = 'โฆษณานี้สถานะ ' + current_value + ' อยู่แล้ว ไม่ใช่ ENABLED แบบตอนเสนอ';\n  else if (enabledCount < 2) stale_error = 'ถ้าหยุดโฆษณานี้ กลุ่มโฆษณาจะไม่เหลือโฆษณาที่เปิดอยู่';\n  matches = stale_error === '';\n  resource_name = 'customers/' + cid + '/adGroupAds/' + req.ad_group_id + '~' + req.criterion_id;\n  if (matches) mutate = { collection: 'adGroupAds', body: { operations: [{ update: { resourceName: resource_name, status: 'PAUSED' }, updateMask: 'status' }], validateOnly: !LIVE } };\n  read_back_query = 'SELECT ad_group.id, ad_group_ad.ad.id, ad_group_ad.status FROM ad_group_ad WHERE ad_group.id = ' + req.ad_group_id + ' AND ad_group_ad.ad.id = ' + req.criterion_id;\n  out.expected_status = 'PAUSED';\n} else if (type === 'add_negative_keywords') {\n  const defMt = String(cfg.negative_match_type || 'EXACT').toUpperCase();\n  const MT = ['EXACT', 'PHRASE', 'BROAD'];\n  const want = [];\n  const seen = new Set();\n  for (const k of (req.negatives || [])) {\n    const text = String(typeof k === 'string' ? k : (k.text ?? '')).trim();\n    const mt0 = String((typeof k === 'object' && k.match_type) || defMt).toUpperCase();\n    const mt = MT.includes(mt0) ? mt0 : defMt;\n    const key = text.toLowerCase() + '|' + mt;\n    if (!text || seen.has(key)) continue;\n    seen.add(key);\n    want.push({ text, matchType: mt });\n  }\n  const have = new Set(rows.map((r) => String(r.campaignCriterion?.keyword?.text ?? '').toLowerCase() + '|' + String(r.campaignCriterion?.keyword?.matchType ?? '').toUpperCase()));\n  const toAdd = want.filter((x) => !have.has(x.text.toLowerCase() + '|' + x.matchType));\n  matches = toAdd.length > 0;\n  ops_count = toAdd.length;\n  if (!matches) stale_error = want.length ? 'คำเชิงลบทั้งหมดมีอยู่แล้วในแคมเปญ' : 'ไม่มีคำเชิงลบให้เพิ่ม';\n  resource_name = '';\n  if (matches) {\n    mutate = { collection: 'campaignCriteria', body: { operations: toAdd.map((x) => ({ create: { campaign: 'customers/' + cid + '/campaigns/' + req.campaign_id, negative: true, keyword: { text: x.text, matchType: x.matchType } } })), validateOnly: !LIVE } };\n    out.after_value = 'เพิ่มคำเชิงลบ ' + toAdd.length + ' คำ';\n    out.negatives = toAdd.map((x) => ({ text: x.text, match_type: x.matchType }));\n  }\n  read_back_query = \"SELECT campaign.id, campaign_criterion.criterion_id, campaign_criterion.keyword.text, campaign_criterion.keyword.match_type FROM campaign_criterion WHERE campaign.id = \" + req.campaign_id + \" AND campaign_criterion.negative = TRUE AND campaign_criterion.type = 'KEYWORD' AND campaign_criterion.keyword.text IN (\" + want.map((x) => \"'\" + esc(x.text) + \"'\").join(',') + ')';\n} else {\n  throw new Error('ไม่รองรับชนิดคำขอ: ' + type);\n}\n\n// Guard rails: the write node may only touch these collections and never \"remove\".\nif (mutate) {\n  if (!['campaignBudgets', 'adGroupCriteria', 'campaignCriteria', 'campaigns', 'adGroups', 'adGroupAds'].includes(mutate.collection)) throw new Error('collection ไม่อยู่ในรายการที่อนุญาต: ' + mutate.collection);\n  if (mutate.body.operations.some((o) => Object.prototype.hasOwnProperty.call(o, 'remove'))) throw new Error('ห้ามลบ (remove) ใน Google Ads ให้ใช้ pause แทน');\n}\nout.dry_run = !LIVE;\nreturn { json: { ...out, matches, stale_error, current_amount, current_value, resource_name, ops_count, mutate, read_back_query } };"
+      },
+      "notes": "เทียบค่าจริงกับ before · สร้าง body ให้ Mutate Google Ads · ยิงจริงเฉพาะ execute_mode = live และบัญชีอยู่ใน allowed_customer_ids · ห้าม remove"
+    },
+    {
+      "id": "218b7e19-a468-0b06-7f61-7528b7e7d3a3",
+      "name": "Value Still Matches?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        2200,
+        4080
+      ],
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "vm",
+              "leftValue": "={{ $json.matches }}",
+              "rightValue": true,
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      }
+    },
+    {
+      "id": "82218177-b4b6-031a-9895-f82b203e86ef",
+      "name": "Simulate Google Write? (Execute)",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        2420,
+        4080
+      ],
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "sim",
+              "leftValue": "={{ $('Execute Config').first().json.google_write_mode !== 'google' }}",
+              "rightValue": true,
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "notes": "google_write_mode = simulate → ไม่ยิง Mutate Google Ads"
+    },
+    {
+      "id": "aaae0c55-a2dd-2997-3521-03f17f3e6e31",
+      "name": "Result: Simulated",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        2640,
+        3740
+      ],
+      "parameters": {
+        "mode": "runOnceForEachItem",
+        "jsCode": "// 🧪 จำลอง: อ่านค่าจริงแล้วตรงกับ before แต่ไม่ได้ยิง Mutate Google Ads (บัญชีมีสิทธิ์อ่านอย่างเดียว)\n// เก็บคำสั่งที่จะยิงไว้ใน request ให้ตรวจดูได้ · ต่อยอด: ตั้ง google_write_mode = google แล้วทางนี้จะไม่ทำงาน\nconst c = $json;\nreturn { json: { proposal_id: c.proposal_id, status: 'simulated', error: null, result: { simulated: true, before: c.before_value || c.before_amount, current_value: c.current_value || c.current_amount, after: c.after_value || c.new_amount, request: c.mutate, dry_run: true } } };"
+      }
+    },
+    {
+      "id": "38663f39-4238-a283-54a8-39d95fd642bf",
+      "name": "Report Simulated",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.4,
+      "position": [
+        2860,
+        3740
+      ],
+      "parameters": {
+        "method": "POST",
+        "url": "={{ $('Execute Config').first().json.smartboss_base_url }}/api/agent/ads/proposals/{{ $json.proposal_id }}/result",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ status: $json.status, error: null, result: $json.result }) }}",
+        "options": {}
+      },
+      "credentials": {
+        "httpHeaderAuth": {
+          "name": "Smartboss Ads API"
+        }
+      },
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 2000
+    },
+    {
+      "id": "621e0bae-9554-a847-90e8-9d971f05d8e5",
+      "name": "Mutate Google Ads",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.4,
+      "position": [
+        2640,
+        4080
+      ],
+      "parameters": {
+        "method": "POST",
+        "url": "=https://googleads.googleapis.com/{{ $('Execute Config').first().json.ads_api_version }}/customers/{{ $json.customer_id }}/{{ $json.mutate.collection }}:mutate",
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "googleApi",
+        "sendHeaders": true,
+        "specifyHeaders": "json",
+        "jsonHeaders": "={{ JSON.stringify($('Execute Config').first().json.login_customer_id ? { 'login-customer-id': String($('Execute Config').first().json.login_customer_id).replace(/-/g, '') } : {}) }}",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify($json.mutate.body) }}",
+        "options": {}
+      },
+      "onError": "continueErrorOutput",
+      "notes": "node เดียวในชุด 2.1 ที่เขียน Google Ads ได้ (กฎเหล็กข้อ 2)"
+    },
+    {
+      "id": "aef5dea1-c7cc-8091-dfb3-8c6f51e50b8d",
+      "name": "Read Back Value",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.4,
+      "position": [
+        2860,
+        3920
+      ],
+      "parameters": {
+        "method": "POST",
+        "url": "=https://googleads.googleapis.com/{{ $('Execute Config').first().json.ads_api_version }}/customers/{{ $('Check Current Value').item.json.customer_id }}/googleAds:search",
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "googleApi",
+        "sendHeaders": true,
+        "specifyHeaders": "json",
+        "jsonHeaders": "={{ JSON.stringify($('Execute Config').first().json.login_customer_id ? { 'login-customer-id': String($('Execute Config').first().json.login_customer_id).replace(/-/g, '') } : {}) }}",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ query: $('Check Current Value').item.json.read_back_query }) }}",
+        "options": {}
+      },
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 2000
+    },
+    {
+      "id": "be86e154-addb-63a1-877f-8bff476f9914",
+      "name": "Result: Applied",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        3080,
+        3920
+      ],
+      "parameters": {
+        "mode": "runOnceForEachItem",
+        "jsCode": "// Read-back check -> status. Same output fields for every change type.\nconst c = $('Check Current Value').item.json;\nconst res = $json;\nconst rows = res.results ?? [];\nlet ap = {};\nfor (const n of ['Mutate Google Ads']) {\n  try { if ($(n).isExecuted) { ap = $(n).item.json; break; } } catch (e) { /* not on this path */ }\n}\nconst type = c.change_type;\nconst names = (ap.results ?? []).map((r) => r.resourceName).filter(Boolean);\nlet ok = false;\nlet error = '';\nlet after_amount = 0;\nlet after_value = c.after_value ?? '';\nif (type === 'set_campaign_budget') {\n  after_amount = Number(rows[0]?.campaignBudget?.amountMicros ?? 0) / 1e6;\n  ok = Math.abs(after_amount - Number(c.new_amount)) < 0.01;\n  if (!ok) error = 'อ่านค่ากลับมาไม่ตรงกับค่าที่ตั้ง';\n} else if (type === 'pause_keyword' || type === 'enable_keyword') {\n  const st = rows[0]?.adGroupCriterion?.status ?? '';\n  after_value = st;\n  ok = st === c.expected_status;\n  if (!ok) error = 'อ่านค่ากลับมาไม่ตรงกับค่าที่ตั้ง (สถานะ ' + (st || 'ไม่พบ') + ')';\n} else if (type === 'set_keyword_bid') {\n  after_amount = Number(rows[0]?.adGroupCriterion?.cpcBidMicros ?? 0) / 1e6;\n  after_value = '฿' + after_amount;\n  ok = Math.abs(after_amount - Number(c.new_amount)) < 0.01;\n  if (!ok) error = 'อ่าน bid กลับมาไม่ตรงกับค่าที่ตั้ง';\n} else if (type === 'pause_campaign') {\n  after_value = rows[0]?.campaign?.status ?? '';\n  ok = after_value === 'PAUSED';\n  if (!ok) error = 'อ่านสถานะแคมเปญกลับมาไม่ใช่ PAUSED';\n} else if (type === 'pause_ad_group' || type === 'pause_ad') {\n  after_value = (type === 'pause_ad' ? rows[0]?.adGroupAd?.status : rows[0]?.adGroup?.status) ?? '';\n  ok = after_value === 'PAUSED';\n  if (!ok) error = 'อ่านสถานะกลับมาไม่ใช่ PAUSED (' + (after_value || 'ไม่พบ') + ')';\n} else if (type === 'add_negative_keywords') {\n  const have = new Set(rows.map((r) => String(r.campaignCriterion?.keyword?.text ?? '').toLowerCase() + '|' + String(r.campaignCriterion?.keyword?.matchType ?? '').toUpperCase()));\n  const missing = (c.negatives || []).filter((x) => !have.has(String(x.text).toLowerCase() + '|' + String(x.match_type).toUpperCase()));\n  ok = (c.negatives || []).length > 0 && missing.length === 0;\n  if (!ok) error = 'อ่านค่ากลับแล้วไม่พบคำเชิงลบ ' + missing.length + ' คำ';\n}\nif (c.dry_run) { ok = false; error = 'ทดสอบเท่านั้น (execute_mode = validate_only หรือบัญชีไม่อยู่ใน allowed_customer_ids): Google ตรวจคำสั่งผ่าน แต่ไม่ได้แก้จริง'; }\nconst resource_names = names.length ? names : (c.resource_name ? [c.resource_name] : []);\nreturn { json: {\n  source: c.source, proposal_id: c.proposal_id, customer_id: c.customer_id,\n  campaign_id: c.campaign_id, campaign_name: c.campaign_name,\n  before_amount: c.before_amount, new_amount: c.new_amount, confidence: c.confidence, decided_by: c.decided_by,\n  change_type: type, ad_group_id: c.ad_group_id, criterion_id: c.criterion_id, keyword_text: c.keyword_text,\n  negatives: c.negatives, before_value: c.before_value, after_value, target_label: c.target_label,\n  current_amount: c.current_amount, after_amount,\n  status: ok ? 'applied' : 'failed', error,\n  resource_name: resource_names[0] ?? '', resource_names,\n} };"
+      }
+    },
+    {
+      "id": "b08be01c-595e-d2fc-ccf6-4c79c5b05939",
+      "name": "Result: Failed",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        3080,
+        4080
+      ],
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "r1",
+              "name": "source",
+              "value": "={{ $('Check Current Value').item.json.source }}",
+              "type": "string"
+            },
+            {
+              "id": "r2",
+              "name": "proposal_id",
+              "value": "={{ $('Check Current Value').item.json.proposal_id }}",
+              "type": "string"
+            },
+            {
+              "id": "r3",
+              "name": "customer_id",
+              "value": "={{ $('Check Current Value').item.json.customer_id }}",
+              "type": "string"
+            },
+            {
+              "id": "r4",
+              "name": "campaign_id",
+              "value": "={{ $('Check Current Value').item.json.campaign_id }}",
+              "type": "string"
+            },
+            {
+              "id": "r5",
+              "name": "campaign_name",
+              "value": "={{ $('Check Current Value').item.json.campaign_name }}",
+              "type": "string"
+            },
+            {
+              "id": "r6",
+              "name": "before_amount",
+              "value": "={{ $('Check Current Value').item.json.before_amount }}",
+              "type": "number"
+            },
+            {
+              "id": "r7",
+              "name": "new_amount",
+              "value": "={{ $('Check Current Value').item.json.new_amount }}",
+              "type": "number"
+            },
+            {
+              "id": "r8",
+              "name": "confidence",
+              "value": "={{ $('Check Current Value').item.json.confidence }}",
+              "type": "number"
+            },
+            {
+              "id": "r9",
+              "name": "decided_by",
+              "value": "={{ $('Check Current Value').item.json.decided_by }}",
+              "type": "string"
+            },
+            {
+              "id": "r10",
+              "name": "change_type",
+              "value": "={{ $('Check Current Value').item.json.change_type }}",
+              "type": "string"
+            },
+            {
+              "id": "r11",
+              "name": "ad_group_id",
+              "value": "={{ $('Check Current Value').item.json.ad_group_id ?? '' }}",
+              "type": "string"
+            },
+            {
+              "id": "r12",
+              "name": "criterion_id",
+              "value": "={{ $('Check Current Value').item.json.criterion_id ?? '' }}",
+              "type": "string"
+            },
+            {
+              "id": "r13",
+              "name": "keyword_text",
+              "value": "={{ $('Check Current Value').item.json.keyword_text ?? '' }}",
+              "type": "string"
+            },
+            {
+              "id": "r14",
+              "name": "before_value",
+              "value": "={{ $('Check Current Value').item.json.before_value ?? '' }}",
+              "type": "string"
+            },
+            {
+              "id": "r15",
+              "name": "target_label",
+              "value": "={{ $('Check Current Value').item.json.target_label ?? '' }}",
+              "type": "string"
+            },
+            {
+              "id": "r16",
+              "name": "negatives",
+              "value": "={{ $('Check Current Value').item.json.negatives ?? [] }}",
+              "type": "array"
+            },
+            {
+              "id": "r17",
+              "name": "current_amount",
+              "value": "={{ $('Check Current Value').item.json.current_amount ?? 0 }}",
+              "type": "number"
+            },
+            {
+              "id": "r18",
+              "name": "after_amount",
+              "value": "={{ $('Check Current Value').item.json.before_amount }}",
+              "type": "number"
+            },
+            {
+              "id": "r19",
+              "name": "after_value",
+              "value": "={{ $('Check Current Value').item.json.before_value ?? '' }}",
+              "type": "string"
+            },
+            {
+              "id": "r20",
+              "name": "status",
+              "value": "failed",
+              "type": "string"
+            },
+            {
+              "id": "r21",
+              "name": "error",
+              "value": "={{ $json.error?.message ?? JSON.stringify($json.error ?? $json) }}",
+              "type": "string"
+            },
+            {
+              "id": "r22",
+              "name": "resource_name",
+              "value": "",
+              "type": "string"
+            },
+            {
+              "id": "r23",
+              "name": "resource_names",
+              "value": "={{ [] }}",
+              "type": "array"
+            }
+          ]
+        },
+        "options": {}
+      }
+    },
+    {
+      "id": "78626f29-dd6d-fdbf-aa79-92b72f94b407",
+      "name": "Result: Stale",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        3080,
+        4240
+      ],
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "r1",
+              "name": "source",
+              "value": "={{ $('Check Current Value').item.json.source }}",
+              "type": "string"
+            },
+            {
+              "id": "r2",
+              "name": "proposal_id",
+              "value": "={{ $('Check Current Value').item.json.proposal_id }}",
+              "type": "string"
+            },
+            {
+              "id": "r3",
+              "name": "customer_id",
+              "value": "={{ $('Check Current Value').item.json.customer_id }}",
+              "type": "string"
+            },
+            {
+              "id": "r4",
+              "name": "campaign_id",
+              "value": "={{ $('Check Current Value').item.json.campaign_id }}",
+              "type": "string"
+            },
+            {
+              "id": "r5",
+              "name": "campaign_name",
+              "value": "={{ $('Check Current Value').item.json.campaign_name }}",
+              "type": "string"
+            },
+            {
+              "id": "r6",
+              "name": "before_amount",
+              "value": "={{ $('Check Current Value').item.json.before_amount }}",
+              "type": "number"
+            },
+            {
+              "id": "r7",
+              "name": "new_amount",
+              "value": "={{ $('Check Current Value').item.json.new_amount }}",
+              "type": "number"
+            },
+            {
+              "id": "r8",
+              "name": "confidence",
+              "value": "={{ $('Check Current Value').item.json.confidence }}",
+              "type": "number"
+            },
+            {
+              "id": "r9",
+              "name": "decided_by",
+              "value": "={{ $('Check Current Value').item.json.decided_by }}",
+              "type": "string"
+            },
+            {
+              "id": "r10",
+              "name": "change_type",
+              "value": "={{ $('Check Current Value').item.json.change_type }}",
+              "type": "string"
+            },
+            {
+              "id": "r11",
+              "name": "ad_group_id",
+              "value": "={{ $('Check Current Value').item.json.ad_group_id ?? '' }}",
+              "type": "string"
+            },
+            {
+              "id": "r12",
+              "name": "criterion_id",
+              "value": "={{ $('Check Current Value').item.json.criterion_id ?? '' }}",
+              "type": "string"
+            },
+            {
+              "id": "r13",
+              "name": "keyword_text",
+              "value": "={{ $('Check Current Value').item.json.keyword_text ?? '' }}",
+              "type": "string"
+            },
+            {
+              "id": "r14",
+              "name": "before_value",
+              "value": "={{ $('Check Current Value').item.json.before_value ?? '' }}",
+              "type": "string"
+            },
+            {
+              "id": "r15",
+              "name": "target_label",
+              "value": "={{ $('Check Current Value').item.json.target_label ?? '' }}",
+              "type": "string"
+            },
+            {
+              "id": "r16",
+              "name": "negatives",
+              "value": "={{ $('Check Current Value').item.json.negatives ?? [] }}",
+              "type": "array"
+            },
+            {
+              "id": "r17",
+              "name": "current_amount",
+              "value": "={{ $('Check Current Value').item.json.current_amount ?? 0 }}",
+              "type": "number"
+            },
+            {
+              "id": "r18",
+              "name": "after_amount",
+              "value": "={{ $('Check Current Value').item.json.current_amount ?? 0 }}",
+              "type": "number"
+            },
+            {
+              "id": "r19",
+              "name": "after_value",
+              "value": "={{ $('Check Current Value').item.json.current_value ?? '' }}",
+              "type": "string"
+            },
+            {
+              "id": "r20",
+              "name": "status",
+              "value": "stale",
+              "type": "string"
+            },
+            {
+              "id": "r21",
+              "name": "error",
+              "value": "={{ $('Check Current Value').item.json.stale_error }}",
+              "type": "string"
+            },
+            {
+              "id": "r22",
+              "name": "resource_name",
+              "value": "",
+              "type": "string"
+            },
+            {
+              "id": "r23",
+              "name": "resource_names",
+              "value": "={{ [] }}",
+              "type": "array"
+            }
+          ]
+        },
+        "options": {}
+      }
+    },
+    {
+      "id": "dfe3ae80-f56d-9510-922b-afdfa05ee184",
+      "name": "Report Result",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.4,
+      "position": [
+        3300,
+        4080
+      ],
+      "parameters": {
+        "method": "POST",
+        "url": "={{ $('Execute Config').first().json.smartboss_base_url }}/api/agent/ads/proposals/{{ $json.proposal_id }}/result",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ status: $json.status, error: $json.status === 'applied' ? null : $json.error, result: { resource_names: $json.resource_names, before: $json.before_value || $json.before_amount, after: $json.after_value || $json.after_amount, request: $('Check Current Value').item.json.mutate ?? null, dry_run: $('Check Current Value').item.json.dry_run } }) }}",
+        "options": {}
+      },
+      "credentials": {
+        "httpHeaderAuth": {
+          "name": "Smartboss Ads API"
+        }
+      },
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 2000
+    },
+    {
+      "id": "35bc7627-a1ae-d8ea-0177-d2f6224fe0f0",
+      "name": "Note Config (Execute)",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        -40,
+        3660
+      ],
+      "parameters": {
+        "content": "## ⚙️ ตั้งค่า W4 Execute\n- webhook path `smartboss-ads-2-1` → ตั้งที่หน้าตั้งค่าของเว็บ: `http://n8n:5678/webhook/smartboss-ads-2-1`\n- **google_write_mode** = `simulate` (ค่าเริ่มต้น ตอนนี้สิทธิ์อ่านอย่างเดียว) ไม่ยิง Mutate เลย · `google` = ใช้ execute_mode\n- **execute_mode** = `validate_only` (ค่าเริ่มต้น: Google แค่ตรวจ ไม่แก้จริง) · `live` = แก้จริง เฉพาะบัญชีใน **allowed_customer_ids** (คั่นด้วย ,) · ช่วงเดโมใช้ test account เท่านั้น\n- **kill_switch** = true → ไม่ claim ไม่แตะ Google Ads (อย่าใช้ปิด node แทน)\n- n8n ต้องตั้ง `SMARTBOSS_WEBHOOK_SECRET` และ `NODE_FUNCTION_ALLOW_BUILTIN=crypto`",
+        "width": 660,
+        "height": 280,
+        "color": 4
+      }
+    },
+    {
+      "id": "4325e493-45f9-9167-9303-cd9779f4b268",
+      "name": "Note Simulate W4",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        2380,
+        2960
+      ],
+      "parameters": {
+        "content": "## 🧪 โหมดจำลอง (google_write_mode)\nตอนนี้ service account มี**สิทธิ์อ่านอย่างเดียว** เขียน Google Ads ไม่ได้ (แม้ validateOnly จะได้ 403 ACTION_NOT_PERMITTED)\n- `simulate` (ค่าเริ่มต้น) = ข้าม node ที่เขียน Google ทั้งหมด ผลติดป้าย 🧪 ในเว็บ/แชท\n- `google` = ใช้ Google จริง → ต้องได้สิทธิ์ Standard ขึ้นไปใน Google Ads (Admin → Access and security) ก่อน\nต่อยอด: ได้สิทธิ์เขียนแล้ว เปลี่ยนค่านี้เป็น `google` ใน build.js แล้ว build ใหม่ (หรือแก้ใน Workflow Config)",
+        "width": 720,
+        "height": 300,
+        "color": 2
+      }
+    },
+    {
+      "id": "7eeb8838-d52c-ab4c-4aa9-cec29125e401",
+      "name": "Note Red Zone",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        1060,
+        3300
+      ],
+      "parameters": {
+        "content": "## 🟥 แตะ Google Ads · ไม่มี AI · มีทางเข้าทางเดียวคือปุ่มอนุมัติ (webhook ที่เซ็น HMAC)\n1. **Claim Proposal** จองคำขอ (คนแรกชนะ · หมดอายุ/ถูกจองแล้ว = หยุด) 2. **Read Current Value** อ่านค่าจริงจาก Google 3. **Check Current Value** เทียบกับ before ไม่ตรง → stale ไม่ยิง\n4. **Simulate Google Write?** โหมดจำลอง → **Result: Simulated** (ไม่ยิง) · โหมด google → **Mutate Google Ads** node เดียวที่เขียนได้ (ห้าม remove) 5. **Read Back Value** อ่านกลับยืนยัน 6. **Report Result** ส่งผล + request ที่ยิงไปเก็บที่เว็บ (Postgres) แล้วเว็บตอบในแชท",
+        "width": 2440,
+        "height": 1080,
+        "color": 3
+      }
+    },
+    {
+      "id": "45b51753-8520-343e-2c99-1d8b3915b22c",
+      "name": "Note All In One",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        -40,
+        -620
+      ],
+      "parameters": {
+        "color": 4,
+        "width": 1500,
+        "height": 300,
+        "content": "## 📦 Smartboss Ads 2.1 รวมไฟล์เดียว (W1 Sync + W3 Weekly AI + W4 Execute)\n3 แถว 3 โซน: 🟦 Sync ไม่มี AI · 🟪 Weekly AI ไม่เขียน Ads · 🟥 Execute จุดเดียวที่เขียน Google Ads (**Mutate Google Ads**) ไม่มีเส้นจาก AI\n- ตั้งค่าแยกต่อโซน: **Sync Config** / **AI Config** / **Execute Config** (customer_id ใส่ทั้ง Sync และ AI)\n- ปิดทีละงานด้วยสวิตช์: `enable_sync` · `enable_ai` · `kill_switch` (ห้ามใช้ปิด node แทน)\n- **W5 Error ต้อง import แยก** แล้วตั้งเป็น Error Workflow ใน Settings ของไฟล์นี้\n- ไฟล์นี้สร้างด้วย `node workflows-2.1/build.js` อย่าแก้ใน n8n แล้วลืมกลับมาแก้ build.js"
+      }
+    }
+  ],
+  "connections": {
+    "Manual Run (Sync)": {
+      "main": [
+        [
+          {
+            "node": "Sync Config",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Daily 06:00": {
+      "main": [
+        [
+          {
+            "node": "Sync Config",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Sync Config": {
+      "main": [
+        [
+          {
+            "node": "Run Context",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Run Context": {
+      "main": [
+        [
+          {
+            "node": "Sync Enabled?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Sync Enabled?": {
+      "main": [
+        [
+          {
+            "node": "Fetch Account",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Sync Disabled",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Fetch Account": {
+      "main": [
+        [
+          {
+            "node": "Map Account",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Map Account": {
+      "main": [
+        [
+          {
+            "node": "Send Account",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Send Account": {
+      "main": [
+        [
+          {
+            "node": "Fetch Campaign Daily",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Fetch Campaign Daily": {
+      "main": [
+        [
+          {
+            "node": "Map Campaign Rows",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Map Campaign Rows": {
+      "main": [
+        [
+          {
+            "node": "Send Campaign Rows",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Send Campaign Rows": {
+      "main": [
+        [
+          {
+            "node": "Fetch Ad Group Daily",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Fetch Ad Group Daily": {
+      "main": [
+        [
+          {
+            "node": "Map Ad Group Rows",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Map Ad Group Rows": {
+      "main": [
+        [
+          {
+            "node": "Send Ad Group Rows",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Send Ad Group Rows": {
+      "main": [
+        [
+          {
+            "node": "Fetch Keyword Daily",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Fetch Keyword Daily": {
+      "main": [
+        [
+          {
+            "node": "Map Keyword Rows",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Map Keyword Rows": {
+      "main": [
+        [
+          {
+            "node": "Send Keyword Rows",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Send Keyword Rows": {
+      "main": [
+        [
+          {
+            "node": "Fetch Search Terms Daily",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Fetch Search Terms Daily": {
+      "main": [
+        [
+          {
+            "node": "Map Search Term Rows",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Map Search Term Rows": {
+      "main": [
+        [
+          {
+            "node": "Send Search Term Rows",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Send Search Term Rows": {
+      "main": [
+        [
+          {
+            "node": "Fetch Ad Daily",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Fetch Ad Daily": {
+      "main": [
+        [
+          {
+            "node": "Map Ad Rows",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Map Ad Rows": {
+      "main": [
+        [
+          {
+            "node": "Send Ad Rows",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Send Ad Rows": {
+      "main": [
+        [
+          {
+            "node": "Summarize Sync",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Summarize Sync": {
+      "main": [
+        [
+          {
+            "node": "Complete Sync",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "AI Config": {
+      "main": [
+        [
+          {
+            "node": "Get Report",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Get Report": {
+      "main": [
+        [
+          {
+            "node": "Get Compare",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Get Compare": {
+      "main": [
+        [
+          {
+            "node": "Build AI Input",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Build AI Input": {
+      "main": [
+        [
+          {
+            "node": "Enough Data?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Manual Run (AI)": {
+      "main": [
+        [
+          {
+            "node": "AI Config",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Weekly Monday 08:00": {
+      "main": [
+        [
+          {
+            "node": "AI Config",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Enough Data?": {
+      "main": [
+        [
+          {
+            "node": "AI Analyst",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Post Skip Message",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "OpenAI Model (Analyst)": {
+      "ai_languageModel": [
+        [
+          {
+            "node": "AI Analyst",
+            "type": "ai_languageModel",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Analyst JSON Schema": {
+      "ai_outputParser": [
+        [
+          {
+            "node": "AI Analyst",
+            "type": "ai_outputParser",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "OpenAI Model (Optimizer)": {
+      "ai_languageModel": [
+        [
+          {
+            "node": "AI Optimizer",
+            "type": "ai_languageModel",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Optimizer JSON Schema": {
+      "ai_outputParser": [
+        [
+          {
+            "node": "AI Optimizer",
+            "type": "ai_outputParser",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "OpenAI Model (Reviewer)": {
+      "ai_languageModel": [
+        [
+          {
+            "node": "AI Reviewer",
+            "type": "ai_languageModel",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Reviewer JSON Schema": {
+      "ai_outputParser": [
+        [
+          {
+            "node": "AI Reviewer",
+            "type": "ai_outputParser",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "AI Analyst": {
+      "main": [
+        [
+          {
+            "node": "Build Optimizer Input",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Build Optimizer Input": {
+      "main": [
+        [
+          {
+            "node": "AI Optimizer",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "AI Optimizer": {
+      "main": [
+        [
+          {
+            "node": "AI Reviewer",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "AI Reviewer": {
+      "main": [
+        [
+          {
+            "node": "Collect Review",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Collect Review": {
+      "main": [
+        [
+          {
+            "node": "Revise?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Revise?": {
+      "main": [
+        [
+          {
+            "node": "Prepare Revision",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Check Proposals",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Prepare Revision": {
+      "main": [
+        [
+          {
+            "node": "AI Optimizer",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Check Proposals": {
+      "main": [
+        [
+          {
+            "node": "Split Cards",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "Build Summary",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Split Cards": {
+      "main": [
+        [
+          {
+            "node": "Simulate Google Write? (AI)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Simulate Google Write? (AI)": {
+      "main": [
+        [
+          {
+            "node": "Simulate Validate",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Validate With Google",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Simulate Validate": {
+      "main": [
+        [
+          {
+            "node": "Create Approval Card",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Validate With Google": {
+      "main": [
+        [
+          {
+            "node": "Create Approval Card",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Note Google Rejected",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Build Summary": {
+      "main": [
+        [
+          {
+            "node": "Post Weekly Summary",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Smartboss Webhook": {
+      "main": [
+        [
+          {
+            "node": "Verify Signature",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Verify Signature": {
+      "main": [
+        [
+          {
+            "node": "Execute Config",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Execute Config": {
+      "main": [
+        [
+          {
+            "node": "Approved Event?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Approved Event?": {
+      "main": [
+        [
+          {
+            "node": "Kill Switch Off?",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Other Event",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Kill Switch Off?": {
+      "main": [
+        [
+          {
+            "node": "Claim Proposal",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Post Kill Switch Notice",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Claim Proposal": {
+      "main": [
+        [
+          {
+            "node": "Prepare Approved Change",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Claim Refused",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Prepare Approved Change": {
+      "main": [
+        [
+          {
+            "node": "Build Read Request",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Build Read Request": {
+      "main": [
+        [
+          {
+            "node": "Read Current Value",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Read Current Value": {
+      "main": [
+        [
+          {
+            "node": "Check Current Value",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Check Current Value": {
+      "main": [
+        [
+          {
+            "node": "Value Still Matches?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Value Still Matches?": {
+      "main": [
+        [
+          {
+            "node": "Simulate Google Write? (Execute)",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Result: Stale",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Simulate Google Write? (Execute)": {
+      "main": [
+        [
+          {
+            "node": "Result: Simulated",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Mutate Google Ads",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Result: Simulated": {
+      "main": [
+        [
+          {
+            "node": "Report Simulated",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Mutate Google Ads": {
+      "main": [
+        [
+          {
+            "node": "Read Back Value",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Result: Failed",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Read Back Value": {
+      "main": [
+        [
+          {
+            "node": "Result: Applied",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Result: Applied": {
+      "main": [
+        [
+          {
+            "node": "Report Result",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Result: Failed": {
+      "main": [
+        [
+          {
+            "node": "Report Result",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Result: Stale": {
+      "main": [
+        [
+          {
+            "node": "Report Result",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1",
+    "timezone": "Asia/Bangkok"
+  },
+  "pinData": {},
+  "meta": {
+    "templateCredsSetupCompleted": false
+  },
+  "tags": []
+}

@@ -1,0 +1,15 @@
+{
+  "name": "smartboss-web-workflows-2-1",
+  "version": "2.1.0",
+  "private": true,
+  "description": "Smartboss Ads web (หน้าข้อมูล / เปรียบเทียบ / แชท) + API สำหรับ n8n เก็บข้อมูลใน PostgreSQL",
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js",
+    "test": "node test.js"
+  },
+  "engines": { "node": ">=22" },
+  "dependencies": {
+    "pg": "^8.13.1"
+  }
+}

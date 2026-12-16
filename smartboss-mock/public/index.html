@@ -14,7 +14,7 @@
     <nav aria-label="เมนูหลัก" id="nav">
       <button type="button" data-tab="overview" aria-current="page"><span class="ico" aria-hidden="true">◎</span><span>ภาพรวม</span></button>
       <button type="button" data-tab="data"><span class="ico" aria-hidden="true">▤</span><span>ข้อมูลโฆษณา</span></button>
-      <button type="button" data-tab="analysis"><span class="ico" aria-hidden="true">◔</span><span>ผลวิเคราะห์</span></button>
+      <button type="button" data-tab="compare"><span class="ico" aria-hidden="true">⇅</span><span>เปรียบเทียบ</span><span class="badge" id="alertBadge" hidden></span></button>
       <button type="button" data-tab="proposals"><span class="ico" aria-hidden="true">✓</span><span>คำขอปรับ</span><span class="badge" id="pendingBadge" hidden></span></button>
       <button type="button" data-tab="chat"><span class="ico" aria-hidden="true">💬</span><span>แชท Ads Agent</span></button>
       <button type="button" data-tab="summaries"><span class="ico" aria-hidden="true">✎</span><span>บทสรุปจาก AI</span></button>
@@ -60,10 +60,13 @@
       <div id="dataBody"></div>
     </section>
 
-    <section id="tab-analysis" class="view" aria-labelledby="h-analysis" hidden>
-      <header class="page-head"><h1 id="h-analysis">ผลวิเคราะห์</h1><p>ผลจาก skill ad-performance-report ที่ n8n ส่งมาที่ POST /analyses · ขั้นคำแนะนำจาก AI ยังไม่ทำ</p></header>
-      <div class="toolbar"><label class="select"><span class="sr">เลือกรอบวิเคราะห์</span><select id="analysisSel"></select></label></div>
-      <div id="analysisBody"></div>
+    <section id="tab-compare" class="view" aria-labelledby="h-compare" hidden>
+      <header class="page-head"><h1 id="h-compare">เปรียบเทียบ</h1><p id="compareLine">ยอดของวันล่าสุด เทียบกับค่าเฉลี่ยต่อวันของช่วงที่เลือก</p></header>
+      <div class="toolbar">
+        <label class="field"><span class="sr">แพลตฟอร์ม</span><select id="cmpPlatform"><option value="google">Google Ads</option><option value="meta">Meta</option><option value="tiktok">TikTok</option></select></label>
+        <div class="seg" id="cmpWindow" role="group" aria-label="เทียบกับช่วง"><button type="button" data-w="7" aria-pressed="true">7 วัน</button><button type="button" data-w="14" aria-pressed="false">14 วัน</button><button type="button" data-w="30" aria-pressed="false">30 วัน</button></div>
+      </div>
+      <div id="compareBody"></div>
     </section>
 
     <section id="tab-proposals" class="view" aria-labelledby="h-proposals" hidden>

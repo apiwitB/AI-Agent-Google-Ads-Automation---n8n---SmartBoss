@@ -78,6 +78,7 @@ docker cp smartboss-mock:/data/smartboss.db $env:TEMP\smartboss.db
 3. หน้า **ตั้งค่า** ของ mock → Webhook URL ให้ตรงกับ path ของ workflow ที่ใช้
    - Main: `http://n8n:5678/webhook/smartboss-ads`
    - v6: `http://n8n:5678/webhook/smartboss-ads-agent-v6`
+   - v7: `http://n8n:5678/webhook/smartboss-ads-agent-v7`
    - ถ้า workflow ยังไม่ publish ให้ใช้ `/webhook-test/...` แล้วกด "Listen for test event" ใน n8n ก่อน
 4. กด **ส่ง ping** ที่หน้าตั้งค่า ถ้าได้ HTTP 200 แปลว่าต่อกันได้
 
@@ -87,11 +88,25 @@ docker cp smartboss-mock:/data/smartboss.db $env:TEMP\smartboss.db
 | --- | --- |
 | ภาพรวม | n8n ออนไลน์ไหม (เงียบเกิน 15 นาที = ออฟไลน์), heartbeat ล่าสุด, บัญชี, รอบดึงข้อมูล |
 | ข้อมูลโฆษณา | KPI 7/30/90 วันเทียบช่วงก่อนหน้า, กราฟรายวัน, rule_findings, แคมเปญ/กลุ่ม/คีย์เวิร์ด/คำค้นที่เสียเงิน · Meta / TikTok · **ตัวกรอง:** แคมเปญ, กลุ่มโฆษณา (เปลี่ยนยอดรวม กราฟ และทุกตาราง) · สถานะ, มี/ไม่มี conversion, match type, ค้นหาชื่อ/id (กรองแถวในตาราง) · คลิกชื่อแคมเปญ/กลุ่มในตารางเพื่อกรองได้ |
+| เปรียบเทียบ | ยอดของวันล่าสุด เทียบค่าเฉลี่ยต่อวันของช่วงที่เลือก (ปุ่ม 7 / 14 / 30 วัน, `GET /ui/compare?window=N`): การ์ด KPI, กราฟค่าใช้จ่ายพร้อมเส้นค่าเฉลี่ย, "เรื่องที่ควรดู", ตารางตัวชี้วัด และรายแคมเปญ · Google / Meta / TikTok (แทนแท็บผลวิเคราะห์เดิม) |
 | คำขอปรับ | การ์ดทุกใบตามสถานะ กด ✅ อนุมัติ / ✏️ แก้ไขแล้วอนุมัติ / ❌ ปฏิเสธ → ส่ง webhook `proposal.approved` / `proposal.rejected` ที่เซ็น HMAC แล้ว |
 | แชท 🤖 Ads Agent | ข้อความจากบอท (`/messages`, การ์ด, บทสรุป) และพิมพ์ในนามสมาชิกได้ → ส่ง webhook `bot.message` |
 | บทสรุปจาก AI | ทุกอย่างที่ n8n ส่งมาที่ `/summaries` |
 | Log API / Webhook | คำขอที่ n8n เรียก (request/response) และ webhook ที่ส่งไป n8n อ่านจากฐานข้อมูล |
 | ตั้งค่า | token, webhook URL, สมาชิกกลุ่ม, settings ที่ `GET /settings` คืน, ปุ่มลบข้อมูลแต่ละชนิดในฐานข้อมูล |
+
+## เปรียบเทียบ (`/compare`) และแจ้งเตือนเข้าแชท
+
+endpoint นี้ **ไม่มีในเอกสาร Smartboss** เป็นข้อเสนอเพิ่มตามแบบ v8 ([docs/v8-simple-redesign.md](../docs/v8-simple-redesign.md)) ไม่ใช้ AI
+
+| method | path | ทำอะไร |
+| --- | --- | --- |
+| GET | `/api/agent/ads/compare` | query: `platform` (google / meta / tiktok), `customer_id`, `date` (ไม่ส่ง = วันล่าสุดที่มีข้อมูล) ตอบ `totals` ของวันนั้น, `windows[]` (avg ต่อวัน + change_pct ของ 7/14/30 วัน), `campaigns[]`, `alerts[]`, `daily[]` |
+
+- ค่าเฉลี่ย = ผลรวมของช่วง ÷ **จำนวนวันที่มีข้อมูลจริง** (วันที่ยังไม่ได้ดึงไม่ทำให้ค่าเฉลี่ยต่ำลง) · CTR / CPC / CPA / ROAS คิดจากผลรวมของช่วง · ช่วง baseline ไม่รวมวันที่เลือก
+- `alerts` ตัดสินจากค่าเฉลี่ย `compare.alert_window` วัน (เริ่มต้น 7): หยุดใช้เงิน, ใช้เงินพุ่ง/ลด, conversion ลด, CPA เพิ่ม, CTR ลด · มีขั้นต่ำ `min_cost` / `min_impressions` กันเตือนจากตัวเลขเล็ก · `bad` = สำคัญ, `warn` = เฝ้าดู
+- **แจ้งเตือนเข้าแชท:** ทุกครั้งที่ n8n เรียก `POST /ingest/complete` mock จะคำนวณเปรียบเทียบของแพลตฟอร์ม/บัญชีนั้นแล้วโพสต์ข้อความ (`kind: compare`) เข้ากลุ่ม · ถ้า `status: failed` โพสต์ `kind: alert` · response มี `chat_message_id`
+- ตั้งค่าที่หน้า **ตั้งค่า** → settings `compare`: `notify` = `every` (mock: แจ้งทุกครั้งที่มีค่าใหม่) / `important` (Smartboss จริง: แจ้งเฉพาะเมื่อมี alerts) / `off` และเกณฑ์ `cost_up_pct`, `conv_drop_pct`, `cpa_up_pct`, `ctr_down_pct` ฯลฯ
 
 ## ผลวิเคราะห์ (`/analyses`)
 
@@ -103,7 +118,7 @@ endpoint นี้ **ไม่มีในเอกสาร Smartboss** เป�
 | GET | `/api/agent/ads/analyses` | รายการล่าสุด query: `customer_id`, `skill`, `limit` (≤100), `full=1` ให้คืนข้อมูลเต็ม |
 | GET | `/api/agent/ads/analyses/:id` | ผลวิเคราะห์เต็ม |
 
-หน้าเว็บแท็บ **ผลวิเคราะห์** แสดงรอบล่าสุดและเลือกรอบเก่าได้
+API ยังรับและเก็บได้เหมือนเดิม (workflow Step 1 ใช้อยู่) แต่หน้าเว็บไม่มีแท็บผลวิเคราะห์แล้ว ถูกแทนด้วยแท็บ **เปรียบเทียบ** · ดูข้อมูลได้ทาง `GET /analyses`
 
 ## API ที่รองรับ
 
@@ -125,4 +140,4 @@ endpoint นี้ **ไม่มีในเอกสาร Smartboss** เป�
 node test.js
 ```
 
-เปิด mock (ฐานข้อมูลชั่วคราว) กับตัวรับ webhook ปลอมในเครื่อง แล้วไล่ flow ทั้งหมด 42 ข้อ รวมถึงเปิดไฟล์ SQLite ตรวจว่าข้อมูลลงจริง (ไม่ต้องมี n8n หรือ Docker · ต้องใช้ Node 22.13 ขึ้นไป)
+เปิด mock (ฐานข้อมูลชั่วคราว) กับตัวรับ webhook ปลอมในเครื่อง แล้วไล่ flow ทั้งหมด 45 ข้อ รวมถึงเปิดไฟล์ SQLite ตรวจว่าข้อมูลลงจริง (ไม่ต้องมี n8n หรือ Docker · ต้องใช้ Node 22.13 ขึ้นไป)

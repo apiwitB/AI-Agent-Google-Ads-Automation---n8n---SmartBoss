@@ -102,6 +102,12 @@
               "name": "primary_kpi",
               "value": "auto",
               "type": "string"
+            },
+            {
+              "id": "ai-recommend-enable",
+              "name": "enable_ai_recommend",
+              "value": true,
+              "type": "boolean"
             }
           ]
         },
@@ -187,8 +193,7 @@
       },
       "alwaysOutputData": true,
       "executeOnce": true,
-      "onError": "continueRegularOutput",
-      "notes": "อ่านอย่างเดียว · TikTok ตอบ HTTP 200 แม้ API error จึงตรวจ code ใน Build TikTok Data"
+      "onError": "continueRegularOutput"
     },
     {
       "id": "702c3e69-a93c-dc45-5281-6fba94676bb7",
@@ -253,8 +258,7 @@
       },
       "alwaysOutputData": true,
       "executeOnce": true,
-      "onError": "continueRegularOutput",
-      "notes": "อ่านอย่างเดียว · TikTok ตอบ HTTP 200 แม้ API error จึงตรวจ code ใน Build TikTok Data"
+      "onError": "continueRegularOutput"
     },
     {
       "id": "4a40b7ce-bf7d-6552-0bfb-355699994d21",
@@ -319,8 +323,7 @@
       },
       "alwaysOutputData": true,
       "executeOnce": true,
-      "onError": "continueRegularOutput",
-      "notes": "อ่านอย่างเดียว · TikTok ตอบ HTTP 200 แม้ API error จึงตรวจ code ใน Build TikTok Data"
+      "onError": "continueRegularOutput"
     },
     {
       "id": "75044e93-a776-907b-f506-963e9d01f997",
@@ -409,8 +412,7 @@
       },
       "alwaysOutputData": true,
       "executeOnce": true,
-      "onError": "continueRegularOutput",
-      "notes": "อ่านอย่างเดียว · TikTok ตอบ HTTP 200 แม้ API error จึงตรวจ code ใน Build TikTok Data"
+      "onError": "continueRegularOutput"
     },
     {
       "id": "178ee209-aa8f-1fa7-ac3f-37a11eafc7c1",
@@ -499,8 +501,7 @@
       },
       "alwaysOutputData": true,
       "executeOnce": true,
-      "onError": "continueRegularOutput",
-      "notes": "อ่านอย่างเดียว · TikTok ตอบ HTTP 200 แม้ API error จึงตรวจ code ใน Build TikTok Data"
+      "onError": "continueRegularOutput"
     },
     {
       "id": "8e5eaab3-1c2e-8182-2af8-4b1812c9d86c",
@@ -588,8 +589,7 @@
       "retryOnFail": true,
       "maxTries": 3,
       "waitBetweenTries": 1000,
-      "onError": "continueRegularOutput",
-      "notes": "endpoint ตามร่าง docs/tiktok-ads-api-contract.md · ต้องให้ Smartboss เปิดก่อน"
+      "onError": "continueRegularOutput"
     },
     {
       "id": "c0065abd-8d1a-fb85-a509-d77e6fad9157",
@@ -612,7 +612,7 @@
       "typeVersion": 2,
       "position": [
         2420,
-        260
+        380
       ],
       "parameters": {
         "jsCode": "const d = $('Build TikTok Data').first().json;\nreturn [{ json: { platform: 'tiktok', account_id: d.account_id, from: d.from, to: d.to, status: 'failed', error: d.api_errors.join(' | '), rows_upserted: 0, duration_ms: Date.now() - Date.parse(d.started_at) } }];"
@@ -715,7 +715,7 @@
       "type": "n8n-nodes-base.httpRequest",
       "typeVersion": 4.4,
       "position": [
-        3960,
+        4964,
         160
       ],
       "parameters": {
@@ -761,7 +761,7 @@
       ],
       "parameters": {
         "content": "## TikTok sync: อ่านอย่างเดียว → Smartboss\n`advertiser/info` → campaigns → ad groups → Basic Report 2 ช่วง → `/ingest/tiktok/adgroups` → `/ingest/complete`\nTikTok ตอบ HTTP 200 ได้แม้ API error จึงตรวจ `code = 0` ทุกหน้า · credential: `TikTok Business API` (Access-Token) + `Smartboss Ads API`\n`stat_time_day` จำกัด 30 วัน/request · spend/budget เป็นหน่วยเงินของบัญชี · TikTok ไม่มี keyword/search term",
-        "width": 3300,
+        "width": 3070,
         "height": 220,
         "color": 5
       }
@@ -776,7 +776,7 @@
         360
       ],
       "parameters": {
-        "content": "## วิเคราะห์ตาม skill ad-performance-report\nใช้ metrics จาก Basic Report · รวมยอด ad group เป็น campaign แล้วคิด CPA/ROAS/CTR และเทียบช่วงก่อนหน้า\nไม่ใช้ AI · ไม่สร้าง proposal · ไม่มีการเขียน TikTok Ads · ผลบันทึกที่ `POST /analyses`\nโค้ด analyzer: `workflows/code/ad-performance-analyze.js`",
+        "content": "## วิเคราะห์ตาม skill ad-performance-report\nใช้ metrics จาก Basic Report · รวมยอด ad group เป็น campaign แล้วคิด CPA/ROAS/CTR และเทียบช่วงก่อนหน้า\nrules ไม่ใช้ AI · คำแนะนำ/สรุปทำในกล่อง AI Recommend ถัดไป · ไม่สร้าง proposal · ไม่มีการเขียน TikTok Ads · ผลบันทึกที่ `POST /analyses`\nโค้ด analyzer: `workflows/code/ad-performance-analyze.js`",
         "width": 1060,
         "height": 300,
         "color": 6
@@ -789,14 +789,576 @@
       "typeVersion": 1,
       "position": [
         2640,
-        360
+        454
       ],
       "parameters": {
         "content": "## ก่อนเปิดใช้งาน\nสัญญา TikTok Smartboss ยังเป็นร่าง: ต้องมี `POST /ingest/tiktok/adgroups` และรองรับ `platform/account_id` ใน `/ingest/complete` ตาม `docs/tiktok-ads-api-contract.md`\nถ้า Smartboss ยังไม่เปิด endpoint จะบันทึก sync failure และไม่สร้างผลวิเคราะห์\nรายงานใช้ `service_type=AUCTION` · ตรวจ field/metric กับ Sandbox ก่อน",
-        "width": 1320,
+        "width": 1270,
         "height": 300,
         "color": 2
       }
+    },
+    {
+      "parameters": {
+        "jsCode": "// ขั้น AI Recommend · โค้ดสร้างจาก workflows/code/ad-recommend.js ด้วย scripts/lib/ai-recommend-nodes.js ห้ามแก้ตรงนี้ ให้แก้ที่ไฟล์ต้นทางแล้ว build ใหม่\n// ขั้น AI Recommend (skill ad-performance-report Phase 3–4): เตรียมข้อมูลให้ AI และตรวจคำตอบของ AI\n// AI เขียนได้แค่ executive_summary + recommendations (ข้อความแนะนำให้คนอ่าน) ไม่มี tool ไม่สร้าง proposal ไม่แตะ Ads\n// กฎเหล็กข้อ 5–6: คำตอบต้องตรง schema และทุกตัวเลขที่ AI เขียนต้องมีอยู่ในข้อมูลที่ส่งให้ ไม่ผ่าน = ทิ้งและบันทึกเหตุผล ห้ามเดา\n//\n// ใช้ได้ 2 ที่: require() ใน node (ทดสอบ) และฝังใน n8n Code node (scripts/lib/ai-recommend-nodes.js)\n\nconst RECOMMEND_LIMITS = { max_recommendations: 5, max_summary_chars: 700, max_text_chars: 400, max_evidence: 4, small_int: 10 };\n\n// ---------- ข้อมูลที่ส่งให้ AI (ตัดให้สั้น เหลือแต่ข้อเท็จจริงที่ตัววิเคราะห์คิดไว้แล้ว) ----------\n// แปลงหน่วยด้วยโค้ดก่อนส่ง เพื่อให้ AI คัดลอกตัวเลขไปใช้ได้เลยโดยไม่ต้องคำนวณ:\n// อัตราส่วน (0.6288) → % (62.88) ในชื่อ field ที่ลงท้าย _pct · เงินเป็นบาทอยู่แล้ว (บอกหน่วยใน units)\n// ผลวิเคราะห์ที่บันทึก (/analyses) ยังเก็บอัตราส่วนแบบเดิม แปลงเฉพาะสำเนาที่ส่งให้ AI\nconst RATIO_KEYS = ['ctr', 'cvr', 'share_of_spend', 'share_of_conversions', 'search_budget_lost_is'];\nconst MONEY_KEYS = ['spend', 'revenue', 'cpa', 'cpc', 'daily_budget'];\nconst toPct = v => (typeof v === 'number' && isFinite(v) ? Math.round(v * 10000) / 100 : v);\n// คัด field ที่ต้องการ และเปลี่ยน field อัตราส่วนเป็น <ชื่อ>_pct\nfunction pickPct(o, keys) {\n  const out = {};\n  for (const k of keys) {\n    if (!o || o[k] === undefined || o[k] === null) continue;\n    if (RATIO_KEYS.includes(k)) out[k + '_pct'] = toPct(o[k]); else out[k] = o[k];\n  }\n  return out;\n}\nfunction buildRecommendInput(analysis) {\n  const a = analysis || {};\n  if (a.status === 'blocked') return { skip_reason: 'gate ไม่ผ่าน (' + ((a.gate && a.gate.missing) || []).join(', ') + ') ไม่มีข้อมูลพอให้แนะนำ' };\n  if (!Array.isArray(a.campaigns) || !a.campaigns.length) return { skip_reason: 'ไม่มีแคมเปญในช่วงที่วิเคราะห์' };\n  const kw = k => pickPct(k, ['id', 'text', 'match_type', 'campaign_id', 'spend', 'clicks', 'conversions', 'cpa', 'roas']);\n  const campaigns = a.campaigns.slice(0, 15).map(c => pickPct(c, ['platform', 'id', 'name', 'status', 'serving_status', 'bidding_strategy_type', 'daily_budget', 'spend', 'clicks', 'ctr', 'conversions', 'cpa', 'roas', 'share_of_spend', 'share_of_conversions', 'search_budget_lost_is', 'label', 'label_th', 'action_hint']));\n  const unit = k => (RATIO_KEYS.includes(k) ? '%' : MONEY_KEYS.includes(k) ? '฿' : k === 'roas' ? 'x' : 'count');\n  const core = (a.core_metrics || []).filter(m => m.usable !== false).map(m => {\n    const r = RATIO_KEYS.includes(m.key);\n    return Object.assign(pickPct(m, ['key', 'label', 'change_pct', 'verdict', 'primary']), { unit: unit(m.key), current: r ? toPct(m.current) : m.current, previous: r ? toPct(m.previous) : m.previous });\n  });\n  const totalSpend = ((a.core_metrics || []).find(m => m.key === 'spend') || {}).current || 0;\n  const shareOfTotal = v => (totalSpend ? Math.round(v / totalSpend * 10000) / 100 : null);\n  const kwWasted = a.keywords ? a.keywords.wasted_spend || 0 : 0, stWasted = a.search_terms ? a.search_terms.wasted_spend || 0 : 0;\n  const facts = JSON.parse(JSON.stringify(a.facts || {}));\n  for (const f of Object.values(facts)) if (f && typeof f === 'object') for (const k of RATIO_KEYS) if (k in f) { f[k + '_pct'] = toPct(f[k]); delete f[k]; }\n  if (facts.biggest_concern && facts.biggest_concern.spend !== undefined) facts.biggest_concern.share_of_total_spend_pct = shareOfTotal(facts.biggest_concern.spend);\n  return {\n    ai_input: {\n      units: { money: 'บาท (เขียน ฿ นำหน้า)', '*_pct / change_pct / gap_pct': 'เปอร์เซ็นต์แล้ว (เขียน % ต่อท้าย ห้ามแปลงซ้ำ)', roas: 'เท่า', core_metrics: 'ดู unit ของแต่ละตัว' },\n      platforms: a.platforms || [],\n      period: a.period || null, compare: a.compare || null,\n      status: a.status, primary_kpi: a.primary_kpi, revenue_tracked: !!a.revenue_tracked,\n      flags: (a.flags || []).map(f => pickPct(f, ['code', 'severity', 'message'])),\n      core_metrics: core,\n      platform_breakdown: (a.platform_breakdown || []).map(p => pickPct(p, ['platform', 'spend', 'revenue', 'roas', 'cpa', 'ctr', 'conversions', 'share_of_spend'])),\n      benchmarks: (a.benchmarks || []).map(b => {\n        const r = RATIO_KEYS.includes(b.metric);\n        return Object.assign(pickPct(b, ['metric', 'source', 'status', 'gap_pct']), { unit: unit(b.metric), value: r ? toPct(b.value) : b.value, benchmark: r ? toPct(b.benchmark) : b.benchmark });\n      }),\n      campaigns, campaigns_total: a.campaigns.length,\n      performers: { top_ids: ((a.performers && a.performers.top) || []).map(c => c.id), under_ids: ((a.performers && a.performers.under) || []).map(c => c.id), basis: a.performers && a.performers.basis },\n      keywords: { top: ((a.keywords && a.keywords.top) || []).map(kw), wasted: ((a.keywords && a.keywords.wasted) || []).map(kw), wasted_spend: kwWasted, wasted_share_of_total_spend_pct: shareOfTotal(kwWasted) },\n      search_terms: { wasted: ((a.search_terms && a.search_terms.wasted) || []).map(s => pickPct(s, ['search_term', 'campaign_id', 'spend', 'clicks'])), wasted_count: a.search_terms ? a.search_terms.wasted_count : 0, wasted_spend: stWasted, wasted_share_of_total_spend_pct: shareOfTotal(stWasted) },\n      facts\n    }\n  };\n}\n\n// ---------- ตัวเลขที่ AI อ้างได้ ----------\nfunction allowedNumbers(input) {\n  const set = new Set();\n  const add = v => { if (typeof v === 'number' && isFinite(v)) for (const x of variants(v)) set.add(x); };\n  const walk = o => { if (o === null || o === undefined) return; if (typeof o === 'number') return add(o); if (typeof o === 'string') { for (const n of numbersIn(o)) add(n); return; } if (Array.isArray(o)) return o.forEach(walk); if (typeof o === 'object') Object.values(o).forEach(walk); };\n  walk(input);\n  return set;\n}\n// ค่าเดียวกันที่เขียนได้หลายแบบ: ปัดเศษ 0–2 ตำแหน่ง และค่าสัมบูรณ์ (−5.13% → ลดลง 5.13%) · ไม่ยอมคูณ 100 เอง เพราะ Build AI Input แปลงเป็น % ให้แล้ว\nfunction variants(v) {\n  const out = [];\n  for (const x of [v, Math.abs(v)]) {\n    for (const d of [0, 1, 2]) out.push(Math.round(x * 10 ** d) / 10 ** d);\n  }\n  return out;\n}\n// ดึงตัวเลขจากข้อความ ตัดวันที่ (YYYY-MM-DD) และ id ยาวในวงเล็บเหลี่ยมออกก่อน · \"1,240\" → 1240\nfunction numbersIn(text) {\n  const s = String(text || '').replace(/\\d{4}-\\d{2}-\\d{2}/g, ' ');\n  return (s.match(/\\d[\\d,]*(?:\\.\\d+)?/g) || []).map(x => Number(x.replace(/,/g, ''))).filter(isFinite);\n}\nfunction unknownNumbers(text, allowed) {\n  return numbersIn(text).filter(n => !(Number.isInteger(n) && n <= RECOMMEND_LIMITS.small_int) && !allowed.has(Math.round(n * 100) / 100));\n}\n\n// ---------- ตรวจคำตอบของ AI แล้วรวมเข้าผลวิเคราะห์ ----------\n// raw: item ที่ออกจาก node AI ({ output } เมื่อมี output parser, { text } ถ้าไม่มี, { error } เมื่อ AI ล้ม) หรือ { skip_reason }\nfunction applyRecommendations(analysis, input, raw, meta) {\n  const out = JSON.parse(JSON.stringify(analysis || {}));\n  out.flags = out.flags || [];\n  const m = meta || {};\n  const ai = { step: 'ai_recommend', model: m.model || null, status: 'ok', rejected: [], checked_at: m.now || new Date().toISOString() };\n  const finish = (status, flag) => {\n    ai.status = status;\n    if (flag) out.flags.push(flag);\n    out.ai = ai;\n    if (!Array.isArray(out.recommendations)) out.recommendations = [];\n    if (out.executive_summary === undefined) out.executive_summary = null;\n    out.next_step = status === 'ok' || status === 'partial' ? 'human_review' : 'ai_suggestion';\n    return out;\n  };\n  const r = raw || {};\n  if (input && input.skip_reason) { ai.reason = input.skip_reason; return finish('skipped', { code: 'AI_SKIPPED', severity: 'info', message: 'ไม่ได้เรียก AI: ' + input.skip_reason }); }\n  if (r.skip_reason) { ai.reason = r.skip_reason; return finish('skipped', { code: 'AI_SKIPPED', severity: 'info', message: 'ไม่ได้เรียก AI: ' + r.skip_reason }); }\n  if (r.error) { ai.reason = String(r.error.message || r.error).slice(0, 300); return finish('failed', { code: 'AI_FAILED', severity: 'warn', message: 'เรียก AI ไม่สำเร็จ จึงยังไม่มีคำแนะนำ: ' + ai.reason }); }\n\n  let o = r.output !== undefined ? r.output : r.text;\n  if (typeof o === 'string') { try { o = JSON.parse(o.replace(/^```(?:json)?\\s*|\\s*```$/g, '')); } catch (e) { o = null; } }\n  if (!o || typeof o !== 'object' || Array.isArray(o)) { ai.reason = 'คำตอบไม่ใช่ JSON object'; return finish('rejected', { code: 'AI_OUTPUT_REJECTED', severity: 'warn', message: 'คำตอบ AI อ่านไม่ได้ (ไม่ใช่ JSON ตาม schema) จึงทิ้งทั้งหมด' }); }\n\n  const data = (input && input.ai_input) || {};\n  const allowed = allowedNumbers(data);\n  const L = RECOMMEND_LIMITS;\n  const str = v => (typeof v === 'string' ? v.trim() : '');\n\n  // executive summary\n  const summary = str(o.executive_summary);\n  if (!summary) ai.rejected.push({ part: 'executive_summary', reasons: ['ว่างหรือไม่ใช่ข้อความ'] });\n  else if (summary.length > L.max_summary_chars) ai.rejected.push({ part: 'executive_summary', reasons: ['ยาวเกิน ' + L.max_summary_chars + ' ตัวอักษร'] });\n  else { const bad = unknownNumbers(summary, allowed); if (bad.length) ai.rejected.push({ part: 'executive_summary', reasons: ['ตัวเลขไม่มีในข้อมูล: ' + bad.join(', ')], text: summary }); else out.executive_summary = summary; }\n\n  // recommendations\n  const ids = {\n    campaign: new Set((data.campaigns || []).map(c => String(c.id))),\n    keyword: new Set([...((data.keywords && data.keywords.top) || []), ...((data.keywords && data.keywords.wasted) || [])].map(k => String(k.id))),\n    search_term: new Set(((data.search_terms && data.search_terms.wasted) || []).map(s => String(s.search_term))),\n    platform: new Set((data.platforms || []).map(String)),\n    account: null\n  };\n  const recs = Array.isArray(o.recommendations) ? o.recommendations : [];\n  if (!Array.isArray(o.recommendations)) ai.rejected.push({ part: 'recommendations', reasons: ['ไม่ใช่ array'] });\n  const kept = [];\n  recs.forEach((rec, i) => {\n    const reasons = [];\n    if (!rec || typeof rec !== 'object') { ai.rejected.push({ part: 'recommendations[' + i + ']', reasons: ['ไม่ใช่ object'] }); return; }\n    if (kept.length >= L.max_recommendations) reasons.push('เกิน ' + L.max_recommendations + ' ข้อ');\n    if (!['high', 'medium', 'low'].includes(rec.priority)) reasons.push('priority ต้องเป็น high | medium | low');\n    const title = str(rec.title), action = str(rec.action), why = str(rec.why);\n    if (!title || !action || !why) reasons.push('ต้องมี title, action, why');\n    if ([title, action, why].some(t => t.length > L.max_text_chars)) reasons.push('ข้อความยาวเกิน ' + L.max_text_chars + ' ตัวอักษร');\n    const t = rec.target || {};\n    if (!Object.prototype.hasOwnProperty.call(ids, t.type)) reasons.push('target.type ไม่รู้จัก: ' + t.type);\n    else if (ids[t.type] && !ids[t.type].has(String(t.id))) reasons.push(t.type + ' \"' + t.id + '\" ไม่มีในข้อมูล');\n    const ev = Array.isArray(rec.evidence) ? rec.evidence : [];\n    if (!ev.length || ev.length > L.max_evidence) reasons.push('evidence ต้องมี 1–' + L.max_evidence + ' ข้อ');\n    for (const e of ev) {\n      if (!e || !str(e.metric) || typeof e.value !== 'number' || !isFinite(e.value)) { reasons.push('evidence ต้องเป็น { metric, value: number }'); break; }\n      if (!allowed.has(Math.round(e.value * 100) / 100)) reasons.push('evidence ' + e.metric + ' = ' + e.value + ' ไม่มีในข้อมูล');\n    }\n    const bad = [title, action, why].flatMap(x => unknownNumbers(x, allowed));\n    if (bad.length) reasons.push('ตัวเลขในข้อความไม่มีในข้อมูล: ' + [...new Set(bad)].join(', '));\n    if (reasons.length) { ai.rejected.push({ part: 'recommendations[' + i + ']', title: title || null, reasons }); return; }\n    kept.push({ priority: rec.priority, title, action, why, target: { type: t.type, id: t.type === 'account' ? null : String(t.id), name: str(t.name) || null }, evidence: ev.map(e => ({ metric: str(e.metric), value: e.value })), source: 'ai' });\n  });\n  const order = { high: 0, medium: 1, low: 2 };\n  out.recommendations = kept.sort((a, b) => order[a.priority] - order[b.priority]);\n\n  if (!kept.length && out.executive_summary === null) return finish('rejected', { code: 'AI_OUTPUT_REJECTED', severity: 'warn', message: 'คำตอบ AI ไม่ผ่านการตรวจทั้งหมด (ดู ai.rejected) จึงไม่มีคำแนะนำ' });\n  if (ai.rejected.length) return finish('partial', { code: 'AI_OUTPUT_PARTIAL', severity: 'info', message: 'ทิ้งคำตอบ AI ' + ai.rejected.length + ' ส่วนที่ไม่ผ่านการตรวจ (ดู ai.rejected)' });\n  return finish('ok');\n}\n\n\nconst cfg = $('Pipeline Config').first().json;\nconst off = cfg.enable_ai_recommend === false || String(cfg.enable_ai_recommend) === 'false';\nreturn [{ json: off ? { skip_reason: 'ปิดไว้ใน Pipeline Config (enable_ai_recommend = false)' } : buildRecommendInput($input.first().json) }];"
+      },
+      "id": "e5553994-6926-dadf-7202-7b98e7e3d9f7",
+      "name": "Build AI Input (TikTok)",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        3964,
+        160
+      ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "ai-go",
+              "leftValue": "={{ !$json.skip_reason }}",
+              "rightValue": true,
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "7a4bcf1d-598e-3195-6fa8-16c617d67d05",
+      "name": "Use AI Recommend? (TikTok)",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        4188,
+        160
+      ]
+    },
+    {
+      "parameters": {
+        "promptType": "define",
+        "text": "=คุณเป็นนักวิเคราะห์โฆษณาออนไลน์ เขียนคำแนะนำและสรุปสำหรับเจ้าของบัญชี (skill ad-performance-report Phase 3–4) จากผลวิเคราะห์ที่ระบบคิดไว้แล้วด้านล่าง\n\nงานของคุณ\n1. executive_summary: ภาษาไทย 2–4 ประโยค บอกภาพรวมช่วงนี้เทียบช่วงก่อน (ใช้ KPI หลักตาม primary_kpi), สิ่งที่ได้ผลดีที่สุด (facts.biggest_win), เรื่องที่น่ากังวลที่สุด (facts.biggest_concern) และสิ่งที่ควรทำก่อน\n2. recommendations: 3–5 ข้อ เรียงจากสำคัญที่สุด แต่ละข้อมี\n   - priority: high | medium | low\n   - title: หัวข้อสั้น\n   - action: ควรทำอะไร เป็นภาษาคน (เช่น \"ตรวจคำค้นแล้วเพิ่มเป็น negative keyword\", \"พิจารณาขยายงบ\")\n   - why: เหตุผลอ้างอิงตัวเลขจากข้อมูล\n   - target: { type, id, name } โดย type เป็น campaign | keyword | search_term | platform | account และ id ต้องคัดลอกจากข้อมูลตรงตัว (campaign ใช้ campaigns[].id, keyword ใช้ keywords.*[].id, search_term ใช้ข้อความคำค้นนั้น, platform ใช้ชื่อใน platforms, account ใส่ id เป็น \"\")\n   - evidence: 1–4 ข้อ { metric, value } โดย metric ใช้ชื่อ field ในข้อมูล (เช่น share_of_conversions_pct) และ value เป็นตัวเลขที่คัดลอกมาจากข้อมูลตรงตัว\n\nกฎ (ถ้าผิดกฎ ระบบจะทิ้งคำตอบข้อนั้นทันที)\n- ใช้เฉพาะตัวเลขที่มีอยู่ในข้อมูล ห้ามคำนวณตัวเลขใหม่ ห้ามประมาณ ห้ามรวมเอง ห้ามแปลงหน่วย ระบบแปลงหน่วยให้แล้ว คัดลอกไปใช้ได้เลย (ปัดทศนิยมให้เหลือ 1–2 ตำแหน่งได้)\n- หน่วย (ดู units ในข้อมูล): field ที่ลงท้าย _pct, change_pct และ gap_pct เป็นเปอร์เซ็นต์แล้ว ให้เขียนเป็น \"62.88%\" · เงิน (spend, cpa, cpc, daily_budget, wasted_spend) เป็นบาท ให้เขียน \"฿1,136.37\" · ใน core_metrics และ benchmarks ดูหน่วยจาก unit\n- จะบอกว่าเรื่องใหญ่หรือเล็ก ให้ดูสัดส่วนต่องบรวม (เช่น wasted_share_of_total_spend_pct, share_of_spend_pct) แล้วเรียงความสำคัญตามนั้น\n- ห้ามเสนองบ, bid หรือเปอร์เซ็นต์ที่จะปรับเป็นตัวเลขใหม่ ให้บอกทิศทาง (เพิ่ม/ลด/หยุด/ตรวจ) เท่านั้น การปรับจริงเป็นหน้าที่ของขั้นอื่นที่ต้องผ่านการอนุมัติ\n- ไม่ต้องเขียนวันที่\n- ถ้า revenue_tracked เป็น false ห้ามพูดถึง ROAS หรือรายได้ ให้ใช้ CPA และแนะนำให้ตั้งค่า conversion value เป็นข้อหนึ่ง\n- flags ที่ severity เป็น critical ต้องอยู่ในคำแนะนำ priority high\n- แคมเปญที่ serving_status เป็น LEARNING ให้แนะนำแค่เฝ้าดู ห้ามแนะนำหยุดหรือปรับงบ\n- ข้อมูลน้อย (label low_data) ห้ามสรุปว่าดีหรือแย่\n- ห้ามแนะนำลบ (remove) สิ่งใด ให้ใช้คำว่าหยุด (pause) แทน\n- ห้ามพูดถึงการแก้ billing, conversion settings หรือสิทธิ์เข้าบัญชี\n- ตอบเป็น JSON ตาม schema เท่านั้น ไม่มีข้อความอื่น\n\nข้อมูล (JSON):\n{{ JSON.stringify($json.ai_input) }}",
+        "hasOutputParser": true,
+        "batching": {}
+      },
+      "id": "e50f6875-5090-5062-9e40-d997618f1b06",
+      "name": "AI Recommend (TikTok)",
+      "type": "@n8n/n8n-nodes-langchain.chainLlm",
+      "typeVersion": 1.9,
+      "position": [
+        4412,
+        160
+      ],
+      "onError": "continueRegularOutput",
+      "retryOnFail": true,
+      "maxTries": 2,
+      "waitBetweenTries": 3000
+    },
+    {
+      "parameters": {
+        "model": {
+          "__rl": true,
+          "mode": "id",
+          "value": "gpt-6.1-sol"
+        },
+        "responsesApiEnabled": false,
+        "options": {}
+      },
+      "id": "041747f2-cee3-5cdc-2fc3-fb01505752ac",
+      "name": "OpenAI Model (Recommend TikTok)",
+      "type": "@n8n/n8n-nodes-langchain.lmChatOpenAi",
+      "typeVersion": 1.3,
+      "position": [
+        4340,
+        460
+      ]
+    },
+    {
+      "parameters": {
+        "schemaType": "manual",
+        "inputSchema": "{\n  \"type\": \"object\",\n  \"properties\": {\n    \"executive_summary\": {\n      \"type\": \"string\",\n      \"description\": \"สรุปสำหรับผู้บริหาร ภาษาไทย 2-4 ประโยค ใช้เฉพาะตัวเลขจากข้อมูล\"\n    },\n    \"recommendations\": {\n      \"type\": \"array\",\n      \"minItems\": 1,\n      \"maxItems\": 5,\n      \"items\": {\n        \"type\": \"object\",\n        \"properties\": {\n          \"priority\": {\n            \"type\": \"string\",\n            \"enum\": [\n              \"high\",\n              \"medium\",\n              \"low\"\n            ]\n          },\n          \"title\": {\n            \"type\": \"string\"\n          },\n          \"action\": {\n            \"type\": \"string\"\n          },\n          \"why\": {\n            \"type\": \"string\"\n          },\n          \"target\": {\n            \"type\": \"object\",\n            \"properties\": {\n              \"type\": {\n                \"type\": \"string\",\n                \"enum\": [\n                  \"campaign\",\n                  \"keyword\",\n                  \"search_term\",\n                  \"platform\",\n                  \"account\"\n                ]\n              },\n              \"id\": {\n                \"type\": \"string\"\n              },\n              \"name\": {\n                \"type\": \"string\"\n              }\n            },\n            \"required\": [\n              \"type\",\n              \"id\",\n              \"name\"\n            ]\n          },\n          \"evidence\": {\n            \"type\": \"array\",\n            \"minItems\": 1,\n            \"maxItems\": 4,\n            \"items\": {\n              \"type\": \"object\",\n              \"properties\": {\n                \"metric\": {\n                  \"type\": \"string\"\n                },\n                \"value\": {\n                  \"type\": \"number\"\n                }\n              },\n              \"required\": [\n                \"metric\",\n                \"value\"\n              ]\n            }\n          }\n        },\n        \"required\": [\n          \"priority\",\n          \"title\",\n          \"action\",\n          \"why\",\n          \"target\",\n          \"evidence\"\n        ]\n      }\n    }\n  },\n  \"required\": [\n    \"executive_summary\",\n    \"recommendations\"\n  ]\n}",
+        "autoFix": false
+      },
+      "id": "cac2e324-518f-1655-8a80-ef468de828e0",
+      "name": "Recommend JSON Schema (TikTok)",
+      "type": "@n8n/n8n-nodes-langchain.outputParserStructured",
+      "typeVersion": 1.3,
+      "position": [
+        4540,
+        460
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "// ขั้น AI Recommend · โค้ดสร้างจาก workflows/code/ad-recommend.js ด้วย scripts/lib/ai-recommend-nodes.js ห้ามแก้ตรงนี้ ให้แก้ที่ไฟล์ต้นทางแล้ว build ใหม่\n// ขั้น AI Recommend (skill ad-performance-report Phase 3–4): เตรียมข้อมูลให้ AI และตรวจคำตอบของ AI\n// AI เขียนได้แค่ executive_summary + recommendations (ข้อความแนะนำให้คนอ่าน) ไม่มี tool ไม่สร้าง proposal ไม่แตะ Ads\n// กฎเหล็กข้อ 5–6: คำตอบต้องตรง schema และทุกตัวเลขที่ AI เขียนต้องมีอยู่ในข้อมูลที่ส่งให้ ไม่ผ่าน = ทิ้งและบันทึกเหตุผล ห้ามเดา\n//\n// ใช้ได้ 2 ที่: require() ใน node (ทดสอบ) และฝังใน n8n Code node (scripts/lib/ai-recommend-nodes.js)\n\nconst RECOMMEND_LIMITS = { max_recommendations: 5, max_summary_chars: 700, max_text_chars: 400, max_evidence: 4, small_int: 10 };\n\n// ---------- ข้อมูลที่ส่งให้ AI (ตัดให้สั้น เหลือแต่ข้อเท็จจริงที่ตัววิเคราะห์คิดไว้แล้ว) ----------\n// แปลงหน่วยด้วยโค้ดก่อนส่ง เพื่อให้ AI คัดลอกตัวเลขไปใช้ได้เลยโดยไม่ต้องคำนวณ:\n// อัตราส่วน (0.6288) → % (62.88) ในชื่อ field ที่ลงท้าย _pct · เงินเป็นบาทอยู่แล้ว (บอกหน่วยใน units)\n// ผลวิเคราะห์ที่บันทึก (/analyses) ยังเก็บอัตราส่วนแบบเดิม แปลงเฉพาะสำเนาที่ส่งให้ AI\nconst RATIO_KEYS = ['ctr', 'cvr', 'share_of_spend', 'share_of_conversions', 'search_budget_lost_is'];\nconst MONEY_KEYS = ['spend', 'revenue', 'cpa', 'cpc', 'daily_budget'];\nconst toPct = v => (typeof v === 'number' && isFinite(v) ? Math.round(v * 10000) / 100 : v);\n// คัด field ที่ต้องการ และเปลี่ยน field อัตราส่วนเป็น <ชื่อ>_pct\nfunction pickPct(o, keys) {\n  const out = {};\n  for (const k of keys) {\n    if (!o || o[k] === undefined || o[k] === null) continue;\n    if (RATIO_KEYS.includes(k)) out[k + '_pct'] = toPct(o[k]); else out[k] = o[k];\n  }\n  return out;\n}\nfunction buildRecommendInput(analysis) {\n  const a = analysis || {};\n  if (a.status === 'blocked') return { skip_reason: 'gate ไม่ผ่าน (' + ((a.gate && a.gate.missing) || []).join(', ') + ') ไม่มีข้อมูลพอให้แนะนำ' };\n  if (!Array.isArray(a.campaigns) || !a.campaigns.length) return { skip_reason: 'ไม่มีแคมเปญในช่วงที่วิเคราะห์' };\n  const kw = k => pickPct(k, ['id', 'text', 'match_type', 'campaign_id', 'spend', 'clicks', 'conversions', 'cpa', 'roas']);\n  const campaigns = a.campaigns.slice(0, 15).map(c => pickPct(c, ['platform', 'id', 'name', 'status', 'serving_status', 'bidding_strategy_type', 'daily_budget', 'spend', 'clicks', 'ctr', 'conversions', 'cpa', 'roas', 'share_of_spend', 'share_of_conversions', 'search_budget_lost_is', 'label', 'label_th', 'action_hint']));\n  const unit = k => (RATIO_KEYS.includes(k) ? '%' : MONEY_KEYS.includes(k) ? '฿' : k === 'roas' ? 'x' : 'count');\n  const core = (a.core_metrics || []).filter(m => m.usable !== false).map(m => {\n    const r = RATIO_KEYS.includes(m.key);\n    return Object.assign(pickPct(m, ['key', 'label', 'change_pct', 'verdict', 'primary']), { unit: unit(m.key), current: r ? toPct(m.current) : m.current, previous: r ? toPct(m.previous) : m.previous });\n  });\n  const totalSpend = ((a.core_metrics || []).find(m => m.key === 'spend') || {}).current || 0;\n  const shareOfTotal = v => (totalSpend ? Math.round(v / totalSpend * 10000) / 100 : null);\n  const kwWasted = a.keywords ? a.keywords.wasted_spend || 0 : 0, stWasted = a.search_terms ? a.search_terms.wasted_spend || 0 : 0;\n  const facts = JSON.parse(JSON.stringify(a.facts || {}));\n  for (const f of Object.values(facts)) if (f && typeof f === 'object') for (const k of RATIO_KEYS) if (k in f) { f[k + '_pct'] = toPct(f[k]); delete f[k]; }\n  if (facts.biggest_concern && facts.biggest_concern.spend !== undefined) facts.biggest_concern.share_of_total_spend_pct = shareOfTotal(facts.biggest_concern.spend);\n  return {\n    ai_input: {\n      units: { money: 'บาท (เขียน ฿ นำหน้า)', '*_pct / change_pct / gap_pct': 'เปอร์เซ็นต์แล้ว (เขียน % ต่อท้าย ห้ามแปลงซ้ำ)', roas: 'เท่า', core_metrics: 'ดู unit ของแต่ละตัว' },\n      platforms: a.platforms || [],\n      period: a.period || null, compare: a.compare || null,\n      status: a.status, primary_kpi: a.primary_kpi, revenue_tracked: !!a.revenue_tracked,\n      flags: (a.flags || []).map(f => pickPct(f, ['code', 'severity', 'message'])),\n      core_metrics: core,\n      platform_breakdown: (a.platform_breakdown || []).map(p => pickPct(p, ['platform', 'spend', 'revenue', 'roas', 'cpa', 'ctr', 'conversions', 'share_of_spend'])),\n      benchmarks: (a.benchmarks || []).map(b => {\n        const r = RATIO_KEYS.includes(b.metric);\n        return Object.assign(pickPct(b, ['metric', 'source', 'status', 'gap_pct']), { unit: unit(b.metric), value: r ? toPct(b.value) : b.value, benchmark: r ? toPct(b.benchmark) : b.benchmark });\n      }),\n      campaigns, campaigns_total: a.campaigns.length,\n      performers: { top_ids: ((a.performers && a.performers.top) || []).map(c => c.id), under_ids: ((a.performers && a.performers.under) || []).map(c => c.id), basis: a.performers && a.performers.basis },\n      keywords: { top: ((a.keywords && a.keywords.top) || []).map(kw), wasted: ((a.keywords && a.keywords.wasted) || []).map(kw), wasted_spend: kwWasted, wasted_share_of_total_spend_pct: shareOfTotal(kwWasted) },\n      search_terms: { wasted: ((a.search_terms && a.search_terms.wasted) || []).map(s => pickPct(s, ['search_term', 'campaign_id', 'spend', 'clicks'])), wasted_count: a.search_terms ? a.search_terms.wasted_count : 0, wasted_spend: stWasted, wasted_share_of_total_spend_pct: shareOfTotal(stWasted) },\n      facts\n    }\n  };\n}\n\n// ---------- ตัวเลขที่ AI อ้างได้ ----------\nfunction allowedNumbers(input) {\n  const set = new Set();\n  const add = v => { if (typeof v === 'number' && isFinite(v)) for (const x of variants(v)) set.add(x); };\n  const walk = o => { if (o === null || o === undefined) return; if (typeof o === 'number') return add(o); if (typeof o === 'string') { for (const n of numbersIn(o)) add(n); return; } if (Array.isArray(o)) return o.forEach(walk); if (typeof o === 'object') Object.values(o).forEach(walk); };\n  walk(input);\n  return set;\n}\n// ค่าเดียวกันที่เขียนได้หลายแบบ: ปัดเศษ 0–2 ตำแหน่ง และค่าสัมบูรณ์ (−5.13% → ลดลง 5.13%) · ไม่ยอมคูณ 100 เอง เพราะ Build AI Input แปลงเป็น % ให้แล้ว\nfunction variants(v) {\n  const out = [];\n  for (const x of [v, Math.abs(v)]) {\n    for (const d of [0, 1, 2]) out.push(Math.round(x * 10 ** d) / 10 ** d);\n  }\n  return out;\n}\n// ดึงตัวเลขจากข้อความ ตัดวันที่ (YYYY-MM-DD) และ id ยาวในวงเล็บเหลี่ยมออกก่อน · \"1,240\" → 1240\nfunction numbersIn(text) {\n  const s = String(text || '').replace(/\\d{4}-\\d{2}-\\d{2}/g, ' ');\n  return (s.match(/\\d[\\d,]*(?:\\.\\d+)?/g) || []).map(x => Number(x.replace(/,/g, ''))).filter(isFinite);\n}\nfunction unknownNumbers(text, allowed) {\n  return numbersIn(text).filter(n => !(Number.isInteger(n) && n <= RECOMMEND_LIMITS.small_int) && !allowed.has(Math.round(n * 100) / 100));\n}\n\n// ---------- ตรวจคำตอบของ AI แล้วรวมเข้าผลวิเคราะห์ ----------\n// raw: item ที่ออกจาก node AI ({ output } เมื่อมี output parser, { text } ถ้าไม่มี, { error } เมื่อ AI ล้ม) หรือ { skip_reason }\nfunction applyRecommendations(analysis, input, raw, meta) {\n  const out = JSON.parse(JSON.stringify(analysis || {}));\n  out.flags = out.flags || [];\n  const m = meta || {};\n  const ai = { step: 'ai_recommend', model: m.model || null, status: 'ok', rejected: [], checked_at: m.now || new Date().toISOString() };\n  const finish = (status, flag) => {\n    ai.status = status;\n    if (flag) out.flags.push(flag);\n    out.ai = ai;\n    if (!Array.isArray(out.recommendations)) out.recommendations = [];\n    if (out.executive_summary === undefined) out.executive_summary = null;\n    out.next_step = status === 'ok' || status === 'partial' ? 'human_review' : 'ai_suggestion';\n    return out;\n  };\n  const r = raw || {};\n  if (input && input.skip_reason) { ai.reason = input.skip_reason; return finish('skipped', { code: 'AI_SKIPPED', severity: 'info', message: 'ไม่ได้เรียก AI: ' + input.skip_reason }); }\n  if (r.skip_reason) { ai.reason = r.skip_reason; return finish('skipped', { code: 'AI_SKIPPED', severity: 'info', message: 'ไม่ได้เรียก AI: ' + r.skip_reason }); }\n  if (r.error) { ai.reason = String(r.error.message || r.error).slice(0, 300); return finish('failed', { code: 'AI_FAILED', severity: 'warn', message: 'เรียก AI ไม่สำเร็จ จึงยังไม่มีคำแนะนำ: ' + ai.reason }); }\n\n  let o = r.output !== undefined ? r.output : r.text;\n  if (typeof o === 'string') { try { o = JSON.parse(o.replace(/^```(?:json)?\\s*|\\s*```$/g, '')); } catch (e) { o = null; } }\n  if (!o || typeof o !== 'object' || Array.isArray(o)) { ai.reason = 'คำตอบไม่ใช่ JSON object'; return finish('rejected', { code: 'AI_OUTPUT_REJECTED', severity: 'warn', message: 'คำตอบ AI อ่านไม่ได้ (ไม่ใช่ JSON ตาม schema) จึงทิ้งทั้งหมด' }); }\n\n  const data = (input && input.ai_input) || {};\n  const allowed = allowedNumbers(data);\n  const L = RECOMMEND_LIMITS;\n  const str = v => (typeof v === 'string' ? v.trim() : '');\n\n  // executive summary\n  const summary = str(o.executive_summary);\n  if (!summary) ai.rejected.push({ part: 'executive_summary', reasons: ['ว่างหรือไม่ใช่ข้อความ'] });\n  else if (summary.length > L.max_summary_chars) ai.rejected.push({ part: 'executive_summary', reasons: ['ยาวเกิน ' + L.max_summary_chars + ' ตัวอักษร'] });\n  else { const bad = unknownNumbers(summary, allowed); if (bad.length) ai.rejected.push({ part: 'executive_summary', reasons: ['ตัวเลขไม่มีในข้อมูล: ' + bad.join(', ')], text: summary }); else out.executive_summary = summary; }\n\n  // recommendations\n  const ids = {\n    campaign: new Set((data.campaigns || []).map(c => String(c.id))),\n    keyword: new Set([...((data.keywords && data.keywords.top) || []), ...((data.keywords && data.keywords.wasted) || [])].map(k => String(k.id))),\n    search_term: new Set(((data.search_terms && data.search_terms.wasted) || []).map(s => String(s.search_term))),\n    platform: new Set((data.platforms || []).map(String)),\n    account: null\n  };\n  const recs = Array.isArray(o.recommendations) ? o.recommendations : [];\n  if (!Array.isArray(o.recommendations)) ai.rejected.push({ part: 'recommendations', reasons: ['ไม่ใช่ array'] });\n  const kept = [];\n  recs.forEach((rec, i) => {\n    const reasons = [];\n    if (!rec || typeof rec !== 'object') { ai.rejected.push({ part: 'recommendations[' + i + ']', reasons: ['ไม่ใช่ object'] }); return; }\n    if (kept.length >= L.max_recommendations) reasons.push('เกิน ' + L.max_recommendations + ' ข้อ');\n    if (!['high', 'medium', 'low'].includes(rec.priority)) reasons.push('priority ต้องเป็น high | medium | low');\n    const title = str(rec.title), action = str(rec.action), why = str(rec.why);\n    if (!title || !action || !why) reasons.push('ต้องมี title, action, why');\n    if ([title, action, why].some(t => t.length > L.max_text_chars)) reasons.push('ข้อความยาวเกิน ' + L.max_text_chars + ' ตัวอักษร');\n    const t = rec.target || {};\n    if (!Object.prototype.hasOwnProperty.call(ids, t.type)) reasons.push('target.type ไม่รู้จัก: ' + t.type);\n    else if (ids[t.type] && !ids[t.type].has(String(t.id))) reasons.push(t.type + ' \"' + t.id + '\" ไม่มีในข้อมูล');\n    const ev = Array.isArray(rec.evidence) ? rec.evidence : [];\n    if (!ev.length || ev.length > L.max_evidence) reasons.push('evidence ต้องมี 1–' + L.max_evidence + ' ข้อ');\n    for (const e of ev) {\n      if (!e || !str(e.metric) || typeof e.value !== 'number' || !isFinite(e.value)) { reasons.push('evidence ต้องเป็น { metric, value: number }'); break; }\n      if (!allowed.has(Math.round(e.value * 100) / 100)) reasons.push('evidence ' + e.metric + ' = ' + e.value + ' ไม่มีในข้อมูล');\n    }\n    const bad = [title, action, why].flatMap(x => unknownNumbers(x, allowed));\n    if (bad.length) reasons.push('ตัวเลขในข้อความไม่มีในข้อมูล: ' + [...new Set(bad)].join(', '));\n    if (reasons.length) { ai.rejected.push({ part: 'recommendations[' + i + ']', title: title || null, reasons }); return; }\n    kept.push({ priority: rec.priority, title, action, why, target: { type: t.type, id: t.type === 'account' ? null : String(t.id), name: str(t.name) || null }, evidence: ev.map(e => ({ metric: str(e.metric), value: e.value })), source: 'ai' });\n  });\n  const order = { high: 0, medium: 1, low: 2 };\n  out.recommendations = kept.sort((a, b) => order[a.priority] - order[b.priority]);\n\n  if (!kept.length && out.executive_summary === null) return finish('rejected', { code: 'AI_OUTPUT_REJECTED', severity: 'warn', message: 'คำตอบ AI ไม่ผ่านการตรวจทั้งหมด (ดู ai.rejected) จึงไม่มีคำแนะนำ' });\n  if (ai.rejected.length) return finish('partial', { code: 'AI_OUTPUT_PARTIAL', severity: 'info', message: 'ทิ้งคำตอบ AI ' + ai.rejected.length + ' ส่วนที่ไม่ผ่านการตรวจ (ดู ai.rejected)' });\n  return finish('ok');\n}\n\n\nconst analysis = $('Analyze TikTok Ad Performance').first().json;\nconst input = $('Build AI Input (TikTok)').first().json;\nreturn [{ json: applyRecommendations(analysis, input, $input.first().json, { model: 'gpt-6.1-sol', now: $now.toISO() }) }];"
+      },
+      "id": "6e5764db-6675-267a-fef3-c96008856277",
+      "name": "Check AI Output (TikTok)",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        4740,
+        160
+      ]
+    },
+    {
+      "parameters": {
+        "content": "## AI Recommend (อ่านอย่างเดียว)\nAI เขียน **executive summary + คำแนะนำ 3–5 ข้อ** จากผลวิเคราะห์ · ไม่มี tool · ไม่สร้าง proposal · ไม่แตะ Ads\n`Check AI Output` ทิ้งข้อที่มีตัวเลขไม่อยู่ในข้อมูล/อ้าง id ที่ไม่มี (บันทึกที่ `ai.rejected`) · AI ล้มเหลว → ยังบันทึก analysis พร้อม flag `AI_FAILED`\nปิดได้ที่ `enable_ai_recommend` · ผูก credential OpenAI ที่ node โมเดล · prompt: `prompts/ad-recommend.md`",
+        "width": 1010,
+        "height": 740,
+        "color": 6
+      },
+      "id": "534a4224-c905-031f-b979-26ecc5b51871",
+      "name": "Note AI Recommend (TikTok)",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        3930,
+        10
+      ]
+    },
+    {
+      "parameters": {
+        "content": "กดรันเองตอนทดสอบ",
+        "width": 190,
+        "height": 130,
+        "color": 4
+      },
+      "id": "989cd1ab-4fc3-ccc5-5761-e4088fb5f815",
+      "name": "Label: Manual Run",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        -45,
+        82
+      ]
+    },
+    {
+      "parameters": {
+        "content": "รันอัตโนมัติทุกวัน 15:00 เวลาไทย",
+        "width": 190,
+        "height": 130,
+        "color": 4
+      },
+      "id": "5463d402-534c-8e11-b7ab-125e72a6e6bd",
+      "name": "Label: Daily 15:00 Bangkok",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        -45,
+        564
+      ]
+    },
+    {
+      "parameters": {
+        "content": "ตั้งค่า TikTok: advertiser_id, API (Sandbox), timezone, metric, จำนวนวัน, เปิด/ปิด AI",
+        "width": 190,
+        "height": 130,
+        "color": 4
+      },
+      "id": "9fb58764-9c00-56a9-5523-9f9cedff7929",
+      "name": "Label: Pipeline Config",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        175,
+        464
+      ]
+    },
+    {
+      "parameters": {
+        "content": "ตรวจ advertiser_id แล้วคิดช่วงปัจจุบันและช่วงก่อนหน้า (ช่วงละไม่เกิน 30 วัน)",
+        "width": 190,
+        "height": 130,
+        "color": 4
+      },
+      "id": "99df1190-bdf1-0b9b-faeb-9e54a3b32e40",
+      "name": "Label: Run Context",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        395,
+        464
+      ]
+    },
+    {
+      "parameters": {
+        "content": "enable_tiktok = true → ดึง TikTok · false → จบ",
+        "width": 190,
+        "height": 130,
+        "color": 5
+      },
+      "id": "08e33fbd-4060-a245-37ab-08a114144442",
+      "name": "Label: TikTok Enabled?",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        615,
+        464
+      ]
+    },
+    {
+      "parameters": {
+        "content": "อ่านข้อมูลบัญชีโฆษณา · อ่านอย่างเดียว",
+        "width": 190,
+        "height": 130,
+        "color": 5
+      },
+      "id": "beddb454-c3b1-d55e-5a6c-d896c4864e84",
+      "name": "Label: Fetch TikTok Advertiser",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        835,
+        264
+      ]
+    },
+    {
+      "parameters": {
+        "content": "อ่านรายการแคมเปญ (งบ, สถานะ) · อ่านอย่างเดียว",
+        "width": 190,
+        "height": 130,
+        "color": 5
+      },
+      "id": "efa80179-6338-59cf-fb95-202d1818f0f4",
+      "name": "Label: Fetch TikTok Campaigns",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        1055,
+        264
+      ]
+    },
+    {
+      "parameters": {
+        "content": "อ่านรายการ ad group (งบ, สถานะ) · อ่านอย่างเดียว",
+        "width": 190,
+        "height": 130,
+        "color": 5
+      },
+      "id": "9417cc6c-7f91-f4c2-b314-723d623102bd",
+      "name": "Label: Fetch TikTok Ad Groups",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        1275,
+        264
+      ]
+    },
+    {
+      "parameters": {
+        "content": "อ่านรายงานรายวันช่วงปัจจุบัน · อ่านอย่างเดียว",
+        "width": 190,
+        "height": 90,
+        "color": 5
+      },
+      "id": "95d1dfd5-6919-e6fd-5f59-52e9d987b9bd",
+      "name": "Label: Fetch TikTok Current Report",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        1495,
+        264
+      ]
+    },
+    {
+      "parameters": {
+        "content": "อ่านรายงานช่วงก่อนหน้า (ไว้เทียบ) · อ่านอย่างเดียว",
+        "width": 190,
+        "height": 90,
+        "color": 5
+      },
+      "id": "9cbc87dd-e103-0fd9-b528-47cdccaa8b90",
+      "name": "Label: Fetch TikTok Previous Report",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        1715,
+        264
+      ]
+    },
+    {
+      "parameters": {
+        "content": "รวมทุกหน้า ตรวจ error แล้วต่อเป็นแถวรายวันของ ad group",
+        "width": 190,
+        "height": 90,
+        "color": 5
+      },
+      "id": "5d5cdcf2-4ae8-92fb-86e3-e8586b7b6000",
+      "name": "Label: Build TikTok Data",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        1935,
+        264
+      ]
+    },
+    {
+      "parameters": {
+        "content": "ไม่มี error → ส่งเข้า Smartboss · มี error → บันทึกว่าล้มเหลว",
+        "width": 190,
+        "height": 90,
+        "color": 5
+      },
+      "id": "1e970682-e05f-4521-a58a-bfc3327818aa",
+      "name": "Label: TikTok API Data Valid?",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        2155,
+        264
+      ]
+    },
+    {
+      "parameters": {
+        "content": "แบ่งแถวเป็นก้อนละ 5,000",
+        "width": 190,
+        "height": 130,
+        "color": 5
+      },
+      "id": "856a1796-a10d-d497-4a72-6cf4e99d96c4",
+      "name": "Label: Build TikTok Ingest Batches",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        2375,
+        184
+      ]
+    },
+    {
+      "parameters": {
+        "content": "สรุปว่า sync ล้มเหลว พร้อม error จาก TikTok",
+        "width": 190,
+        "height": 130,
+        "color": 5
+      },
+      "id": "644d5001-b8d1-ca99-d707-ae725f49f032",
+      "name": "Label: Build TikTok Failed Sync Result",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        2375,
+        524
+      ]
+    },
+    {
+      "parameters": {
+        "content": "ส่งแถวเข้า Smartboss (/ingest/tiktok/adgroups) · endpoint ยังเป็นร่าง",
+        "width": 190,
+        "height": 130,
+        "color": 5
+      },
+      "id": "06f4305b-d789-381c-e4df-f67aff226560",
+      "name": "Label: Send TikTok Rows To Smartboss",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        2595,
+        184
+      ]
+    },
+    {
+      "parameters": {
+        "content": "สรุปผลการส่ง: สำเร็จ/ล้มเหลว, จำนวนแถว",
+        "width": 190,
+        "height": 130,
+        "color": 5
+      },
+      "id": "9b9930a2-83cc-485c-2cad-1595c9346aec",
+      "name": "Label: Build TikTok Sync Result",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        2815,
+        184
+      ]
+    },
+    {
+      "parameters": {
+        "content": "แจ้งผล sync ให้ Smartboss (/ingest/complete)",
+        "width": 190,
+        "height": 130,
+        "color": 5
+      },
+      "id": "a9057f59-b1c1-4c94-bb26-269ce4d7cc5e",
+      "name": "Label: Complete TikTok Sync",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        3035,
+        304
+      ]
+    },
+    {
+      "parameters": {
+        "content": "รวม error ทั้งหมด ตัดสินว่ารอบนี้สำเร็จไหม",
+        "width": 190,
+        "height": 130,
+        "color": 5
+      },
+      "id": "b356794f-15d4-bfba-2caa-cbdd10782cb7",
+      "name": "Label: Evaluate TikTok Sync",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        3255,
+        304
+      ]
+    },
+    {
+      "parameters": {
+        "content": "สำเร็จ → วิเคราะห์ต่อ · ล้มเหลว → จบ",
+        "width": 190,
+        "height": 130,
+        "color": 5
+      },
+      "id": "fb6a3106-1e56-4112-cfda-f3be4cd81d1e",
+      "name": "Label: TikTok Sync Succeeded?",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        3475,
+        304
+      ]
+    },
+    {
+      "parameters": {
+        "content": "รวม ad group เป็นแคมเปญ แล้ววิเคราะห์ด้วยกฎ ไม่ใช้ AI",
+        "width": 190,
+        "height": 130,
+        "color": 5
+      },
+      "id": "c6912917-6ce9-388d-e91c-bc51ed00ceb2",
+      "name": "Label: Analyze TikTok Ad Performance",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        3695,
+        304
+      ]
+    },
+    {
+      "parameters": {
+        "content": "บันทึกผลวิเคราะห์ + คำแนะนำ AI ที่ Smartboss (/analyses)",
+        "width": 190,
+        "height": 130,
+        "color": 5
+      },
+      "id": "08d47d41-ef74-9127-3c6b-b9caeb6af511",
+      "name": "Label: Save TikTok Analysis",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        4919,
+        304
+      ]
+    },
+    {
+      "parameters": {
+        "content": "เตรียมข้อมูลให้ AI ด้วยโค้ด: ตัดให้สั้น, แปลงเป็น %, บอกหน่วย ฿",
+        "width": 190,
+        "height": 130,
+        "color": 6
+      },
+      "id": "cef17b77-72d8-dc51-0f37-82fa7b403170",
+      "name": "Label: Build AI Input (TikTok)",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        3919,
+        304
+      ]
+    },
+    {
+      "parameters": {
+        "content": "มีข้อมูลพอ → เรียก AI · ไม่งั้นข้าม (AI_SKIPPED)",
+        "width": 190,
+        "height": 130,
+        "color": 6
+      },
+      "id": "3e254360-0d33-e831-6074-12b80767a601",
+      "name": "Label: Use AI Recommend? (TikTok)",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        4143,
+        304
+      ]
+    },
+    {
+      "parameters": {
+        "content": "โมเดล OpenAI · ผูก credential ที่นี่ · ห้ามตั้ง temperature",
+        "width": 184,
+        "height": 130,
+        "color": 6
+      },
+      "id": "9534fb9d-a89b-60e1-d9a8-5c6a3e034cff",
+      "name": "Label: OpenAI Model (Recommend TikTok)",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        4288,
+        584
+      ]
+    },
+    {
+      "parameters": {
+        "content": "AI เขียนสรุป + คำแนะนำ 3–5 ข้อ · ไม่มี tool ไม่แตะ Ads",
+        "width": 190,
+        "height": 130,
+        "color": 6
+      },
+      "id": "8585fcdc-3827-5fcb-57c1-a0bd8e52b38a",
+      "name": "Label: AI Recommend (TikTok)",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        4447,
+        304
+      ]
+    },
+    {
+      "parameters": {
+        "content": "บังคับให้ AI ตอบ JSON ตาม schema",
+        "width": 184,
+        "height": 130,
+        "color": 6
+      },
+      "id": "5731030e-156d-3802-720a-119745d2c03e",
+      "name": "Label: Recommend JSON Schema (TikTok)",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        4488,
+        584
+      ]
+    },
+    {
+      "parameters": {
+        "content": "ตรวจคำตอบ AI: ตัวเลข/id ต้องมีในข้อมูลจริง ไม่ผ่าน = ทิ้ง",
+        "width": 190,
+        "height": 130,
+        "color": 6
+      },
+      "id": "beb37b48-d9cd-48be-a930-542249211e8e",
+      "name": "Label: Check AI Output (TikTok)",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        4695,
+        304
+      ]
     }
   ],
   "connections": {
@@ -811,7 +1373,7 @@
         ]
       ]
     },
-    "Daily 06:00": {
+    "Daily 15:00 Bangkok": {
       "main": [
         [
           {
@@ -1020,8 +1582,81 @@
       "main": [
         [
           {
+            "node": "Build AI Input (TikTok)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Build AI Input (TikTok)": {
+      "main": [
+        [
+          {
+            "node": "Use AI Recommend? (TikTok)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Use AI Recommend? (TikTok)": {
+      "main": [
+        [
+          {
+            "node": "AI Recommend (TikTok)",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Check AI Output (TikTok)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "AI Recommend (TikTok)": {
+      "main": [
+        [
+          {
+            "node": "Check AI Output (TikTok)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Check AI Output (TikTok)": {
+      "main": [
+        [
+          {
             "node": "Save TikTok Analysis",
             "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "OpenAI Model (Recommend TikTok)": {
+      "ai_languageModel": [
+        [
+          {
+            "node": "AI Recommend (TikTok)",
+            "type": "ai_languageModel",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Recommend JSON Schema (TikTok)": {
+      "ai_outputParser": [
+        [
+          {
+            "node": "AI Recommend (TikTok)",
+            "type": "ai_outputParser",
             "index": 0
           }
         ]
@@ -1030,7 +1665,8 @@
   },
   "active": false,
   "settings": {
-    "executionOrder": "v1"
+    "executionOrder": "v1",
+    "timezone": "Asia/Bangkok"
   },
   "pinData": {},
   "meta": {

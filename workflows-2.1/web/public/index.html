@@ -1,0 +1,128 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light dark">
+<title>Smartboss Ads · workflows 2.1</title>
+<link rel="stylesheet" href="/style.css">
+</head>
+<body>
+<div class="app">
+  <aside class="side">
+    <div class="brand"><span class="logo" aria-hidden="true">S</span><span>Smartboss Ads</span><span class="tag">2.1</span></div>
+    <nav aria-label="เมนูหลัก" id="nav">
+      <button type="button" data-tab="overview" aria-current="page"><span class="ico" aria-hidden="true">◎</span><span>ภาพรวม</span></button>
+      <button type="button" data-tab="data"><span class="ico" aria-hidden="true">▤</span><span>ข้อมูลโฆษณา</span></button>
+      <button type="button" data-tab="compare"><span class="ico" aria-hidden="true">⇅</span><span>เปรียบเทียบ</span><span class="badge" id="alertBadge" hidden></span></button>
+      <button type="button" data-tab="proposals"><span class="ico" aria-hidden="true">✓</span><span>คำขอปรับ</span><span class="badge" id="pendingBadge" hidden></span></button>
+      <button type="button" data-tab="chat"><span class="ico" aria-hidden="true">💬</span><span>แชท Ads Agent</span></button>
+      <button type="button" data-tab="summaries"><span class="ico" aria-hidden="true">✎</span><span>บทสรุปจาก AI</span></button>
+      <button type="button" data-tab="log"><span class="ico" aria-hidden="true">≡</span><span>Log API / Webhook</span></button>
+      <button type="button" data-tab="settings"><span class="ico" aria-hidden="true">⚙</span><span>ตั้งค่า</span></button>
+    </nav>
+    <div class="conn" id="conn" role="status">กำลังโหลด…</div>
+  </aside>
+
+  <main>
+    <section id="tab-overview" class="view" aria-labelledby="h-overview">
+      <header class="page-head"><h1 id="h-overview">ภาพรวม</h1><p>สถานะการเชื่อมต่อกับ n8n และข้อมูลที่ส่งเข้ามา</p></header>
+      <div id="overviewBody"></div>
+    </section>
+
+    <section id="tab-data" class="view" aria-labelledby="h-data" hidden>
+      <header class="page-head"><h1 id="h-data">ข้อมูลโฆษณา</h1><p id="periodLabel"></p></header>
+      <!-- แถบควบคุมแถวเดียว ติดบนจอตอนเลื่อน: ช่วงเวลา · แพลตฟอร์ม · ขอบเขต (แคมเปญ/กลุ่ม) · ค้นหา · ตัวกรองแถว -->
+      <div class="controlbar-wrap">
+        <form class="controlbar" id="dataFilters" role="search" aria-label="เลือกช่วงเวลาและกรองข้อมูลโฆษณา" autocomplete="off">
+          <div class="cb-row">
+            <div class="seg" id="periodSeg" role="group" aria-label="ช่วงเวลา">
+              <button type="button" data-days="7" aria-pressed="true">7 วัน</button><button type="button" data-days="30" aria-pressed="false">30 วัน</button><button type="button" data-days="90" aria-pressed="false">90 วัน</button>
+            </div>
+            <label class="field"><span class="sr">แพลตฟอร์ม</span><select id="platformSel" name="platform"><option value="google">Google Ads</option><option value="meta">Meta</option><option value="tiktok">TikTok</option></select></label>
+            <span class="cb-sep" aria-hidden="true"></span>
+            <label class="field"><span class="sr">แคมเปญ</span><select name="campaign_id"><option value="">ทุกแคมเปญ</option></select></label>
+            <label class="field" data-only="google"><span class="sr">กลุ่มโฆษณา</span><select name="ad_group_id"><option value="">ทุกกลุ่มโฆษณา</option></select></label>
+            <label class="field search"><span class="sr">ค้นหาชื่อหรือ id</span><input name="q" type="search" placeholder="ค้นหาชื่อ / id / คีย์เวิร์ด"></label>
+          </div>
+          <div class="cb-row secondary">
+            <span class="cb-label" aria-hidden="true">กรองแถว</span>
+            <label class="field"><span class="sr">สถานะ</span><select name="status"><option value="">ทุกสถานะ</option></select></label>
+            <label class="field"><span class="sr">Conversion</span><select name="conv"><option value="">conversion: ทั้งหมด</option><option value="with">มี conversion</option><option value="without">ไม่มี conversion</option></select></label>
+            <label class="field" data-only="google"><span class="sr">Match type</span><select name="match_type"><option value="">match: ทั้งหมด</option></select></label>
+            <ul class="chips" id="filterChips" aria-label="ตัวกรองที่ใช้อยู่"></ul>
+            <button type="reset" class="btn ghost" id="filterReset" hidden>ล้างทั้งหมด</button>
+          </div>
+        </form>
+      </div>
+      <p class="filter-line" id="filterLine"></p>
+      <p class="sr" id="sortStatus" role="status"></p>
+      <div id="dataBody"></div>
+    </section>
+
+    <section id="tab-compare" class="view" aria-labelledby="h-compare" hidden>
+      <header class="page-head"><h1 id="h-compare">เปรียบเทียบ</h1><p id="compareLine">ยอดของวันล่าสุด เทียบกับค่าเฉลี่ยต่อวันของช่วงที่เลือก</p></header>
+      <div class="toolbar">
+        <label class="field"><span class="sr">แพลตฟอร์ม</span><select id="cmpPlatform"><option value="google">Google Ads</option><option value="meta">Meta</option><option value="tiktok">TikTok</option></select></label>
+        <div class="seg" id="cmpWindow" role="group" aria-label="เทียบกับช่วง"><button type="button" data-w="7" aria-pressed="true">7 วัน</button><button type="button" data-w="14" aria-pressed="false">14 วัน</button><button type="button" data-w="30" aria-pressed="false">30 วัน</button></div>
+      </div>
+      <div id="compareBody"></div>
+    </section>
+
+    <section id="tab-proposals" class="view" aria-labelledby="h-proposals" hidden>
+      <header class="page-head"><h1 id="h-proposals">คำขอปรับ</h1><p>การ์ดที่ AI หรือคนในแชทสร้าง กดอนุมัติแล้ว mock จะส่ง webhook ไป n8n</p></header>
+      <div class="toolbar"><div class="seg" id="propFilter" role="group" aria-label="กรองตามสถานะ">
+        <button type="button" data-f="" aria-pressed="true">ทั้งหมด</button><button type="button" data-f="pending" aria-pressed="false">รออนุมัติ</button><button type="button" data-f="approved,executing" aria-pressed="false">กำลังยิง</button><button type="button" data-f="applied,simulated" aria-pressed="false">สำเร็จ/จำลอง</button><button type="button" data-f="failed,stale" aria-pressed="false">ล้มเหลว/stale</button><button type="button" data-f="rejected,expired" aria-pressed="false">ปฏิเสธ/หมดอายุ</button>
+      </div></div>
+      <div class="toolbar prop-filters" role="search" aria-label="กรองคำขอปรับ">
+        <div class="seg" id="propLevel" role="group" aria-label="กรองตามระดับ"><button type="button" data-l="" aria-pressed="true">ทุกระดับ</button><button type="button" data-l="campaign" aria-pressed="false">🗂 แคมเปญ</button><button type="button" data-l="ad_group" aria-pressed="false">📁 กลุ่มโฆษณา</button><button type="button" data-l="keyword" aria-pressed="false">🔑 คีย์เวิร์ด</button><button type="button" data-l="ad" aria-pressed="false">📰 โฆษณา</button></div>
+        <label class="field"><span class="sr">แคมเปญ</span><select id="propCampaign"><option value="">ทุกแคมเปญ</option></select></label>
+        <label class="field"><span class="sr">เรียงตาม</span><select id="propSort"><option value="new">ใหม่สุดก่อน</option><option value="score">คะแนนสูงสุดก่อน</option><option value="risk">ความเสี่ยงสูงก่อน</option><option value="expiry">ใกล้หมดอายุก่อน</option></select></label>
+        <label class="field search"><span class="sr">ค้นหาคำขอ</span><input id="propSearch" type="search" placeholder="ค้นหาคีย์เวิร์ด / แคมเปญ / รหัสคำขอ"></label>
+        <button type="button" class="btn ghost" id="propReset" hidden>ล้างตัวกรอง</button>
+        <span id="propCount" class="small muted" aria-live="polite"></span>
+      </div>
+      <div id="propList" class="cards"></div>
+    </section>
+
+    <section id="tab-proposal" class="view" aria-labelledby="h-proposal" hidden>
+      <header class="page-head prop-head"><p><a href="#proposals" class="btn back">← คำขอปรับทั้งหมด</a></p><p id="proposalEyebrow" class="eyebrow-row"></p><h1 id="h-proposal">รายละเอียดคำขอ</h1><p id="proposalLine"></p></header>
+      <div id="proposalBody"></div>
+    </section>
+
+    <section id="tab-chat" class="view" aria-labelledby="h-chat" hidden>
+      <header class="page-head"><h1 id="h-chat">แชท 🤖 Ads Agent</h1><p id="memberLine"></p></header>
+      <div class="chat">
+        <div class="chat-body" id="chatBody" tabindex="0" role="log" aria-label="ข้อความในกลุ่ม"></div>
+        <div class="typing" id="typing" hidden>Ads Agent กำลังพิมพ์…</div>
+        <div class="reply-hint" id="replyHint"></div>
+        <form class="chat-input" id="chatForm">
+          <label class="select"><span class="sr">ส่งในนาม</span><select id="chatUser"></select></label>
+          <label class="grow"><span class="sr">ข้อความ</span><input id="chatText" placeholder="พิมพ์สั่งบอท เช่น สรุปยอดเมื่อวาน" autocomplete="off"></label>
+          <button type="submit" class="btn primary">ส่ง</button>
+        </form>
+      </div>
+    </section>
+
+    <section id="tab-summaries" class="view" aria-labelledby="h-summaries" hidden>
+      <header class="page-head"><h1 id="h-summaries">บทสรุปจาก AI</h1><p>สิ่งที่ n8n ส่งมาที่ POST /summaries</p></header>
+      <div id="sumList" class="cards"></div>
+    </section>
+
+    <section id="tab-log" class="view" aria-labelledby="h-log" hidden>
+      <header class="page-head"><h1 id="h-log">Log API / Webhook</h1><p>ทุกคำขอที่ n8n เรียก และ webhook ที่ mock ส่งกลับไป</p></header>
+      <div class="toolbar"><div class="seg" id="logSeg" role="group" aria-label="ชนิด log"><button type="button" data-l="api" aria-pressed="true">API ที่ n8n เรียก</button><button type="button" data-l="wh" aria-pressed="false">Webhook ที่ส่งไป n8n</button></div></div>
+      <div id="logBody"></div>
+    </section>
+
+    <section id="tab-settings" class="view" aria-labelledby="h-settings" hidden>
+      <header class="page-head"><h1 id="h-settings">ตั้งค่า</h1><p>การเชื่อมต่อ สมาชิกกลุ่ม นโยบาย และฐานข้อมูล</p></header>
+      <div id="settingsBody"></div>
+    </section>
+  </main>
+</div>
+<dialog id="dlg" aria-labelledby="dlgTitle"><form method="dialog" id="dlgForm"></form></dialog>
+<div id="toast" class="toast" role="status" aria-live="polite" hidden></div>
+<script src="/app.js"></script>
+</body>
+</html>

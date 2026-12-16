@@ -62,6 +62,7 @@ function tx(fn) { db.exec('BEGIN'); try { const r = fn(); db.exec('COMMIT'); ret
 
 function defaultSettings() {
   return {
+    compare: defaultCompare(),
     kpi: { ctr_min: 0.03, cpa_warn_ratio: 1.3, budget_lost_is_max: 0.10, rank_lost_is_max: 0.20, wasted_min_clicks: 10, wasted_min_cost: 300 },
     goal: { target_cpa: 0, target_roas: 0, business_context: '' },
     rules: [
@@ -189,7 +190,10 @@ function ingestComplete(body) {
   const id = 'RUN-' + Date.now() + '-' + crypto.randomBytes(2).toString('hex');
   S('INSERT INTO ingest_runs (id, platform, customer_id, date_from, date_to, status, error, rows_upserted, duration_ms, received_at) VALUES (?,?,?,?,?,?,?,?,?,?)')
     .run(id, body.platform || 'google', cleanId(body.customer_id || body.account_id || ''), body.from || null, body.to || null, status, body.error ? String(body.error) : null, numOrNull(body.rows_upserted), numOrNull(body.duration_ms), nowIso());
-  return ok({ run_id: id, status });
+  // ได้ข้อมูลใหม่ → เปรียบเทียบกับ 7/14/30 วันแล้วแจ้งเข้าแชท (แจ้งไม่ได้ก็ไม่ทำให้ ingest ล้ม)
+  let chatId = null;
+  try { chatId = notifyAfterIngest(body, status); } catch (e) { console.error('notify', e); }
+  return ok({ run_id: id, status, chat_message_id: chatId });
 }
 const runRow = r => ({ id: r.id, platform: r.platform, customer_id: r.customer_id, from: r.date_from, to: r.date_to, status: r.status, error: r.error, rows_upserted: r.rows_upserted, duration_ms: r.duration_ms, received_at: r.received_at });
 
@@ -354,7 +358,130 @@ function socialReport(platform, q) {
     return { id: last.entity_id, account_id: last.customer_id, campaign_id: last.campaign_id, campaign_name: last.campaign_name, name: last.name || last.campaign_name, status: last.status, daily_budget: last.daily_budget ?? null, ...sumMetrics(rs) };
   }).sort((a, b) => b.cost - a.cost);
   const items = itemsAll.filter(rowFilter(F, ['name', 'id', 'campaign_name']));
-  return { platform, period: { from, to }, coverage: coverage('social_daily', from, to, 'AND platform = ?', [platform]), scope: F.campaign_id ? 'campaign' : 'account', filters: F, options, totals: sumMetrics(rows), items, row_counts: { items: [items.length, itemsAll.length] } };
+  const last_sync = S('SELECT status, error, rows_upserted, date_from, date_to, received_at FROM ingest_runs WHERE platform = ? ORDER BY received_at DESC LIMIT 1').get(platform) || null;
+  return { platform, period: { from, to }, last_sync, coverage: coverage('social_daily', from, to, 'AND platform = ?', [platform]), scope: F.campaign_id ? 'campaign' : 'account', filters: F, options, totals: sumMetrics(rows), items, row_counts: { items: [items.length, itemsAll.length] } };
+}
+
+// ---------- เปรียบเทียบ (แทนการวิเคราะห์) ----------
+// วันฐาน (วันล่าสุดที่มีข้อมูล หรือ ?date=) เทียบกับค่าเฉลี่ยต่อวันของ 7 / 14 / 30 วันก่อนหน้า (ไม่รวมวันฐาน)
+// ค่าเฉลี่ยหารด้วยจำนวนวันที่มีข้อมูลจริง ไม่ใช่จำนวนวันในช่วง (วันที่ยังไม่ได้ดึงจะไม่ดึงค่าเฉลี่ยลง)
+// อัตราส่วน (CTR, CPC, CPA, ROAS) คิดจากผลรวมของช่วง ไม่ใช่เฉลี่ยของอัตราส่วนรายวัน
+const CMP_METRICS = ['cost', 'impressions', 'clicks', 'conversions', 'conversions_value', 'ctr', 'cpc', 'cpa', 'roas'];
+const COUNT_METRICS = ['cost', 'impressions', 'clicks', 'conversions', 'conversions_value'];
+function defaultCompare() {
+  return {
+    windows: [7, 14, 30],
+    alert_window: 7,                // ใช้ช่วงไหนตัดสินว่าผิดปกติ
+    notify: 'every',                // every = แจ้งทุกครั้งที่มีข้อมูลใหม่ (mock) · important = แจ้งเฉพาะเมื่อมีเรื่องสำคัญ (Smartboss จริง) · off
+    min_cost: 100,                  // ยอดต่ำกว่านี้ไม่เตือน (กันเตือนจากตัวเลขเล็ก)
+    cost_up_pct: 50, cost_down_pct: 50, conv_drop_pct: 50, cpa_up_pct: 40, ctr_down_pct: 30,
+    min_baseline_conv: 1, min_impressions: 200
+  };
+}
+const compareSettings = () => ({ ...defaultCompare(), ...(settings().compare || {}) });
+function cmpSource(platform, customerId) {
+  const social = platform === 'meta' || platform === 'tiktok';
+  const table = social ? 'social_daily' : 'campaign_daily';
+  const where = [social ? 'platform = ?' : '1 = 1', customerId ? 'customer_id = ?' : '1 = 1'].join(' AND ');
+  const args = [...(social ? [platform] : []), ...(customerId ? [customerId] : [])];
+  const rows = (a, b) => S(`SELECT * FROM ${table} WHERE ${where} AND date BETWEEN ? AND ? ORDER BY date`).all(...args, a, b)
+    .map(r => ({ ...r, _id: social ? r.campaign_id || r.entity_id : r.campaign_id, _name: social ? r.campaign_name || r.name : r.name }));
+  const dates = S(`SELECT DISTINCT date FROM ${table} WHERE ${where} ORDER BY date DESC LIMIT 120`).all(...args).map(r => r.date);
+  return { rows, dates };
+}
+// ค่าเฉลี่ยต่อวันของช่วง baseline (ผลรวม ÷ วันที่มีข้อมูล) แล้วคิดอัตราส่วนจากผลรวม
+function dailyAvg(rows) {
+  const n = new Set(rows.map(r => r.date)).size;
+  const t = sumMetrics(rows);
+  if (!n) return { days_with_data: 0 };
+  const avg = Object.fromEntries(COUNT_METRICS.map(f => [f, round(t[f] / n, 2)]));
+  return { ...avg, ctr: t.ctr, cpc: t.cpc, cpa: t.cpa, cvr: t.cvr, roas: t.roas, days_with_data: n };
+}
+function changes(today, base) {
+  return Object.fromEntries(CMP_METRICS.map(f => [f, base.days_with_data && base[f] !== null && base[f] !== undefined && today[f] !== null ? pctChange(today[f] ?? 0, base[f]) : null]));
+}
+function cmpAlerts(scopeName, today, base, cs, entity) {
+  const out = [];
+  if (!base.days_with_data) return out;
+  const w = cs.alert_window, ch = changes(today, base);
+  const add = (level, rule, message, metric) => out.push({ level, rule, entity, name: scopeName, metric, today: today[metric], baseline: base[metric], change_pct: ch[metric], window: w, message });
+  const who = entity === 'account' ? 'ทั้งบัญชี' : `"${scopeName}"`;
+  if (base.cost >= cs.min_cost && today.cost === 0) add('bad', 'spend_stopped', `${who} ไม่มีค่าใช้จ่ายเลย (เฉลี่ย ${w} วัน ${fmtMoney(base.cost)}/วัน) อาจถูกหยุดหรืองบหมด`, 'cost');
+  else if (today.cost >= cs.min_cost && ch.cost !== null && ch.cost >= cs.cost_up_pct) add(ch.cost >= cs.cost_up_pct * 2 ? 'bad' : 'warn', 'cost_spike', `${who} ใช้เงิน ${fmtMoney(today.cost)} สูงกว่าเฉลี่ย ${w} วัน ${ch.cost}% (${fmtMoney(base.cost)}/วัน)`, 'cost');
+  else if (base.cost >= cs.min_cost && ch.cost !== null && ch.cost <= -cs.cost_down_pct) add('warn', 'cost_drop', `${who} ใช้เงิน ${fmtMoney(today.cost)} ต่ำกว่าเฉลี่ย ${w} วัน ${Math.abs(ch.cost)}%`, 'cost');
+  if (base.conversions >= cs.min_baseline_conv && today.cost > 0 && ch.conversions !== null && ch.conversions <= -cs.conv_drop_pct)
+    add(today.conversions === 0 ? 'bad' : 'warn', 'conv_drop', `${who} ได้ ${round(today.conversions, 1)} conversion ลดลง ${Math.abs(ch.conversions)}% จากเฉลี่ย ${w} วัน (${round(base.conversions, 1)}/วัน)`, 'conversions');
+  if (today.cost >= cs.min_cost && today.cpa !== null && base.cpa !== null && ch.cpa >= cs.cpa_up_pct)
+    add('warn', 'cpa_up', `${who} CPA ${fmtMoney(today.cpa)} สูงกว่าเฉลี่ย ${w} วัน ${ch.cpa}% (${fmtMoney(base.cpa)})`, 'cpa');
+  if (today.impressions >= cs.min_impressions && base.ctr && ch.ctr !== null && ch.ctr <= -cs.ctr_down_pct)
+    add('warn', 'ctr_down', `${who} CTR ${round(today.ctr * 100, 2)}% ลดลง ${Math.abs(ch.ctr)}% จากเฉลี่ย ${w} วัน`, 'ctr');
+  return out;
+}
+function buildCompare(q) {
+  const cs = compareSettings();
+  const platform = ['google', 'meta', 'tiktok'].includes(q.platform) ? q.platform : 'google';
+  const customerId = cleanId(q.customer_id || '');
+  const src = cmpSource(platform, customerId);
+  const latest = src.dates[0] || null;
+  const date = /^\d{4}-\d{2}-\d{2}$/.test(q.date || '') ? q.date : latest;
+  const empty = { ok: true, platform, customer_id: customerId || null, date: null, latest_date: latest, available_dates: src.dates, windows: [], totals: null, campaigns: [], alerts: [], daily: [], settings: cs };
+  if (!date) return empty;
+  const maxW = Math.max(...cs.windows);
+  const all = src.rows(addDays(date, -maxW), date);
+  const todayRows = all.filter(r => r.date === date);
+  const today = sumMetrics(todayRows);
+  const windows = cs.windows.map(n => {
+    const from = addDays(date, -n), to = addDays(date, -1);
+    const base = dailyAvg(all.filter(r => r.date >= from && r.date <= to));
+    return { days: n, from, to, days_with_data: base.days_with_data, avg: base, change_pct: changes(today, base) };
+  });
+  const wantW = Number(q.window);
+  const alertW = windows.find(w => w.days === (cs.windows.includes(wantW) ? wantW : cs.alert_window)) || windows[0];
+  const csA = { ...cs, alert_window: alertW.days };
+  const alerts = cmpAlerts('ทั้งบัญชี', today, alertW.avg, csA, 'account');
+  // แคมเปญ: ทุกแคมเปญที่มียอดในวันฐานหรือในช่วง baseline ยาวสุด
+  const byCamp = groupBy(all, r => r._id);
+  const campaigns = [...byCamp].map(([id, rs]) => {
+    const last = rs[rs.length - 1];
+    const t = sumMetrics(rs.filter(r => r.date === date));
+    const ws = windows.map(w => { const b = dailyAvg(rs.filter(r => r.date >= w.from && r.date <= w.to)); return { days: w.days, avg: b, change_pct: changes(t, b) }; });
+    const aw = ws.find(w => w.days === alertW.days);
+    const al = cmpAlerts(last._name || id, t, aw.avg, csA, 'campaign').map(a => ({ ...a, campaign_id: id }));
+    alerts.push(...al);
+    return { campaign_id: id, name: last._name || id, status: last.status || null, today: t, windows: ws, alert_level: al.some(a => a.level === 'bad') ? 'bad' : al.length ? 'warn' : null };
+  }).sort((a, b) => b.today.cost - a.today.cost || b.windows.at(-1).avg.cost - a.windows.at(-1).avg.cost);
+  alerts.sort((a, b) => (a.level === 'bad' ? 0 : 1) - (b.level === 'bad' ? 0 : 1));
+  const daily = [...groupBy(all, r => r.date)].sort(([a], [b]) => a.localeCompare(b)).map(([d, rs]) => ({ date: d, ...sumMetrics(rs) }));
+  return { ...empty, date, totals: today, windows, campaigns, alerts, daily, alert_window: alertW.days };
+}
+
+// ข้อความแจ้งเตือนในแชทหลังได้ข้อมูลใหม่ · important = มีอย่างน้อย 1 เรื่องระดับ bad/warn
+const signedPct = v => v === null || v === undefined ? '-' : (v > 0 ? '+' : '') + v + '%';
+const PLATFORM_TH = { google: 'Google Ads', meta: 'Meta', tiktok: 'TikTok' };
+function compareMessage(c) {
+  const t = c.totals, w = c.windows;
+  const line = (label, f, val) => `${label} ${val} (${w.map(x => `${x.days}ว ${signedPct(x.change_pct[f])}`).join(' · ')})`;
+  const head = `📊 ข้อมูล ${PLATFORM_TH[c.platform]} ใหม่ · ${c.date}${c.customer_id ? ' · บัญชี ' + c.customer_id : ''}`;
+  const body = [
+    line('ค่าใช้จ่าย', 'cost', fmtMoney(t.cost)),
+    line('Conversions', 'conversions', round(t.conversions, 1)),
+    line('CPA', 'cpa', fmtMoney(t.cpa)),
+    line('คลิก', 'clicks', t.clicks.toLocaleString('en-US'))
+  ];
+  const tail = c.alerts.length
+    ? [`⚠️ เรื่องที่ควรดู ${c.alerts.length} ข้อ (เทียบเฉลี่ย ${c.alert_window} วัน)`, ...c.alerts.slice(0, 5).map(a => `${a.level === 'bad' ? '🔴' : '🟡'} ${a.message}`), ...(c.alerts.length > 5 ? [`…และอีก ${c.alerts.length - 5} ข้อ`] : [])]
+    : ['✅ ไม่มีอะไรผิดปกติ'];
+  return [head, 'เทียบค่าเฉลี่ยต่อวันของ 7 / 14 / 30 วันก่อนหน้า', ...body, '', ...tail, 'ดูรายละเอียดที่หน้า "เปรียบเทียบ"'].join('\n');
+}
+function notifyAfterIngest(body, status) {
+  const cs = compareSettings();
+  if (cs.notify === 'off') return null;
+  const platform = body.platform || 'google';
+  if (status === 'failed') return postMessage({ from: 'bot', kind: 'alert', text: `⚠️ ดึงข้อมูล ${PLATFORM_TH[platform] || platform} ไม่สำเร็จ${body.error ? ': ' + String(body.error).slice(0, 300) : ''}` }).message_id;
+  const c = buildCompare({ platform, customer_id: body.customer_id || body.account_id || '' });
+  if (!c.date) return null;
+  if (cs.notify === 'important' && !c.alerts.length) return null;
+  return postMessage({ from: 'bot', kind: 'compare', text: compareMessage(c) }).message_id;
 }
 
 function listAccounts() {
@@ -632,6 +759,16 @@ function send(res, status, body, type = 'application/json; charset=utf-8') {
   res.writeHead(status, { 'content-type': type, 'cache-control': 'no-store' });
   res.end(typeof body === 'string' || Buffer.isBuffer(body) ? body : JSON.stringify(body));
 }
+// สรุปเปรียบเทียบสำหรับป้ายเมนู: คิดใหม่เฉพาะเมื่อข้อมูลหรือตั้งค่าเปลี่ยน (ไม่ต้องคำนวณทุกครั้งที่หน้าเว็บ poll)
+let cmpBadgeCache = { key: null, val: null };
+function compareBadge(counts) {
+  const key = JSON.stringify([counts, compareSettings()]);
+  if (cmpBadgeCache.key !== key) {
+    const c = buildCompare({ platform: 'google' });
+    cmpBadgeCache = { key, val: { date: c.date, alerts: c.alerts.length, bad: c.alerts.filter(x => x.level === 'bad').length } };
+  }
+  return cmpBadgeCache.val;
+}
 let logCount = 0;
 function logRequest(e) {
   S('INSERT INTO api_log (at, method, path, status, ms, ip, request, response) VALUES (?,?,?,?,?,?,?,?)').run(e.at, e.method, e.path, e.status, e.ms, e.ip, e.request, e.response);
@@ -669,6 +806,7 @@ async function handleApi(req, url, rawBody) {
     if (kind === 'tiktok') return ingest('tiktok/adgroups', body);
   }
   if (M === 'GET' && p === '/report') return { status: 200, body: buildReport(q) };
+  if (M === 'GET' && p === '/compare') return { status: 200, body: buildCompare(q) };
   if (M === 'GET' && p === '/search-terms') return { status: 200, body: searchTerms(q) };
   if (M === 'GET' && p === '/settings') return ok({ ...settings() });
   if (M === 'POST' && p === '/summaries') {
@@ -771,6 +909,7 @@ async function handleUi(req, url, rawBody) {
       summary_count: S('SELECT COUNT(*) AS n FROM summaries').get().n,
       analysis_count: S('SELECT COUNT(*) AS n FROM analyses').get().n,
       latest_analysis: S('SELECT id, status, primary_kpi, period_from, period_to, created_at FROM analyses ORDER BY created_at DESC LIMIT 1').get() || null,
+      compare: compareBadge(counts),
       group: group(),
       messages: S('SELECT * FROM (SELECT * FROM messages ORDER BY seq DESC LIMIT 200) ORDER BY seq').all().map(msgRow),
       typing: Date.now() < typingUntil,
@@ -779,6 +918,7 @@ async function handleUi(req, url, rawBody) {
     });
   }
   if (M === 'GET' && p === '/report') return { status: 200, body: buildReport(q) };
+  if (M === 'GET' && p === '/compare') return { status: 200, body: buildCompare(q) };
   if (M === 'GET' && p === '/social') return ok({ meta: socialReport('meta', q), tiktok: socialReport('tiktok', q) });
   if (M === 'GET' && p === '/analyses') return listAnalyses(q);
   const um = p.match(/^\/analyses\/([^/]+)$/);
@@ -867,6 +1007,14 @@ const server = http.createServer(async (req, res) => {
       try { out = isApi ? await handleApi(req, url, raw) : await handleUi(req, url, raw); }
       catch (e) { console.error(e); out = fail(e.status || 500, e.message); }
       if (isApi) logRequest({ at: nowIso(), method: req.method, path: url.pathname.slice(PREFIX.length) + url.search, status: out.status, ms: Date.now() - t0, ip: req.socket.remoteAddress, request: clip(raw), response: clip(JSON.stringify(out.body)) });
+      // หน้าเว็บ poll ทุกไม่กี่วินาที: ถ้าเนื้อหาเหมือนเดิมตอบ 304 (ไม่ส่งข้อมูลซ้ำ)
+      if (isUi && req.method === 'GET' && out.status === 200) {
+        const json = JSON.stringify(out.body);
+        const etag = '"' + crypto.createHash('sha1').update(json).digest('base64url') + '"';
+        if (req.headers['if-none-match'] === etag) { res.writeHead(304, { etag, 'cache-control': 'no-cache' }); return res.end(); }
+        res.writeHead(200, { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-cache', etag });
+        return res.end(json);
+      }
       return send(res, out.status, out.body);
     }
     let file = url.pathname === '/' ? '/index.html' : url.pathname;

@@ -5,6 +5,8 @@
 const fs = require('fs');
 const path = require('path');
 const crypto = require('crypto');
+const { addAiRecommend, aiNames } = require('./lib/ai-recommend-nodes');
+const { TIKTOK, addLabels, aiLabels } = require('./lib/step1-node-notes');
 
 const ROOT = path.join(__dirname, '..');
 const OUT = path.join(ROOT, 'workflows', 'smartboss-ads-step1-tiktok-sync-analyze.json');
@@ -50,7 +52,7 @@ if (!today.isValid) throw new Error('tiktok_time_zone ไม่ถูกต้�
 const d = n => today.minus({ days: n }).toFormat('yyyy-MM-dd');
 return [{ json: { advertiser_id, time_zone: tz, sync_from: d(days), sync_to: d(1), analysis_from: d(days), analysis_to: d(1), compare_from: d(days * 2), compare_to: d(days + 1), analysis_days: days, started_at: $now.toISO() } }];` });
 node('TikTok Enabled?', 'n8n-nodes-base.if', 2.2, [660, 320], { conditions: { options: { caseSensitive: true, leftValue: '', typeValidation: 'loose', version: 2 }, conditions: [{ id: 'tte', leftValue: `={{ ${CFG}.enable_tiktok }}`, rightValue: true, operator: { type: 'boolean', operation: 'true', singleValue: true } }], combinator: 'and' }, options: {} });
-link('Manual Run', 'Pipeline Config'); link('Daily 06:00', 'Pipeline Config'); chain('Pipeline Config', 'Run Context', 'TikTok Enabled?');
+link('Manual Run', 'Pipeline Config'); link('Daily 15:00 Bangkok', 'Pipeline Config'); chain('Pipeline Config', 'Run Context', 'TikTok Enabled?');
 
 // ---------- TikTok Ads read-only API ----------
 function ttGet(name, pos, pathPart, query, paginated = false) {
@@ -112,7 +114,7 @@ node('Build TikTok Sync Result', 'n8n-nodes-base.code', 2, [2860, 40], { jsCode:
 const responses = $('Send TikTok Rows To Smartboss').all().map(i => i.json || {});
 const errors = responses.flatMap((r, i) => r.error || r.ok === false ? ['ส่ง batch ' + (i + 1) + ': ' + String(r.error?.message || r.error || r.message || JSON.stringify(r)).slice(0, 300)] : []);
 return [{ json: { platform: 'tiktok', account_id: d.account_id, from: d.from, to: d.to, status: errors.length ? 'failed' : 'success', error: errors.join(' | ') || undefined, rows_upserted: errors.length ? 0 : d.rows.length, duration_ms: Date.now() - Date.parse(d.started_at) } }];` }, { executeOnce: true });
-node('Build TikTok Failed Sync Result', 'n8n-nodes-base.code', 2, [2420, 260], { jsCode: `const d = $('Build TikTok Data').first().json;
+node('Build TikTok Failed Sync Result', 'n8n-nodes-base.code', 2, [2420, 380], { jsCode: `const d = $('Build TikTok Data').first().json;
 return [{ json: { platform: 'tiktok', account_id: d.account_id, from: d.from, to: d.to, status: 'failed', error: d.api_errors.join(' | '), rows_upserted: 0, duration_ms: Date.now() - Date.parse(d.started_at) } }];` }, { executeOnce: true });
 node('Complete TikTok Sync', 'n8n-nodes-base.httpRequest', 4.4, [3080, 160], { method: 'POST', url: `={{ ${CFG}.smartboss_base_url }}/api/agent/ads/ingest/complete`, ...SB, sendBody: true, specifyBody: 'json', jsonBody: '={{ JSON.stringify($json) }}', options: {} }, { ...SB_CRED, executeOnce: true, retryOnFail: true, maxTries: 3, waitBetweenTries: 1000, onError: 'continueRegularOutput' });
 node('Evaluate TikTok Sync', 'n8n-nodes-base.code', 2, [3300, 160], { jsCode: `const body = $('Build TikTok Sync Result').isExecuted ? $('Build TikTok Sync Result').first().json : $('Build TikTok Failed Sync Result').first().json;
@@ -126,7 +128,7 @@ chain('TikTok API Data Valid?', 'Build TikTok Ingest Batches', 'Send TikTok Rows
 link('TikTok API Data Valid?', 'Build TikTok Failed Sync Result', 1); link('Build TikTok Failed Sync Result', 'Complete TikTok Sync');
 chain('Complete TikTok Sync', 'Evaluate TikTok Sync', 'TikTok Sync Succeeded?');
 
-// ---------- analysis (rules only; no AI, proposals, or TikTok writes) ----------
+// ---------- analysis (rules) → AI Recommend (อ่านอย่างเดียว) → /analyses · ไม่มี proposal และไม่มีการเขียน TikTok Ads ----------
 node('Analyze TikTok Ad Performance', 'n8n-nodes-base.code', 2, [3740, 160], { jsCode: `// skill: ad-performance-report · ตัวเลขมาจาก TikTok Basic Report เท่านั้น
 // โค้ด analyzer ฝังจาก workflows/code/ad-performance-analyze.js ด้วย scripts/build-step1-tiktok-workflow.js
 ${analyzer}
@@ -161,14 +163,20 @@ link('TikTok Sync Succeeded?', 'Analyze TikTok Ad Performance', 0); chain('Analy
 // ---------- sticky notes ----------
 sticky('Note TikTok Config', [-40, -100], 840, 310, 4, '## ตั้งค่า TikTok (Step 1)\n- `enable_tiktok` เริ่มปิดไว้ · เปิดหลังผูก credential และตรวจบัญชี\n- `tiktok_advertiser_id` เป็นข้อความตัวเลข (ID ยาว ห้ามใช้ number)\n- เดโมใช้ TikTok Sandbox: `https://sandbox-ads.tiktok.com/open_api`\n- `tiktok_time_zone` ต้องตรงกับ timezone ของบัญชีโฆษณา\n- `sync_days` 1–30 · ช่วงก่อนหน้าดึงแยกอีก request\n- Schedule 15:00 เวลาไทย เพื่อรอข้อมูล D-1 ของ TikTok\n- ตั้ง metric ผลลัพธ์/มูลค่าให้ตรง conversion ของบัญชี');
 sticky('Note TikTok Sync', [840, -100], 3300, 220, 5, '## TikTok sync: อ่านอย่างเดียว → Smartboss\n`advertiser/info` → campaigns → ad groups → Basic Report 2 ช่วง → `/ingest/tiktok/adgroups` → `/ingest/complete`\nTikTok ตอบ HTTP 200 ได้แม้ API error จึงตรวจ `code = 0` ทุกหน้า · credential: `TikTok Business API` (Access-Token) + `Smartboss Ads API`\n`stat_time_day` จำกัด 30 วัน/request · spend/budget เป็นหน่วยเงินของบัญชี · TikTok ไม่มี keyword/search term');
-sticky('Note TikTok Analyze', [1540, 360], 1060, 300, 6, '## วิเคราะห์ตาม skill ad-performance-report\nใช้ metrics จาก Basic Report · รวมยอด ad group เป็น campaign แล้วคิด CPA/ROAS/CTR และเทียบช่วงก่อนหน้า\nไม่ใช้ AI · ไม่สร้าง proposal · ไม่มีการเขียน TikTok Ads · ผลบันทึกที่ `POST /analyses`\nโค้ด analyzer: `workflows/code/ad-performance-analyze.js`');
+sticky('Note TikTok Analyze', [1540, 360], 1060, 300, 6, '## วิเคราะห์ตาม skill ad-performance-report\nใช้ metrics จาก Basic Report · รวมยอด ad group เป็น campaign แล้วคิด CPA/ROAS/CTR และเทียบช่วงก่อนหน้า\nrules ไม่ใช้ AI · คำแนะนำ/สรุปทำในกล่อง AI Recommend ถัดไป · ไม่สร้าง proposal · ไม่มีการเขียน TikTok Ads · ผลบันทึกที่ `POST /analyses`\nโค้ด analyzer: `workflows/code/ad-performance-analyze.js`');
 sticky('Note TikTok Draft Contract', [2640, 360], 1320, 300, 2, '## ก่อนเปิดใช้งาน\nสัญญา TikTok Smartboss ยังเป็นร่าง: ต้องมี `POST /ingest/tiktok/adgroups` และรองรับ `platform/account_id` ใน `/ingest/complete` ตาม `docs/tiktok-ads-api-contract.md`\nถ้า Smartboss ยังไม่เปิด endpoint จะบันทึก sync failure และไม่สร้างผลวิเคราะห์\nรายงานใช้ `service_type=AUCTION` · ตรวจ field/metric กับ Sandbox ก่อน');
 
-const wf = { name: 'Smartboss Ads - Step 1 TikTok Sync + Analyze', nodes, connections, active: false, settings: { executionOrder: 'v1' }, pinData: {}, meta: { templateCredsSetupCompleted: false }, tags: [] };
+const wf = { name: 'Smartboss Ads - Step 1 TikTok Sync + Analyze', nodes, connections, active: false, settings: { executionOrder: 'v1', timezone: 'Asia/Bangkok' }, pinData: {}, meta: { templateCredsSetupCompleted: false }, tags: [] };
+addAiRecommend(wf, { analyze: 'Analyze TikTok Ad Performance', save: 'Save TikTok Analysis', cfg: 'Pipeline Config', suffix: ' (TikTok)', idSeed: 'step1-tiktok' });
+const labeled = [addLabels(wf, TIKTOK, { idSeed: 'step1-tiktok' }), addLabels(wf, aiLabels(aiNames(' (TikTok)')), { color: () => 6, idSeed: 'step1-tiktok' })];
+if (labeled.some(l => l.conflicts.length)) console.warn('ป้ายหาที่ว่างไม่ได้: ' + labeled.flatMap(l => l.conflicts).join(', '));
 fs.writeFileSync(OUT, JSON.stringify(wf, null, 2) + '\n');
 const inbound = {};
-for (const c of Object.values(connections)) for (const outs of c.main) for (const t of outs) inbound[t.node] = (inbound[t.node] || 0) + 1;
+for (const c of Object.values(connections)) for (const outs of Object.values(c).flat()) for (const t of outs || []) inbound[t.node] = (inbound[t.node] || 0) + 1;
+const names = new Set(wf.nodes.map(n => n.name));
+const dangling = [...Object.keys(connections), ...Object.values(connections).flatMap(c => Object.values(c).flat(2).map(t => t.node))].filter(n => !names.has(n));
+if (dangling.length) throw new Error('เส้นชี้ไป node ที่ไม่มีอยู่: ' + [...new Set(dangling)].join(', '));
 const tooMany = Object.entries(inbound).filter(([, n]) => n > 3);
 if (/\/campaign\/update|\/adgroup\/update|status\/update/.test(JSON.stringify(wf))) throw new Error('พบ endpoint เขียน TikTok Ads');
 if (tooMany.length) throw new Error('node รับเส้นเกิน 3: ' + tooMany.map(x => x[0]).join(', '));
-console.log(`wrote ${path.relative(ROOT, OUT)} · ${nodes.filter(n => !n.type.includes('sticky')).length} nodes`);
+console.log(`wrote ${path.relative(ROOT, OUT)} · ${wf.nodes.filter(n => !n.type.includes('sticky')).length} nodes`);

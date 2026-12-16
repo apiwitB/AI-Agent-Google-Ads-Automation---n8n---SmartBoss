@@ -1,0 +1,61 @@
+# workflows 2.1 — หน้าเว็บ Smartboss Ads (ข้อมูล / เปรียบเทียบ / แชท) + PostgreSQL
+# ใช้ n8n ตัวเดิม (D:\n8n) โดยต่อเข้า network n8n_default เพื่อให้เรียกกันด้วยชื่อ container
+#   เบราว์เซอร์ → เว็บ     : http://localhost:8091
+#   n8n → เว็บ (API)       : http://smartboss-web:8080   (ชื่อเฉพาะของ 2.1 · ไม่ชนกับ smartboss-mock รุ่น SQLite)
+#   n8n → Postgres         : host workflows21-postgres port 5432 db smartboss (ถ้า workflow จะอ่านตารางตรง)
+#   เครื่องนี้ → Postgres    : 127.0.0.1:5433 (DBeaver / psql)
+#   เว็บ → n8n (webhook)   : http://n8n:5678/webhook/smartboss-ads-2-1 (W4 Execute)
+# เริ่มด้วย .\start.ps1 (สร้าง .env + รหัส Postgres ให้ครั้งแรก และอ่าน SMARTBOSS_WEBHOOK_SECRET จาก D:\n8n\.env)
+name: workflows-2-1
+
+services:
+  postgres:
+    image: postgres:16-alpine
+    container_name: workflows21-postgres
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: smartboss
+      POSTGRES_USER: smartboss
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?ต้องตั้ง POSTGRES_PASSWORD ใน .env (รัน .\start.ps1 จะสร้างให้)}
+      TZ: Asia/Bangkok
+    ports:
+      - "127.0.0.1:5433:5432"   # เปิดเฉพาะเครื่องนี้
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U smartboss -d smartboss"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+    networks:
+      - default
+      - n8n
+
+  web:
+    build: ./web
+    container_name: workflows21-web
+    restart: unless-stopped
+    depends_on:
+      postgres:
+        condition: service_healthy
+    environment:
+      DATABASE_URL: postgres://smartboss:${POSTGRES_PASSWORD}@postgres:5432/smartboss
+      SMARTBOSS_WEBHOOK_SECRET: ${SMARTBOSS_WEBHOOK_SECRET:-}
+      N8N_WEBHOOK_URL: ${N8N_WEBHOOK_URL:-http://n8n:5678/webhook/smartboss-ads-2-1}
+      TZ: Asia/Bangkok
+    ports:
+      - "127.0.0.1:8091:8080"   # หน้าเว็บ http://localhost:8091 เปิดเฉพาะเครื่องนี้
+    networks:
+      default:
+      n8n:
+        aliases:
+          # ไม่ใช้ชื่อ smartboss-mock: ชนกับ container smartboss-mock รุ่น SQLite แล้ว DNS สุ่มส่งไปผิดตัว (token ไม่ตรง → 401)
+          - smartboss-web
+
+volumes:
+  pgdata:
+
+networks:
+  n8n:
+    external: true
+    name: n8n_default

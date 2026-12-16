@@ -304,3 +304,13 @@ td.n, th.n { text-align: end; }
 .nodata span { font-size: 12px; line-height: 1.4; text-align: center; color: var(--muted); background: var(--surface); padding: 2px 8px; border-radius: 6px; }
 .legend .nodata-swatch { background: repeating-linear-gradient(-45deg, color-mix(in srgb, var(--muted) 45%, transparent) 0 2px, transparent 0 4px); outline: 1px solid color-mix(in srgb, var(--muted) 45%, transparent); }
 svg.chart .dot { fill: var(--chart-conv); }
+
+/* ---------- เปรียบเทียบ ---------- */
+svg.chart .bar.sel { fill: var(--brand); }
+svg.chart .avg { stroke-width: 2; stroke-dasharray: 6 4; vector-effect: non-scaling-stroke; }
+.avg0 { stroke: var(--bad); --sw: var(--bad); } .avg1 { stroke: var(--warn); --sw: var(--warn); } .avg2 { stroke: var(--good); --sw: var(--good); }
+.legend i.avg-swatch { background: none; border-radius: 0; width: 16px; height: 0; border-block-start: 2px dashed var(--sw); vertical-align: middle; }
+.cmp-chip { white-space: nowrap; font-size: 12px; }
+.cmp-chip .delta { font-weight: 600; }
+.msg.bot.compare, .msg.bot.alert { border-inline-start: 3px solid var(--brand); }
+.msg.bot.alert { border-inline-start-color: var(--bad); }

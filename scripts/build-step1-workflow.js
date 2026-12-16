@@ -1,11 +1,13 @@
 // สร้าง workflows/smartboss-ads-step1-sync-analyze.json
 // ขั้นที่ 1: ดึงข้อมูล Google Ads (อ่านอย่างเดียว) → ส่งเข้า Smartboss (/ingest/*) → วิเคราะห์ตาม skill ad-performance-report → เก็บที่ /analyses
-// ขั้นถัดไป (AI เขียนคำแนะนำ, สร้างคำขอปรับ) ยังไม่ทำ
+// แล้ว AI เขียนคำแนะนำ + executive summary (อ่านอย่างเดียว, scripts/lib/ai-recommend-nodes.js) · การสร้างคำขอปรับ (proposal) ไม่อยู่ใน Step 1
 // ใช้: node scripts/build-step1-workflow.js
 'use strict';
 const fs = require('fs');
 const path = require('path');
 const crypto = require('crypto');
+const { addAiRecommend, aiNames } = require('./lib/ai-recommend-nodes');
+const { GOOGLE, addLabels, aiLabels } = require('./lib/step1-node-notes');
 
 const ROOT = path.join(__dirname, '..');
 const OUT = path.join(ROOT, 'workflows', 'smartboss-ads-step1-sync-analyze.json');
@@ -164,7 +166,7 @@ chain('Fetch Account', 'Map Account', 'Send Account', 'Fetch Campaign Daily', 'M
   'Fetch Keyword Daily', 'Map Keyword Rows', 'Send Keyword Rows', 'Fetch Search Terms Daily', 'Map Search Term Rows', 'Send Search Term Rows', 'Summarize Sync', 'Complete Sync');
 
 // ---------- Analyze row ----------
-const A = 480;
+const A = 640;
 node('Analysis Window', 'n8n-nodes-base.code', 2, [1100, A], { jsCode: `const ctx = ${CTX};
 return [{ json: { customer_id: ctx.customer_id, from: ctx.analysis_from, to: ctx.analysis_to } }];` }, { executeOnce: true });
 node('Get Google Report', 'n8n-nodes-base.httpRequest', 4.4, [1320, A], {
@@ -197,23 +199,26 @@ sticky('Note Config', [-40, -80], 680, 220, 4, `## ตั้งค่า (ขั
 sticky('Note Google Row', [860, -100], 3980, 200, 5, `## แถว Google Ads: อ่านอย่างเดียว → ส่งเข้า Smartboss
 ใช้ \`googleAds:searchStream\` (ไม่มี mutate) ลำดับตามเอกสาร: accounts → campaigns → ad-groups → keywords → search-terms → complete · ส่งซ้ำได้ (upsert) · credential: Google Service Account (googleApi) + Smartboss Ads API (Header Auth)
 ถ้า Google ตอบ error workflow จะหยุดตรงนั้น ไม่ส่ง /ingest/complete จึงไม่มีรอบที่สำเร็จปลอม`);
-sticky('Note Analyze Row', [1060, 340], 940, 300, 6, `## วิเคราะห์ตาม skill ad-performance-report
+sticky('Note Analyze Row', [1060, 500], 940, 300, 6, `## วิเคราะห์ตาม skill ad-performance-report
 อ่าน \`/report\` (ช่วง analysis_days เทียบช่วงก่อนหน้า) → คิด gate, core metrics, เทียบเป้า/ประวัติ, ป้ายรายแคมเปญ, คีย์เวิร์ด/คำค้นที่เสียเงิน, flags → \`POST /analyses\`
-ไม่ใช้ AI และไม่แต่งตัวเลข · คำแนะนำและ executive summary (Phase 3–4) เว้นไว้ขั้นถัดไป
+ส่วนนี้ไม่ใช้ AI และไม่แต่งตัวเลข · คำแนะนำและ executive summary (Phase 3–4) ทำในกล่อง AI Recommend ถัดไป
 โค้ดต้นทาง: \`workflows/code/ad-performance-analyze.js\``);
-sticky('Note Future Platforms', [2060, 340], 620, 300, 2, `## เพิ่ม platform ภายหลัง (Meta / TikTok)
+sticky('Note Future Platforms', [2060, 500], 620, 300, 2, `## เพิ่ม platform ภายหลัง (Meta / TikTok)
 1. เพิ่ม \`enable_meta\` ใน Pipeline Config
 2. คัดแถว Google เป็นแถวใหม่ (IF → Fetch → Map → Send \`/ingest/meta/adsets\`) ต่อระหว่าง Send Search Term Rows กับ Summarize Sync
 3. ในแถววิเคราะห์ เพิ่ม Get Meta Report แล้วใส่ใน \`platforms\` ของ Analyze Ad Performance
 ตัววิเคราะห์รวมหลาย platform และทำตาราง Platform Breakdown ให้แล้ว`);
 
 const wf = { name: 'Smartboss Ads - Step 1 Sync + Analyze', nodes, connections, active: false, settings: { executionOrder: 'v1' }, pinData: {}, meta: { templateCredsSetupCompleted: false }, tags: [] };
+addAiRecommend(wf, { analyze: 'Analyze Ad Performance', save: 'Save Analysis', cfg: 'Pipeline Config', idSeed: 'step1' });
+const labeled = [addLabels(wf, GOOGLE, { idSeed: 'step1' }), addLabels(wf, aiLabels(aiNames('')), { color: () => 6, idSeed: 'step1' })];
+if (labeled.some(l => l.conflicts.length)) console.warn('ป้ายหาที่ว่างไม่ได้: ' + labeled.flatMap(l => l.conflicts).join(', '));
 fs.writeFileSync(OUT, JSON.stringify(wf, null, 2) + '\n');
 
 // ตรวจกติกาผัง: ไม่มี :mutate, รับเส้นเข้าไม่เกิน 3
 const inbound = {};
-for (const c of Object.values(connections)) for (const outs of c.main) for (const t of outs) inbound[t.node] = (inbound[t.node] || 0) + 1;
+for (const c of Object.values(connections)) for (const outs of c.main || []) for (const t of outs) inbound[t.node] = (inbound[t.node] || 0) + 1;
 const tooMany = Object.entries(inbound).filter(([, n]) => n > 3);
 if (JSON.stringify(wf).includes(':mutate')) throw new Error('พบ :mutate');
 if (tooMany.length) throw new Error('node รับเส้นเกิน 3: ' + tooMany.map(x => x[0]).join(', '));
-console.log(`wrote ${path.relative(ROOT, OUT)} · ${nodes.filter(n => !n.type.includes('sticky')).length} nodes`);
+console.log(`wrote ${path.relative(ROOT, OUT)} · ${wf.nodes.filter(n => !n.type.includes('sticky')).length} nodes`);

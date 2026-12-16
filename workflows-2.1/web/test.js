@@ -1,0 +1,272 @@
+// ทดสอบเว็บ workflows 2.1 แบบไม่ต้องมี n8n: เปิดเว็บ + ตัวรับ webhook ปลอม (ตรวจ HMAC) แล้วไล่ flow ตามเอกสาร
+// ต้องมี Postgres: ใช้ TEST_ADMIN_URL หรือ Postgres ของ compose (127.0.0.1:5433 รหัสจาก ../.env)
+// สร้างฐานข้อมูลชั่วคราว sbtest_<เวลา> แล้วลบทิ้งตอนจบ ไม่แตะฐานข้อมูล smartboss จริง
+'use strict';
+const http = require('node:http');
+const crypto = require('node:crypto');
+const fs = require('node:fs');
+const os = require('node:os');
+const path = require('node:path');
+const assert = require('node:assert/strict');
+
+const SECRET = 'test-secret-' + Date.now();
+process.env.SMARTBOSS_WEBHOOK_SECRET = SECRET;
+process.env.SMARTBOSS_API_TOKEN = 'sbads_test_token';
+const envPw = (() => { try { return /^POSTGRES_PASSWORD=(.*)$/m.exec(fs.readFileSync(path.join(__dirname, '..', '.env'), 'utf8'))[1].trim(); } catch { return ''; } })();
+const ADMIN_URL = process.env.TEST_ADMIN_URL || `postgres://smartboss:${envPw}@127.0.0.1:5433/smartboss`;
+const TEST_DB = 'sbtest_' + Date.now();
+process.env.DATABASE_URL = ADMIN_URL.replace(/\/[^/]*$/, '/' + TEST_DB);
+const { Client } = require('pg');
+const admin = async sql => { const c = new Client({ connectionString: ADMIN_URL }); await c.connect(); try { await c.query(sql); } finally { await c.end(); } };
+const received = [];
+const hook = http.createServer((req, res) => {
+  let raw = ''; req.on('data', c => raw += c); req.on('end', () => {
+    const ts = req.headers['x-smartboss-timestamp'];
+    const expect = 'sha256=' + crypto.createHmac('sha256', SECRET).update(`${ts}.${raw}`).digest('hex');
+    received.push({ event: req.headers['x-smartboss-event'], valid: expect === req.headers['x-smartboss-signature'], body: JSON.parse(raw) });
+    res.end('{"ok":true}');
+  });
+});
+
+let pass = 0;
+const step = async (name, fn) => { await fn(); pass++; console.log('  ✓', name); };
+
+(async () => {
+  await new Promise(r => hook.listen(0, r));
+  process.env.N8N_WEBHOOK_URL = `http://127.0.0.1:${hook.address().port}/webhook/smartboss-ads`;
+  await admin('CREATE DATABASE ' + TEST_DB);
+  const { server, init, pool } = require('./server.js');
+  await init();
+  await new Promise(r => server.listen(0, r));
+  const base = `http://127.0.0.1:${server.address().port}`;
+  const call = async (method, p, body, token = 'sbads_test_token') => {
+    const r = await fetch(base + p, { method, headers: { 'content-type': 'application/json', ...(token ? { authorization: 'Bearer ' + token } : {}) }, body: body ? JSON.stringify(body) : undefined });
+    return { status: r.status, body: await r.json() };
+  };
+  const A = '/api/agent/ads';
+  const y = new Date(Date.now() + 7 * 3600e3 - 864e5).toISOString().slice(0, 10);
+
+  await step('เริ่มต้นไม่มีข้อมูลหลอก', async () => { const s = (await call('GET', '/ui/state', null, null)).body; assert.equal(s.group.members.length, 0); assert.equal(s.counts.campaign_daily, 0); assert.equal(s.proposals.length, 0); });
+  await step('ยังไม่มีสมาชิก → กดอนุมัติ/แชทไม่ได้', async () => assert.equal((await call('POST', '/ui/chat', { user_id: 'u-001', text: 'x' }, null)).status, 403));
+  await step('เพิ่มสมาชิกกลุ่ม', async () => { await call('POST', '/ui/members', { members: [{ user_id: 'u-001', name: 'สมาชิก 1' }, { user_id: 'u-002', name: 'สมาชิก 2' }, { user_id: 'u-003', name: 'สมาชิก 3' }] }, null); assert.equal((await call('GET', '/ui/state', null, null)).body.group.members.length, 3); });
+  await step('ไม่มี token → 401', async () => assert.equal((await call('POST', A + '/heartbeat', {}, null)).status, 401));
+  await step('heartbeat', async () => assert.equal((await call('POST', A + '/heartbeat', { version: '1.0', workflow: 'test' })).body.ok, true));
+  await step('accounts', async () => { await call('POST', A + '/accounts', { accounts: [{ customer_id: '123-456-7890', name: 'Test', currency_code: 'THB', time_zone: 'Asia/Bangkok' }] }); assert.equal((await call('GET', A + '/accounts')).body.accounts.length, 1); });
+  await step('ingest campaigns (cost_micros → บาท)', async () => {
+    const r = await call('POST', A + '/ingest/campaigns', { customer_id: '1234567890', rows: [
+      { campaign_id: '2214', name: 'Pattaya', status: 'ENABLED', channel_type: 'SEARCH', daily_budget_micros: 1500000000, date: y, impressions: 4000, clicks: 300, cost_micros: 1455000000, conversions: 25, conversions_value: 0, search_budget_lost_is: 0.184 },
+      { campaign_id: '2215', name: 'Bangsaen', status: 'ENABLED', date: y, impressions: 1000, clicks: 20, cost: 500, conversions: 0 }] });
+    assert.equal(r.body.rows_upserted, 2);
+  });
+  await step('ingest แถวผิด → 400', async () => assert.equal((await call('POST', A + '/ingest/campaigns', { customer_id: '1', rows: [{ name: 'x' }] })).status, 400));
+  await step('ingest search-terms รวมแถวซ้ำ', async () => {
+    const r = await call('POST', A + '/ingest/search-terms', { customer_id: '1234567890', rows: [{ search_term: 'ฟรี', ad_group_id: '1', date: y, clicks: 6, cost: 100, conversions: 0 }, { search_term: 'ฟรี', ad_group_id: '1', date: y, clicks: 6, cost: 100, conversions: 0 }] });
+    assert.equal(r.body.rows_merged, 1);
+  });
+  await step('ingest meta', async () => assert.equal((await call('POST', A + '/ingest/meta/adsets', { platform: 'meta', account_id: '999', rows: [{ date: y, campaign_id: 'c1', adset_id: 'a1', spend: 980.5, results: 4 }] })).body.rows_upserted, 1));
+  await step('ingest complete', async () => assert.equal((await call('POST', A + '/ingest/complete', { customer_id: '1234567890', from: y, to: y, status: 'success', rows_upserted: 2 })).body.ok, true));
+  await step('report: totals + findings', async () => {
+    const st = (await call('GET', '/ui/state', null, null)).body.settings; st.goal.target_cpa = 60;
+    assert.equal((await call('POST', '/ui/settings', { settings: st }, null)).status, 200);
+    const r = (await call('GET', A + '/report?customer_id=123-456-7890')).body;
+    assert.equal(r.totals.cost, 1955); assert.equal(r.totals.conversions, 25);
+    assert.equal(r.campaigns[0].daily_budget, 1500);
+    assert.ok(r.rule_findings.some(f => f.rule === 'budget_lost'));
+    assert.ok(r.rule_findings.some(f => f.rule === 'cpa_over_target' && f.campaign_id === '2215'));
+    assert.ok(r.rule_findings.some(f => f.rule === 'wasted_search_terms'));
+  });
+  await step('ตัวกรองรายงาน: แคมเปญ / กลุ่ม / สถานะ / ค้นหา / conversion', async () => {
+    await call('POST', A + '/ingest/ad-groups', { customer_id: '1234567890', rows: [
+      { ad_group_id: '91', campaign_id: '2214', name: 'Pool Villa', status: 'ENABLED', date: y, impressions: 3000, clicks: 200, cost: 1000, conversions: 20 },
+      { ad_group_id: '92', campaign_id: '2214', name: 'Beach House', status: 'PAUSED', date: y, impressions: 1000, clicks: 100, cost: 455, conversions: 5 },
+      { ad_group_id: '93', campaign_id: '2215', name: 'Bangsaen Rooms', status: 'ENABLED', date: y, impressions: 1000, clicks: 20, cost: 500, conversions: 0 }] });
+    await call('POST', A + '/ingest/keywords', { customer_id: '1234567890', rows: [
+      { criterion_id: 'k1', ad_group_id: '91', campaign_id: '2214', text: 'pool villa pattaya', match_type: 'EXACT', status: 'ENABLED', date: y, clicks: 50, cost: 300, conversions: 4 },
+      { criterion_id: 'k2', ad_group_id: '92', campaign_id: '2214', text: 'beach house', match_type: 'PHRASE', status: 'ENABLED', date: y, clicks: 30, cost: 200, conversions: 0 },
+      { criterion_id: 'k3', ad_group_id: '93', campaign_id: '2215', text: 'bangsaen hotel', match_type: 'BROAD', status: 'ENABLED', date: y, clicks: 10, cost: 100, conversions: 0 }] });
+    const get = qs => call('GET', `/ui/report?from=${y}&to=${y}&customer_id=1234567890${qs}`, null, null).then(r => r.body);
+    const all = await get('');
+    assert.deepEqual(all.coverage, { days: 1, days_with_data: 1, first: y, last: y, dates: [y] });
+    const wide = (await call('GET', `/ui/report?from=${new Date(Date.parse(y) - 9 * 864e5).toISOString().slice(0, 10)}&to=${y}&customer_id=1234567890`, null, null)).body.coverage;
+    assert.equal(wide.days, 10); assert.ok(wide.days_with_data < 10, 'ช่วงกว้างกว่าข้อมูล ต้องบอกว่ามีข้อมูลไม่ครบ');
+    assert.equal(all.scope, 'account'); assert.equal(all.options.campaigns.length, 2); assert.equal(all.options.ad_groups.length, 3); assert.deepEqual(all.options.match_types, ['BROAD', 'EXACT', 'PHRASE']);
+    const c = await get('&campaign_id=2214');
+    assert.equal(c.scope, 'campaign'); assert.equal(c.totals.cost, 1455); assert.deepEqual(c.campaigns.map(x => x.campaign_id), ['2214']);
+    assert.deepEqual(c.ad_groups.map(x => x.ad_group_id).sort(), ['91', '92']); assert.deepEqual(c.keywords.map(x => x.criterion_id).sort(), ['k1', 'k2']);
+    assert.equal(c.options.campaigns.length, 2, 'เมนูยังเห็นทุกแคมเปญ');
+    const g = await get('&ad_group_id=92');
+    assert.equal(g.scope, 'ad_group'); assert.equal(g.filters.campaign_id, '2214', 'หาแคมเปญจากกลุ่มให้'); assert.equal(g.totals.cost, 455); assert.equal(g.totals.conversions, 5);
+    assert.deepEqual(g.keywords.map(x => x.criterion_id), ['k2']); assert.equal(g.daily.length, 1); assert.equal(g.daily[0].cost, 455);
+    const st = await get('&campaign_id=2214&status=paused');
+    assert.deepEqual(st.ad_groups.map(x => x.ad_group_id), ['92']); assert.equal(st.totals.cost, 1455, 'สถานะกรองแค่ตาราง ไม่เปลี่ยนยอดรวม'); assert.deepEqual(st.row_counts.ad_groups, [1, 2]);
+    assert.deepEqual((await get('&q=BANGSAEN')).keywords.map(x => x.criterion_id), ['k3']);
+    assert.deepEqual((await get('&conv=without')).keywords.map(x => x.criterion_id).sort(), ['k2', 'k3']);
+    assert.deepEqual((await get('&match_type=exact')).keywords.map(x => x.criterion_id), ['k1']);
+    const soc = (await call('GET', `/ui/social?from=${y}&to=${y}&campaign_id=nope`, null, null)).body.meta;
+    assert.equal(soc.items.length, 0); assert.equal(soc.options.campaigns.length, 1);
+    await call('POST', A + '/ingest/tiktok/adgroups', { account_id: '7700000000000000001', rows: [] });
+    await call('POST', A + '/ingest/complete', { platform: 'tiktok', account_id: '7700000000000000001', from: y, to: y, status: 'success', rows_upserted: 0 });
+    const tt = (await call('GET', `/ui/social?from=${y}&to=${y}`, null, null)).body.tiktok;
+    assert.equal(tt.items.length, 0); assert.equal(tt.last_sync.status, 'success'); assert.equal(tt.last_sync.rows_upserted, 0, 'sync สำเร็จแต่ 0 แถว ต้องบอกหน้าเว็บได้');
+  });
+  await step('search-terms filter', async () => { const r = (await call('GET', A + '/search-terms?min_clicks=10&max_conversions=0&sort=cost')).body; assert.equal(r.search_terms[0].clicks, 12); });
+  await step('settings', async () => assert.equal((await call('GET', A + '/settings')).body.policy.max_change_pct, 30));
+  await step('proposal เกินเพดาน 30% → 400', async () => assert.equal((await call('POST', A + '/proposals', { customer_id: '1234567890', type: 'set_campaign_budget', campaign_id: '2214', before: { amount: 1500 }, proposed: { amount: 2500 }, reason: 'x' })).status, 400));
+  let prop;
+  await step('สร้าง proposal + การ์ดเข้าแชท', async () => {
+    const r = await call('POST', A + '/proposals', { customer_id: '1234567890', type: 'set_campaign_budget', campaign_id: '2214', campaign_name: 'Pattaya', before: { amount: 1500 }, proposed: { amount: 1800 }, reason: 'budget lost 18.4%', risk: 'medium', source: 'ai' });
+    assert.equal(r.status, 200); assert.equal(r.body.group_members, 3); prop = r.body;
+  });
+  await step('proposal ซ้ำ → 409 existing_id', async () => { const r = await call('POST', A + '/proposals', { customer_id: '1234567890', type: 'set_campaign_budget', campaign_id: '2214', before: { amount: 1500 }, proposed: { amount: 1700 }, reason: 'x' }); assert.equal(r.status, 409); assert.equal(r.body.existing_id, prop.id); });
+  await step('claim ก่อนอนุมัติ → 409', async () => assert.equal((await call('POST', `${A}/proposals/${prop.id}/claim`)).status, 409));
+  await step('คนนอกกลุ่มกด → 403', async () => assert.equal((await call('POST', `/ui/proposals/${prop.id}/approve`, { user_id: 'nobody' }, null)).status, 403));
+  await step('อนุมัติ (แก้เป็น 1700) → webhook proposal.approved เซ็นถูก', async () => {
+    const r = await call('POST', `/ui/proposals/${prop.id}/approve`, { user_id: 'u-001', approved: { amount: 1700 } }, null);
+    assert.equal(r.status, 200); assert.equal(r.body.webhook.status, 200);
+    const w = received.at(-1); assert.equal(w.event, 'proposal.approved'); assert.equal(w.valid, true); assert.equal(w.body.data.id, prop.id);
+  });
+  await step('กดซ้ำ → 409 คนแรกชนะ', async () => assert.equal((await call('POST', `/ui/proposals/${prop.id}/reject`, { user_id: 'u-002' }, null)).status, 409));
+  await step('GET proposals?status=approved (backlog)', async () => assert.equal((await call('GET', A + '/proposals?status=approved')).body.proposals.length, 1));
+  await step('claim → ได้ approved.amount 1700', async () => { const r = await call('POST', `${A}/proposals/${prop.id}/claim`); assert.equal(r.body.proposal.approved.amount, 1700); assert.equal(r.body.proposal.status, 'executing'); });
+  await step('claim ซ้ำ → 409', async () => assert.equal((await call('POST', `${A}/proposals/${prop.id}/claim`)).status, 409));
+  await step('result applied', async () => assert.equal((await call('POST', `${A}/proposals/${prop.id}/result`, { status: 'applied', result: { resource_names: ['customers/1/campaignBudgets/2'] } })).body.status, 'applied'));
+  await step('measurement 7 วัน', async () => { await call('POST', `${A}/proposals/${prop.id}/measurement`, { days: 7, summary: 'conv +10%', metrics: {} }); assert.equal((await call('GET', `${A}/proposals/${prop.id}`)).body.proposal.measurement.length, 1); });
+  await step('negative keywords + ปฏิเสธ → webhook proposal.rejected', async () => {
+    const r = await call('POST', A + '/proposals', { customer_id: '1234567890', type: 'add_negative_keywords', campaign_id: '2214', proposed: { level: 'campaign', keywords: [{ text: 'ฟรี', match_type: 'EXACT' }] }, reason: 'คลิก 12 ไม่มี conv' });
+    await call('POST', `/ui/proposals/${r.body.id}/reject`, { user_id: 'u-002', reason: 'ไม่อยากกัน' }, null);
+    const w = received.at(-1); assert.equal(w.event, 'proposal.rejected'); assert.equal(w.body.data.reason, 'ไม่อยากกัน'); assert.equal(w.valid, true);
+  });
+  // ---- หน้าเว็บ (/ui) ใช้ได้จาก localhost เท่านั้น ----
+  const raw = (method, p, headers, body) => new Promise((resolve, reject) => {
+    const rq = http.request(base + p, { method, headers }, res => { let s = ''; res.on('data', c => s += c); res.on('end', () => resolve(res.statusCode)); });
+    rq.on('error', reject); if (body) rq.write(body); rq.end();
+  });
+  await step('/ui จาก container อื่น (Host: smartboss-mock:8080) → 403', async () => {
+    assert.equal(await raw('GET', '/ui/state', { host: 'smartboss-mock:8080' }), 403);
+    assert.equal(await raw('GET', '/', { host: 'evil.example' }), 403);
+    assert.equal(await raw('GET', '/health', { host: 'smartboss-mock:8080' }), 200);
+  });
+  let neg;
+  await step('/ui ข้ามเว็บ (Origin อื่น / text/plain) → 403 · อ้างด้วย code → 404', async () => {
+    neg = (await call('POST', A + '/proposals', { customer_id: '1234567890', type: 'add_negative_keywords', ad_group_id: '77', proposed: { level: 'ad_group', keywords: [{ text: 'ฟรี', match_type: 'EXACT' }, { text: 'งาน', match_type: 'PHRASE' }] }, reason: 'x' })).body;
+    const body = JSON.stringify({ user_id: 'u-001' });
+    assert.equal(await raw('POST', `/ui/proposals/${neg.id}/approve`, { 'content-type': 'application/json', origin: 'https://evil.example' }, body), 403);
+    assert.equal(await raw('POST', `/ui/proposals/${neg.id}/approve`, { 'content-type': 'text/plain' }, body), 403);
+    assert.equal((await call('POST', `/ui/proposals/${neg.code}/approve`, { user_id: 'u-001' }, null)).status, 404);
+    assert.equal((await call('GET', `${A}/proposals/${neg.id}`)).body.proposal.status, 'pending');
+  });
+  await step('อนุมัติคำเชิงลบ: เพิ่มคำใหม่ → 400 · ติ๊กออกได้', async () => {
+    assert.equal((await call('POST', `/ui/proposals/${neg.id}/approve`, { user_id: 'u-001', approved: { keywords: [{ text: 'hotel', match_type: 'EXACT' }] } }, null)).status, 400);
+    assert.equal((await call('POST', `/ui/proposals/${neg.id}/approve`, { user_id: 'u-001', approved: { keywords: [{ text: 'ฟรี', match_type: 'BROAD' }] } }, null)).status, 400);
+    assert.equal((await call('POST', `/ui/proposals/${neg.id}/approve`, { user_id: 'u-001', approved: { level: 'campaign', keywords: [{ text: 'ฟรี', match_type: 'EXACT' }] } }, null)).status, 400);
+    const r = await call('POST', `/ui/proposals/${neg.id}/approve`, { user_id: 'u-001', approved: { keywords: [{ text: 'ฟรี', match_type: 'EXACT', cost: 999999 }] } }, null);
+    assert.equal(r.status, 200);
+    assert.deepEqual(r.body.proposal.approved, { level: 'ad_group', keywords: [{ text: 'ฟรี', match_type: 'EXACT' }] });
+    assert.equal(r.body.proposal.edited_by_approver, true);
+  });
+  await step('อนุมัติชนิดหยุด/เปิด พร้อมค่าแปลก → 400', async () => {
+    const p = (await call('POST', A + '/proposals', { customer_id: '1234567890', type: 'pause_ad_group', ad_group_id: '78', reason: 'x' })).body;
+    assert.equal((await call('POST', `/ui/proposals/${p.id}/approve`, { user_id: 'u-001', approved: { amount: 999999 } }, null)).status, 400);
+    assert.equal((await call('POST', `/ui/proposals/${p.id}/approve`, { user_id: 'u-001', approved: [] }, null)).status, 400);
+    const r = await call('POST', `/ui/proposals/${p.id}/approve`, { user_id: 'u-001' }, null);
+    assert.equal(r.status, 200); assert.deepEqual(r.body.proposal.approved, {}); assert.equal(r.body.proposal.edited_by_approver, false);
+  });
+  await step('อนุมัติงบ: แก้ได้แค่ตัวเลข · ตัวเลขผิด → 400', async () => {
+    const p = (await call('POST', A + '/proposals', { customer_id: '1234567890', type: 'set_campaign_budget', campaign_id: '2299', before: { amount: 1000 }, proposed: { amount: 1200 }, reason: 'x' })).body;
+    assert.equal((await call('POST', `/ui/proposals/${p.id}/approve`, { user_id: 'u-001', approved: { amount: 1100, campaign_id: '1' } }, null)).status, 400);
+    assert.equal((await call('POST', `/ui/proposals/${p.id}/approve`, { user_id: 'u-001', approved: { amount: 'abc' } }, null)).status, 400);
+    const r = await call('POST', `/ui/proposals/${p.id}/approve`, { user_id: 'u-001', approved: { amount: '1100' } }, null);
+    assert.equal(r.status, 200); assert.deepEqual(r.body.proposal.approved, { amount: 1100 });
+  });
+  // ---- คำขอ Meta / TikTok ตามสัญญา (docs/meta-ads-api-contract.md, docs/tiktok-ads-api-contract.md ข้อ 3) ----
+  const metaOk = { platform: 'meta', customer_id: '555', account_id: '555', type: 'meta_set_adset_budget', campaign_id: '120210000000001', target_level: 'adset', target_id: '120210000000011', target_name: 'BKK', before: { amount: 1000 }, proposed: { amount: 1200 }, reason: 'x' };
+  await step('Meta: ขาด/ผิดฟิลด์ตามสัญญา → 400', async () => {
+    const bad = [
+      { target_id: undefined }, { target_id: 'abc' }, { campaign_id: undefined }, { target_level: 'campaign' }, { platform: 'tiktok' }, { account_id: '999' },
+      { before: undefined }, { proposed: { amount: 1200, status: 'PAUSED' } }, { proposed: { amount: '1200' } }, { type: 'meta_delete_adset' },
+      { type: 'meta_set_campaign_budget', target_level: 'campaign' },
+      { type: 'meta_pause_adset', before: { status: 'ACTIVE' }, proposed: { status: 'DELETED' } }
+    ];
+    for (const patch of bad) { const r = await call('POST', A + '/proposals', { ...metaOk, ...patch }); assert.equal(r.status, 400, JSON.stringify(patch) + ' → ' + r.status); }
+  });
+  await step('Meta / TikTok ครบตามสัญญา → 200 · หยุดแก้ค่าตอนอนุมัติไม่ได้', async () => {
+    assert.equal((await call('POST', A + '/proposals', metaOk)).status, 200);
+    assert.equal((await call('POST', A + '/proposals', { ...metaOk, type: 'meta_set_campaign_budget', target_level: 'campaign', target_id: metaOk.campaign_id })).status, 200);
+    const tk = { platform: 'tiktok', customer_id: '7012345678901234567', account_id: '7012345678901234567', campaign_id: '1780000000000001', target_level: 'adgroup', target_id: '1780000000000011', reason: 'x' };
+    assert.equal((await call('POST', A + '/proposals', { ...tk, type: 'tiktok_set_adgroup_budget', before: { amount: 1000 }, proposed: { amount: 1200 } })).status, 200);
+    assert.equal((await call('POST', A + '/proposals', { ...tk, type: 'tiktok_pause_adgroup', before: { status: 'ACTIVE' }, proposed: { status: 'PAUSED' } })).status, 400);
+    const pz = await call('POST', A + '/proposals', { ...tk, type: 'tiktok_pause_adgroup', before: { status: 'ENABLE' }, proposed: { status: 'DISABLE' } });
+    assert.equal(pz.status, 200);
+    assert.equal((await call('POST', `/ui/proposals/${pz.body.id}/approve`, { user_id: 'u-001', approved: { status: 'ENABLE' } }, null)).status, 400);
+    const r = await call('POST', `/ui/proposals/${pz.body.id}/approve`, { user_id: 'u-001' }, null);
+    assert.equal(r.status, 200); assert.deepEqual(r.body.proposal.approved, { status: 'DISABLE' });
+  });
+  await step('summaries notify → แชท', async () => { const r = await call('POST', A + '/summaries', { customer_id: '1234567890', title: 'สรุป 7 วัน', body: 'CPA ฿58', notify: true }); assert.ok(r.body.chat_message_id); });
+  await step('group + messages + mention นอกกลุ่ม 400', async () => {
+    assert.equal((await call('GET', A + '/group')).body.members.length, 3);
+    assert.equal((await call('POST', A + '/messages', { text: 'hi', mention_user_ids: ['u-001'] })).body.ok, true);
+    assert.equal((await call('POST', A + '/messages', { text: 'hi', mention_user_ids: ['zzz'] })).status, 400);
+    assert.equal((await call('POST', A + '/typing')).body.ok, true);
+  });
+  await step('แชทจากหน้าเว็บ → webhook bot.message', async () => { await call('POST', '/ui/chat', { user_id: 'u-002', text: 'สรุปยอดเมื่อวาน' }, null); const w = received.at(-1); assert.equal(w.event, 'bot.message'); assert.equal(w.body.data.text, 'สรุปยอดเมื่อวาน'); assert.equal(w.valid, true); });
+  await step('หน้าเว็บโหลดได้', async () => { const r = await fetch(base + '/'); assert.equal(r.status, 200); assert.ok((await r.text()).includes('Smartboss Ads')); });
+  await step('ingest ซ้ำ = upsert ทับ ไม่เพิ่มแถว', async () => {
+    await call('POST', A + '/ingest/campaigns', { customer_id: '1234567890', rows: [{ campaign_id: '2214', name: 'Pattaya', date: y, impressions: 4000, clicks: 300, cost_micros: 1500000000, conversions: 25 }] });
+    const s = (await call('GET', '/ui/state', null, null)).body; assert.equal(s.counts.campaign_daily, 2);
+    assert.equal((await call('GET', A + '/report?customer_id=1234567890')).body.totals.cost, 2000);
+  });
+  await step('ข้อมูลอยู่ใน Postgres จริง', async () => {
+    const d = new Client({ connectionString: process.env.DATABASE_URL }); await d.connect();
+    const one = async (sql, a = []) => (await d.query(sql, a)).rows[0];
+    assert.equal((await one('SELECT cost FROM campaign_daily WHERE campaign_id = $1', ['2214'])).cost, 1500);
+    assert.equal((await one('SELECT status FROM proposals WHERE id = $1', [prop.id])).status, 'applied');
+    assert.ok(Number((await one('SELECT COUNT(*) AS n FROM api_log')).n) > 10);
+    assert.ok(Number((await one('SELECT COUNT(*) AS n FROM webhooks')).n) >= 3);
+    await d.end();
+  });
+  await step('ลบข้อมูลโฆษณาจากหน้าตั้งค่า', async () => { await call('POST', '/ui/clear', { what: 'ads' }, null); const s = (await call('GET', '/ui/state', null, null)).body; assert.equal(s.counts.campaign_daily, 0); assert.equal(s.proposals.length, 9); });
+  // ---------- เปรียบเทียบ 7/14/30 วัน + แจ้งเตือนเข้าแชท ----------
+  const CU = '5550001111', day = n => { const d = new Date(y + 'T00:00:00Z'); d.setUTCDate(d.getUTCDate() - n); return d.toISOString().slice(0, 10); };
+  await step('เปรียบเทียบ: ค่าเฉลี่ยหารด้วยวันที่มีข้อมูล + เตือนใช้เงินพุ่ง/หยุดใช้เงิน', async () => {
+    const rows = [];
+    for (let n = 1; n <= 30; n++) {
+      if (n === 20) continue; // วันที่ขาด → 30 วันมีข้อมูล 29 วัน
+      rows.push({ campaign_id: 'A', name: 'Camp A', date: day(n), impressions: 1000, clicks: 50, cost: 100, conversions: 2 });
+      rows.push({ campaign_id: 'B', name: 'Camp B', date: day(n), impressions: 1000, clicks: 50, cost: 200, conversions: 1 });
+    }
+    rows.push({ campaign_id: 'A', name: 'Camp A', date: y, impressions: 1000, clicks: 50, cost: 300, conversions: 2 });
+    rows.push({ campaign_id: 'B', name: 'Camp B', date: y, impressions: 0, clicks: 0, cost: 0, conversions: 0 });
+    await call('POST', A + '/ingest/campaigns', { customer_id: CU, rows });
+    const c = (await call('GET', A + '/compare?customer_id=' + CU)).body;
+    assert.equal(c.date, y);
+    assert.deepEqual(c.windows.map(w => w.days), [7, 14, 30]);
+    assert.equal(c.windows[0].avg.cost, 300); assert.equal(c.windows[0].change_pct.cost, 0);
+    assert.equal(c.windows[2].days_with_data, 29); assert.equal(c.windows[2].avg.cost, 300);
+    assert.equal(c.windows[0].avg.cpa, 100); assert.equal(c.totals.cpa, 150); assert.equal(c.windows[0].change_pct.cpa, 50);
+    const a = c.campaigns.find(x => x.campaign_id === 'A');
+    assert.equal(a.windows[0].change_pct.cost, 200);
+    assert.ok(c.alerts.some(x => x.rule === 'cost_spike' && x.campaign_id === 'A' && x.level === 'bad'));
+    assert.ok(c.alerts.some(x => x.rule === 'spend_stopped' && x.campaign_id === 'B' && x.level === 'bad'));
+    assert.equal(c.alerts[0].level, 'bad');
+  });
+  await step('ingest complete → ข้อความเปรียบเทียบเข้าแชท / ล้มเหลว → แจ้งเตือน / ปิดได้', async () => {
+    const r = (await call('POST', A + '/ingest/complete', { customer_id: CU, from: y, to: y, status: 'success' })).body;
+    assert.ok(r.chat_message_id);
+    let msgs = (await call('GET', '/ui/state', null, null)).body.messages;
+    const m = msgs.find(x => x.message_id === r.chat_message_id);
+    assert.equal(m.kind, 'compare'); assert.match(m.text, /📊/); assert.match(m.text, /Camp B/); assert.match(m.text, /7ว/);
+    const f = (await call('POST', A + '/ingest/complete', { customer_id: CU, status: 'failed', error: 'quota' })).body;
+    msgs = (await call('GET', '/ui/state', null, null)).body.messages;
+    assert.equal(msgs.find(x => x.message_id === f.chat_message_id).kind, 'alert');
+    const st = (await call('GET', '/ui/state', null, null)).body.settings; st.compare = { ...st.compare, notify: 'off' };
+    await call('POST', '/ui/settings', { settings: st }, null);
+    assert.equal((await call('POST', A + '/ingest/complete', { customer_id: CU, status: 'success' })).body.chat_message_id, null);
+  });
+  await step('เปรียบเทียบ: ไม่มีข้อมูล → date null ไม่ล้ม', async () => { const c = (await call('GET', '/ui/compare?platform=tiktok&customer_id=000', null, null)).body; assert.equal(c.date, null); assert.equal(c.alerts.length, 0); });
+
+  console.log(`\nผ่าน ${pass} ข้อ`);
+  server.close(); hook.close();
+  await require('./server.js').flushKv(); await require('./server.js').pool.end();
+  await admin('DROP DATABASE IF EXISTS ' + TEST_DB);
+  process.exit(0);
+})().catch(async e => { console.error('✗', e); try { await require('./server.js').pool.end(); await admin('DROP DATABASE IF EXISTS ' + TEST_DB + ' WITH (FORCE)'); } catch { /* ignore */ } process.exit(1); });

@@ -95,6 +95,10 @@ const step = async (name, fn) => { await fn(); pass++; console.log('  ✓', name
     assert.deepEqual((await get('&match_type=exact')).keywords.map(x => x.criterion_id), ['k1']);
     const soc = (await call('GET', `/ui/social?from=${y}&to=${y}&campaign_id=nope`, null, null)).body.meta;
     assert.equal(soc.items.length, 0); assert.equal(soc.options.campaigns.length, 1);
+    await call('POST', A + '/ingest/tiktok/adgroups', { account_id: '7700000000000000001', rows: [] });
+    await call('POST', A + '/ingest/complete', { platform: 'tiktok', account_id: '7700000000000000001', from: y, to: y, status: 'success', rows_upserted: 0 });
+    const tt = (await call('GET', `/ui/social?from=${y}&to=${y}`, null, null)).body.tiktok;
+    assert.equal(tt.items.length, 0); assert.equal(tt.last_sync.status, 'success'); assert.equal(tt.last_sync.rows_upserted, 0, 'sync สำเร็จแต่ 0 แถว ต้องบอกหน้าเว็บได้');
   });
   await step('search-terms filter', async () => { const r = (await call('GET', A + '/search-terms?min_clicks=10&max_conversions=0&sort=cost')).body; assert.equal(r.search_terms[0].clicks, 12); });
   await step('settings', async () => assert.equal((await call('GET', A + '/settings')).body.policy.max_change_pct, 30));
@@ -212,6 +216,44 @@ const step = async (name, fn) => { await fn(); pass++; console.log('  ✓', name
     d.close();
   });
   await step('ลบข้อมูลโฆษณาจากหน้าตั้งค่า', async () => { await call('POST', '/ui/clear', { what: 'ads' }, null); const s = (await call('GET', '/ui/state', null, null)).body; assert.equal(s.counts.campaign_daily, 0); assert.equal(s.proposals.length, 9); });
+  // ---------- เปรียบเทียบ 7/14/30 วัน + แจ้งเตือนเข้าแชท ----------
+  const CU = '5550001111', day = n => { const d = new Date(y + 'T00:00:00Z'); d.setUTCDate(d.getUTCDate() - n); return d.toISOString().slice(0, 10); };
+  await step('เปรียบเทียบ: ค่าเฉลี่ยหารด้วยวันที่มีข้อมูล + เตือนใช้เงินพุ่ง/หยุดใช้เงิน', async () => {
+    const rows = [];
+    for (let n = 1; n <= 30; n++) {
+      if (n === 20) continue; // วันที่ขาด → 30 วันมีข้อมูล 29 วัน
+      rows.push({ campaign_id: 'A', name: 'Camp A', date: day(n), impressions: 1000, clicks: 50, cost: 100, conversions: 2 });
+      rows.push({ campaign_id: 'B', name: 'Camp B', date: day(n), impressions: 1000, clicks: 50, cost: 200, conversions: 1 });
+    }
+    rows.push({ campaign_id: 'A', name: 'Camp A', date: y, impressions: 1000, clicks: 50, cost: 300, conversions: 2 });
+    rows.push({ campaign_id: 'B', name: 'Camp B', date: y, impressions: 0, clicks: 0, cost: 0, conversions: 0 });
+    await call('POST', A + '/ingest/campaigns', { customer_id: CU, rows });
+    const c = (await call('GET', A + '/compare?customer_id=' + CU)).body;
+    assert.equal(c.date, y);
+    assert.deepEqual(c.windows.map(w => w.days), [7, 14, 30]);
+    assert.equal(c.windows[0].avg.cost, 300); assert.equal(c.windows[0].change_pct.cost, 0);
+    assert.equal(c.windows[2].days_with_data, 29); assert.equal(c.windows[2].avg.cost, 300);
+    assert.equal(c.windows[0].avg.cpa, 100); assert.equal(c.totals.cpa, 150); assert.equal(c.windows[0].change_pct.cpa, 50);
+    const a = c.campaigns.find(x => x.campaign_id === 'A');
+    assert.equal(a.windows[0].change_pct.cost, 200);
+    assert.ok(c.alerts.some(x => x.rule === 'cost_spike' && x.campaign_id === 'A' && x.level === 'bad'));
+    assert.ok(c.alerts.some(x => x.rule === 'spend_stopped' && x.campaign_id === 'B' && x.level === 'bad'));
+    assert.equal(c.alerts[0].level, 'bad');
+  });
+  await step('ingest complete → ข้อความเปรียบเทียบเข้าแชท / ล้มเหลว → แจ้งเตือน / ปิดได้', async () => {
+    const r = (await call('POST', A + '/ingest/complete', { customer_id: CU, from: y, to: y, status: 'success' })).body;
+    assert.ok(r.chat_message_id);
+    let msgs = (await call('GET', '/ui/state', null, null)).body.messages;
+    const m = msgs.find(x => x.message_id === r.chat_message_id);
+    assert.equal(m.kind, 'compare'); assert.match(m.text, /📊/); assert.match(m.text, /Camp B/); assert.match(m.text, /7ว/);
+    const f = (await call('POST', A + '/ingest/complete', { customer_id: CU, status: 'failed', error: 'quota' })).body;
+    msgs = (await call('GET', '/ui/state', null, null)).body.messages;
+    assert.equal(msgs.find(x => x.message_id === f.chat_message_id).kind, 'alert');
+    const st = (await call('GET', '/ui/state', null, null)).body.settings; st.compare = { ...st.compare, notify: 'off' };
+    await call('POST', '/ui/settings', { settings: st }, null);
+    assert.equal((await call('POST', A + '/ingest/complete', { customer_id: CU, status: 'success' })).body.chat_message_id, null);
+  });
+  await step('เปรียบเทียบ: ไม่มีข้อมูล → date null ไม่ล้ม', async () => { const c = (await call('GET', '/ui/compare?platform=tiktok&customer_id=000', null, null)).body; assert.equal(c.date, null); assert.equal(c.alerts.length, 0); });
 
   console.log(`\nผ่าน ${pass} ข้อ`);
   server.close(); hook.close(); require('./server.js').db.close();
