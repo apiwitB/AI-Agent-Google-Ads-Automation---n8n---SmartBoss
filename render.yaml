@@ -1,0 +1,46 @@
+# Render Blueprint: หน้าเว็บ Smartboss Ads (workflows 2.1) + PostgreSQL
+# ใช้: Render Dashboard → New → Blueprint → เลือก repo นี้ (Render อ่านไฟล์นี้จาก root ของ repo)
+# n8n ไม่อยู่ที่นี่: ใช้ n8n ที่ https://n8n.poolvillapattayaparty.com อยู่แล้ว
+# วิธีทำทีละขั้น: workflows-2.1/DEPLOY-RENDER.md
+#
+# ค่าที่ต้องกรอกเองตอนสร้าง (sync: false): SMARTBOSS_WEBHOOK_SECRET, UI_PASSWORD
+# ห้ามใส่ค่าลับลงไฟล์นี้ (ไฟล์นี้ commit ขึ้น GitHub)
+
+services:
+  - type: web
+    name: smartboss-ads-web
+    runtime: docker
+    dockerContext: ./workflows-2.1/web
+    dockerfilePath: ./workflows-2.1/web/Dockerfile
+    buildFilter:             # deploy ใหม่เฉพาะเมื่อโค้ดเว็บเปลี่ยน
+      paths:
+        - workflows-2.1/web/**
+    region: singapore
+    plan: starter            # free ได้แต่จะหลับเมื่อไม่มีคนใช้ 15 นาที (ปลุกช้าราว 1 นาที)
+    healthCheckPath: /health
+    autoDeploy: true         # push ขึ้น branch หลักแล้ว deploy ใหม่เอง
+    envVars:
+      - key: PORT
+        value: "8080"
+      - key: DATABASE_URL
+        fromDatabase:
+          name: smartboss-ads-db
+          property: connectionString   # Internal URL (อยู่ region เดียวกัน ไม่ต้องใช้ SSL)
+      - key: SMARTBOSS_API_TOKEN       # token ที่ n8n ใช้เรียก API (Header Auth: Bearer <ค่านี้>)
+        generateValue: true
+      - key: SMARTBOSS_WEBHOOK_SECRET  # ต้องตรงกับ SMARTBOSS_WEBHOOK_SECRET ใน n8n (ใช้เซ็น HMAC ตอนกดอนุมัติ)
+        sync: false
+      - key: N8N_WEBHOOK_URL           # ปุ่มอนุมัติ → W4 Execute
+        value: https://n8n.poolvillapattayaparty.com/webhook/smartboss-ads-2-1
+      - key: UI_USER
+        value: admin
+      - key: UI_PASSWORD               # รหัสเข้าหน้าเว็บ (ไม่ตั้ง = เปิดหน้าเว็บจากโดเมนจริงไม่ได้)
+        sync: false
+
+databases:
+  - name: smartboss-ads-db
+    databaseName: smartboss
+    user: smartboss
+    region: singapore
+    plan: basic-256mb        # free ใช้ได้ 30 วันแล้วถูกลบ ไม่เหมาะกับข้อมูลจริง
+    ipAllowList: []          # ไม่เปิดให้ต่อจากนอก Render (ต่อได้เฉพาะ service ใน Render)

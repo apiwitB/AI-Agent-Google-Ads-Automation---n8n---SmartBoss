@@ -1,5 +1,7 @@
 # workflows 2.1 — หน้าเว็บ Smartboss Ads + PostgreSQL (Docker Compose)
 
+
+> **ขึ้นออนไลน์:** deploy หน้าเว็บ + Postgres บน Render และต่อกับ n8n ที่ https://n8n.poolvillapattayaparty.com ดู [DEPLOY-RENDER.md](DEPLOY-RENDER.md) (`render.yaml` อยู่ที่ root ของ repo)
 ชุด Docker Compose ที่รวม **หน้าเว็บ** (ข้อมูลโฆษณา / เปรียบเทียบ 7·14·30 วัน / แชทแจ้งเตือน / คำขอปรับ) กับ **PostgreSQL** ไว้ด้วยกัน
 ใช้ **n8n ตัวเดิม** (`D:\n8n`) ผ่าน network `n8n_default` · แบบรวมของ v8 ดูที่ [docs/v8-simple-redesign.md](../docs/v8-simple-redesign.md)
 

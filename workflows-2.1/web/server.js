@@ -20,7 +20,8 @@ const API_LOG_KEEP = 5000;
 // ---------- database ----------
 types.setTypeParser(20, v => Number(v));   // bigint (COUNT, BIGSERIAL) → number
 types.setTypeParser(1700, v => Number(v)); // numeric → number
-const pool = new Pool({ connectionString: DATABASE_URL, max: 10 });
+// DATABASE_SSL=true เมื่อต่อ Postgres ภายนอกที่บังคับ SSL (เช่น External URL ของ Render) · Internal URL ใน Render ไม่ต้องใช้
+const pool = new Pool({ connectionString: DATABASE_URL, max: 10, ssl: /^(1|true|require)$/i.test(process.env.DATABASE_SSL || '') ? { rejectUnauthorized: false } : undefined });
 const txStore = new AsyncLocalStorage();   // ใน tx() ทุก query ใช้ client เดียวกัน
 const toPg = sql => { let i = 0; return sql.replace(/\?/g, () => '$' + (++i)); }; // SQL ในไฟล์นี้ใช้ ? แทนค่า และไม่มี ? ในสตริง
 const query = (sql, args = []) => (txStore.getStore() || pool).query(toPg(sql), args);
@@ -958,9 +959,22 @@ async function handleApi(req, url, rawBody) {
 // เรียก smartboss-mock:8080 ได้ จึงรับเฉพาะ Host ที่เป็นเครื่องนี้ (กัน container อื่น + DNS rebinding),
 // Origin ต้องตรงกับ Host (กันเว็บอื่นยิงข้ามมา) และ POST ต้องเป็น application/json (กัน form / text/plain ข้ามเว็บ)
 const LOCAL_HOST = /^(localhost|127\.0\.0\.1|\[::1\])(:\d+)?$/i;
+// เปิดหน้าเว็บจากโดเมนจริง (เช่น Render) ได้เมื่อตั้ง UI_PASSWORD · ใช้ HTTP Basic Auth (ผู้ใช้ UI_USER ค่าเริ่มต้น admin)
+// API ของ n8n (/api/agent/ads/*) ใช้ Bearer token แยกต่างหาก ไม่ผ่านตรงนี้
+const UI_USER = process.env.UI_USER || 'admin', UI_PASSWORD = process.env.UI_PASSWORD || '';
+const safeEq = (a, b) => { const x = Buffer.from(String(a)), y = Buffer.from(String(b)); return x.length === y.length && crypto.timingSafeEqual(x, y); };
+function uiAuthOk(req) {
+  const m = /^Basic ([A-Za-z0-9+/=]+)$/.exec(String(req.headers.authorization || ''));
+  if (!m) return false;
+  const text = Buffer.from(m[1], 'base64').toString('utf8'), i = text.indexOf(':');
+  return i > 0 && safeEq(text.slice(0, i), UI_USER) && safeEq(text.slice(i + 1), UI_PASSWORD);
+}
 function uiBlocked(req) {
   const host = String(req.headers.host || '');
-  if (!LOCAL_HOST.test(host)) return 'หน้าเว็บ mock เปิดได้จาก localhost เท่านั้น (Host: ' + host + ')';
+  if (!LOCAL_HOST.test(host)) {
+    if (!UI_PASSWORD) return 'หน้าเว็บเปิดได้จาก localhost เท่านั้น ถ้าจะเปิดจากโดเมนจริงให้ตั้ง UI_PASSWORD (Host: ' + host + ')';
+    if (!uiAuthOk(req)) return 'AUTH';
+  }
   const origin = req.headers.origin;
   if (origin !== undefined) { let oh = ''; try { oh = new URL(origin).host; } catch { /* Origin: null */ } if (oh.toLowerCase() !== host.toLowerCase()) return 'Origin ไม่ตรงกับหน้าเว็บ mock'; }
   if (req.method !== 'GET' && !/^application\/json\b/i.test(String(req.headers['content-type'] || ''))) return 'ต้องส่งเป็น application/json';
@@ -1111,7 +1125,11 @@ const server = http.createServer(async (req, res) => {
     if (url.pathname === '/health') return send(res, 200, { ok: true });
     const isApi = url.pathname.startsWith(PREFIX + '/') || url.pathname === PREFIX;
     const isUi = url.pathname.startsWith('/ui/');
-    if (!isApi) { const why = uiBlocked(req); if (why) return send(res, 403, { ok: false, error: why }); }
+    if (!isApi) {
+      const why = uiBlocked(req);
+      if (why === 'AUTH') { res.writeHead(401, { 'www-authenticate': 'Basic realm="Smartboss Ads 2.1", charset="UTF-8"', 'content-type': 'text/plain; charset=utf-8', 'cache-control': 'no-store' }); return res.end('ต้องเข้าสู่ระบบ'); }
+      if (why) return send(res, 403, { ok: false, error: why });
+    }
     if (isApi || isUi) {
       const raw = req.method === 'POST' ? await readBody(req) : '';
       let out;
