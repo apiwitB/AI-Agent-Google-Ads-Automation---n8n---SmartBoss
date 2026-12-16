@@ -1,27 +1,28 @@
-# Render Blueprint: หน้าเว็บ Smartboss Ads (workflows 2.1) + PostgreSQL
+# Render Blueprint (แผนฟรีทั้งหมด): หน้าเว็บ Smartboss Ads (workflows 2.1) + PostgreSQL
 # ใช้: Render Dashboard → New → Blueprint → เลือก repo นี้ (Render อ่านไฟล์นี้จาก root ของ repo)
 # n8n ไม่อยู่ที่นี่: ใช้ n8n ที่ https://n8n.poolvillapattayaparty.com อยู่แล้ว
 # วิธีทำทีละขั้น: workflows-2.1/DEPLOY-RENDER.md
 #
+# แผนฟรี: เว็บหลับเมื่อไม่มีคนเรียก 15 นาที (ปลุกราว 1 นาที) · ฐานข้อมูลฟรีหมดอายุ 30 วัน ต้องสำรอง/สร้างใหม่ (ดูคู่มือข้อ 5)
 # ค่าที่ต้องกรอกเองตอนสร้าง (sync: false): SMARTBOSS_WEBHOOK_SECRET, UI_PASSWORD
 # ห้ามใส่ค่าลับลงไฟล์นี้ (ไฟล์นี้ commit ขึ้น GitHub)
 
 services:
   - type: web
     name: smartboss-ads-web
-    runtime: docker
-    dockerContext: ./workflows-2.1/web
-    dockerfilePath: ./workflows-2.1/web/Dockerfile
-    buildFilter:             # deploy ใหม่เฉพาะเมื่อโค้ดเว็บเปลี่ยน
-      paths:
-        - workflows-2.1/web/**
+    runtime: node            # ไม่ใช้ Docker: Render ติดตั้งแพ็กเกจแล้วรัน node ตรงๆ (build เร็วกว่า ฟรีเท่ากัน)
+    rootDir: workflows-2.1/web   # build และ deploy ใหม่เฉพาะเมื่อไฟล์ในโฟลเดอร์นี้เปลี่ยน
+    buildCommand: npm ci --omit=dev --no-audit --no-fund
+    startCommand: node server.js
     region: singapore
-    plan: starter            # free ได้แต่จะหลับเมื่อไม่มีคนใช้ 15 นาที (ปลุกช้าราว 1 นาที)
+    plan: free
     healthCheckPath: /health
     autoDeploy: true         # push ขึ้น branch หลักแล้ว deploy ใหม่เอง
     envVars:
-      - key: PORT
-        value: "8080"
+      - key: NODE_VERSION
+        value: "24"
+      - key: NODE_ENV
+        value: production
       - key: DATABASE_URL
         fromDatabase:
           name: smartboss-ads-db
@@ -42,5 +43,5 @@ databases:
     databaseName: smartboss
     user: smartboss
     region: singapore
-    plan: basic-256mb        # free ใช้ได้ 30 วันแล้วถูกลบ ไม่เหมาะกับข้อมูลจริง
-    ipAllowList: []          # ไม่เปิดให้ต่อจากนอก Render (ต่อได้เฉพาะ service ใน Render)
+    plan: free               # หมดอายุ 30 วันหลังสร้าง · มีได้ 1 ฐานข้อมูลฟรีต่อ workspace
+    ipAllowList: []          # ไม่เปิดให้ต่อจากนอก Render (เปิดชั่วคราวตอนสำรองข้อมูลเท่านั้น)
