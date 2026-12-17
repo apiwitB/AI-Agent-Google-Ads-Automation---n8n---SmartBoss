@@ -732,10 +732,18 @@ async function proposalContext(id) {
     const rows = (await rowsIn('search_term_daily', cid, from, to)).filter(r => want.has(String(r.search_term).toLowerCase()) && (!prop.campaign_id || !r.campaign_id || r.campaign_id === String(prop.campaign_id)));
     search_terms = [...groupBy(rows, r => r.search_term)].map(([t, rs]) => ({ search_term: t, ...sumMetrics(rs) })).sort((a, b) => b.cost - a.cost);
   }
+  // ดึงอย่างน้อย 10 อันดับแรกตามค่าใช้จ่าย และขยายอัตโนมัติให้ถึงรายการเป้าหมายของคำขอนี้ (ถ้าอยู่เกินอันดับ 10)
+  const topWithTarget = (list, matchFn, min = 10) => {
+    const idx = prop.target_id ? list.findIndex(matchFn) : -1;
+    return list.slice(0, idx >= 0 ? Math.max(min, idx + 1) : min);
+  };
+  const sameAg = r => !prop.ad_group_id || String(r.ad_group_id) === String(prop.ad_group_id);
+  const campaign_keywords = rep ? topWithTarget(rep.keywords, r => String(r.criterion_id) === String(prop.target_id) && sameAg(r)) : [];
+  const campaign_ads = rep ? topWithTarget(rep.ads, r => String(r.ad_id) === String(prop.target_id) && sameAg(r)) : [];
   return { proposal: publicProposal(prop), period: { from, to, latest: chartTo }, account_totals: acct.totals, campaign,
     campaign_daily: span ? span.daily : [], coverage: span ? span.coverage : null, keyword, keyword_daily, search_terms,
-    campaign_keywords: rep ? rep.keywords.slice(0, 10) : [],
-    ad, ad_daily, ad_group_daily, ad_group_ads, campaign_ads: rep ? rep.ads.slice(0, 10) : [],
+    campaign_keywords,
+    ad, ad_daily, ad_group_daily, ad_group_ads, campaign_ads,
     // กลุ่มโฆษณาทั้งหมดของแคมเปญนี้ (ช่วงเดียวกับที่ AI ใช้) + กลุ่มของคีย์เวิร์ดที่ขอปรับ
     campaign_ad_groups: rep ? rep.ad_groups : [],
     ad_group: rep && prop.ad_group_id ? rep.ad_groups.find(g => g.ad_group_id === String(prop.ad_group_id)) || null : null };
