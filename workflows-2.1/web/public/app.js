@@ -360,21 +360,21 @@ function renderGoogle(r) {
   const rc = r.row_counts;
   const views = [
     { id: 'campaigns', label: 'แคมเปญ', count: r.campaigns.length, html: rowsOr(r.campaigns, () => dataTable('t-campaigns', 'แคมเปญ', [{ t: 'แคมเปญ' }, { t: 'สถานะ' }, { t: 'งบ/วัน', type: 'number' }, { t: 'ค่าใช้จ่าย', type: 'number', sorted: 'descending' }, { t: 'Impr.', type: 'number' }, { t: 'คลิก', type: 'number' }, { t: 'CTR', type: 'number' }, { t: 'CPC', type: 'number' }, { t: 'Conv.', type: 'number' }, { t: 'CPA', type: 'number' }, { t: 'ส่วนแบ่งการแสดงผล', type: 'number' }, { t: 'เสียเพราะงบ', type: 'number' }, { t: 'เสียเพราะอันดับ', type: 'number' }, { t: 'ขึ้นด้านบน', type: 'number' }, { t: 'ขึ้นบนสุด', type: 'number' }, ...cpaCols],
-      r.campaigns.map(x => [C(pick('campaign_id', x.campaign_id, x.name) + sub([x.campaign_id, x.channel_type, BIDDING_TH[x.bidding_strategy_type] || x.bidding_strategy_type].filter(Boolean).join(' · ')), x.name), C(state(x.status) + primaryBadge(x.primary_status), x.status), money(x.daily_budget), money(x.cost), m(x.impressions), m(x.clicks), per(x.ctr), money(x.cpc), m(x.conversions, 2), money(x.cpa), per(x.search_impr_share, 1), per(x.search_budget_lost_is, 1), per(x.search_rank_lost_is, 1), per(x.top_impr_pct, 1), per(x.abs_top_impr_pct, 1), ...cpaCell(x)])), none), note: 'ส่วนแบ่งการแสดงผล = ขึ้นจริงกี่ % จากครั้งที่มีสิทธิ์ขึ้น · เสียเพราะงบ/อันดับ = ส่วนที่ไม่ได้ขึ้นเพราะงบรายวันหมด หรือคะแนน/ราคาประมูลสู้ไม่ได้ · ขึ้นด้านบน/บนสุด = อยู่เหนือผลค้นหาปกติ / อันดับ 1' },
+      r.campaigns.map(x => [C(pick('campaign_id', x.campaign_id, x.name) + sub([x.campaign_id, x.channel_type, BIDDING_TH[x.bidding_strategy_type] || x.bidding_strategy_type].filter(Boolean).join(' · ')), x.name), C(state(x.status) + primaryBadge(x.primary_status), x.status), money(x.daily_budget), money(x.cost), m(x.impressions), m(x.clicks), per(x.ctr), money(x.cpc), m(x.conversions, 3), money(x.cpa), per(x.search_impr_share, 1), per(x.search_budget_lost_is, 1), per(x.search_rank_lost_is, 1), per(x.top_impr_pct, 1), per(x.abs_top_impr_pct, 1), ...cpaCell(x)])), none), note: 'ส่วนแบ่งการแสดงผล = ขึ้นจริงกี่ % จากครั้งที่มีสิทธิ์ขึ้น · เสียเพราะงบ/อันดับ = ส่วนที่ไม่ได้ขึ้นเพราะงบรายวันหมด หรือคะแนน/ราคาประมูลสู้ไม่ได้ · ขึ้นด้านบน/บนสุด = อยู่เหนือผลค้นหาปกติ / อันดับ 1' },
     { id: 'ad_groups', label: 'กลุ่มโฆษณา', count: r.ad_groups.length, html: r.options.ad_groups.length ? rowsOr(r.ad_groups, () => dataTable('t-adgroups', 'กลุ่มโฆษณา', [{ t: 'กลุ่มโฆษณา' }, { t: 'แคมเปญ' }, { t: 'สถานะ' }, { t: 'ค่าใช้จ่าย', type: 'number', sorted: 'descending' }, { t: 'Impr.', type: 'number' }, { t: 'คลิก', type: 'number' }, { t: 'CTR', type: 'number' }, { t: 'CPC', type: 'number' }, { t: 'Conv.', type: 'number' }, { t: 'Conv. rate', type: 'number' }, { t: 'CPA', type: 'number' }, { t: 'ขึ้นด้านบน', type: 'number' }, { t: 'ขึ้นบนสุด', type: 'number' }, ...cpaCols],
-      r.ad_groups.map(x => [C(pick('ad_group_id', x.ad_group_id, x.name) + sub(x.ad_group_id), x.name), C(pick('campaign_id', x.campaign_id, x.campaign_name || x.campaign_id), x.campaign_name), C(state(x.status), x.status), money(x.cost), m(x.impressions), m(x.clicks), per(x.ctr), money(x.cpc), m(x.conversions, 2), per(x.cvr), money(x.cpa), per(x.top_impr_pct, 1), per(x.abs_top_impr_pct, 1), ...cpaCell(x)])), none) : empty('ยังไม่มี <code>/ingest/ad-groups</code>') },
+      r.ad_groups.map(x => [C(pick('ad_group_id', x.ad_group_id, x.name) + sub(x.ad_group_id), x.name), C(pick('campaign_id', x.campaign_id, x.campaign_name || x.campaign_id), x.campaign_name), C(state(x.status), x.status), money(x.cost), m(x.impressions), m(x.clicks), per(x.ctr), money(x.cpc), m(x.conversions, 3), per(x.cvr), money(x.cpa), per(x.top_impr_pct, 1), per(x.abs_top_impr_pct, 1), ...cpaCell(x)])), none) : empty('ยังไม่มี <code>/ingest/ad-groups</code>') },
     { id: 'keywords', label: 'คีย์เวิร์ด', count: rc.keywords[0], note: rc.keywords[0] > 200 ? `แสดง 200 คำแรกที่ใช้เงินมากที่สุด จาก ${fmt(rc.keywords[0])} คำ · กรองหรือค้นหาเพื่อดูคำอื่น` : '', html: rc.keywords[1] || Object.keys(filt).length ? rowsOr(r.keywords, () => dataTable('t-keywords', 'คีย์เวิร์ด', [{ t: 'คีย์เวิร์ด' }, { t: 'Match' }, { t: 'สถานะ' }, { t: 'กลุ่ม' }, { t: 'ค่าใช้จ่าย', type: 'number', sorted: 'descending' }, { t: 'Impr.', type: 'number' }, { t: 'คลิก', type: 'number' }, { t: 'CTR', type: 'number' }, { t: 'CPC', type: 'number' }, { t: 'Conv.', type: 'number' }, { t: 'Conv. rate', type: 'number' }, { t: 'CPA', type: 'number' }, ...cpaCols],
-      r.keywords.map(x => [C(esc(x.text) + sub(x.criterion_id), x.text), C(esc(x.match_type || ''), x.match_type), C(state(x.status), x.status), C(pick('ad_group_id', x.ad_group_id, x.ad_group_name || x.ad_group_id), x.ad_group_name), money(x.cost), m(x.impressions), m(x.clicks), per(x.ctr), money(x.cpc), m(x.conversions, 2), per(x.cvr), money(x.cpa), ...cpaCell(x)])), none) : empty('ยังไม่มี <code>/ingest/keywords</code>') },
+      r.keywords.map(x => [C(esc(x.text) + sub(x.criterion_id), x.text), C(esc(x.match_type || ''), x.match_type), C(state(x.status), x.status), C(pick('ad_group_id', x.ad_group_id, x.ad_group_name || x.ad_group_id), x.ad_group_name), money(x.cost), m(x.impressions), m(x.clicks), per(x.ctr), money(x.cpc), m(x.conversions, 3), per(x.cvr), money(x.cpa), ...cpaCell(x)])), none) : empty('ยังไม่มี <code>/ingest/keywords</code>') },
     { id: 'ads', label: 'โฆษณา', count: (rc.ads || [0])[0], html: (rc.ads || [0, 0])[1] || Object.keys(filt).length ? rowsOr(r.ads || [], () => dataTable('t-ads', 'โฆษณา', [{ t: 'โฆษณา' }, { t: 'ชนิด' }, { t: 'สถานะ' }, { t: 'กลุ่ม' }, { t: 'หน้าปลายทาง' }, { t: 'ค่าใช้จ่าย', type: 'number', sorted: 'descending' }, { t: 'Impr.', type: 'number' }, { t: 'คลิก', type: 'number' }, { t: 'CTR', type: 'number' }, { t: 'Conv.', type: 'number' }, { t: 'Conv. rate', type: 'number' }, { t: 'CPA', type: 'number' }, ...cpaCols],
-      r.ads.map(x => [C(esc(x.name || 'โฆษณา ' + x.ad_id) + sub(x.ad_id), x.name), C(esc(AD_TYPE_TH[x.ad_type] || x.ad_type || '-'), x.ad_type), C(state(x.status), x.status), C(pick('ad_group_id', x.ad_group_id, x.ad_group_name || x.ad_group_id), x.ad_group_name), C(urlLink(x.final_url), x.final_url), money(x.cost), m(x.impressions), m(x.clicks), per(x.ctr), m(x.conversions, 2), per(x.cvr), money(x.cpa), ...cpaCell(x)])), none) : empty('ยังไม่มีข้อมูลโฆษณา: import W1 รุ่นใหม่ (มี Fetch Ad Daily) แล้วรัน Sync อีกครั้ง') },
+      r.ads.map(x => [C(esc(x.name || 'โฆษณา ' + x.ad_id) + sub(x.ad_id), x.name), C(esc(AD_TYPE_TH[x.ad_type] || x.ad_type || '-'), x.ad_type), C(state(x.status), x.status), C(pick('ad_group_id', x.ad_group_id, x.ad_group_name || x.ad_group_id), x.ad_group_name), C(urlLink(x.final_url), x.final_url), money(x.cost), m(x.impressions), m(x.clicks), per(x.ctr), m(x.conversions, 3), per(x.cvr), money(x.cpa), ...cpaCell(x)])), none) : empty('ยังไม่มีข้อมูลโฆษณา: import W1 รุ่นใหม่ (มี Fetch Ad Daily) แล้วรัน Sync อีกครั้ง') },
     { id: 'terms', label: 'คำค้นหา', count: (rc.search_terms || [0])[0], note: `คำที่คนพิมพ์ค้นจริงใน Google ก่อนโฆษณาขึ้น (ไม่ใช่คีย์เวิร์ดที่เราตั้ง) · เรียงตามค่าใช้จ่าย${(rc.search_terms || [0])[0] > 200 ? ` · แสดง 200 คำแรกจาก ${fmt(rc.search_terms[0])} คำ กรองหรือค้นหาเพื่อดูคำอื่น` : ''}`, html: rowsOr(r.search_terms || [], () => dataTable('t-terms', 'คำค้นหา', [{ t: 'คำค้นหา' }, { t: 'กลุ่ม' }, { t: 'แคมเปญ' }, { t: 'ค่าใช้จ่าย', type: 'number', sorted: 'descending' }, { t: 'คลิก', type: 'number' }, { t: 'Impr.', type: 'number' }, { t: 'Conv.', type: 'number' }, { t: 'CPA', type: 'number' }],
-      r.search_terms.map(x => [C(esc(x.search_term), x.search_term), C(x.ad_group_id ? pick('ad_group_id', x.ad_group_id, x.ad_group_name || x.ad_group_id) : '-', x.ad_group_name), C(x.campaign_id ? pick('campaign_id', x.campaign_id, x.campaign_name || x.campaign_id) : '-', x.campaign_name), money(x.cost), m(x.clicks), m(x.impressions), m(x.conversions, 2), money(x.cpa)])), (r.row_counts?.search_terms || [0, 0])[1] ? 'ไม่มีคำค้นที่ตรงกับตัวกรอง' : 'ยังไม่มีข้อมูลคำค้น (รัน Sync ก่อน)') },
+      r.search_terms.map(x => [C(esc(x.search_term), x.search_term), C(x.ad_group_id ? pick('ad_group_id', x.ad_group_id, x.ad_group_name || x.ad_group_id) : '-', x.ad_group_name), C(x.campaign_id ? pick('campaign_id', x.campaign_id, x.campaign_name || x.campaign_id) : '-', x.campaign_name), money(x.cost), m(x.clicks), m(x.impressions), m(x.conversions, 3), money(x.cpa)])), (r.row_counts?.search_terms || [0, 0])[1] ? 'ไม่มีคำค้นที่ตรงกับตัวกรอง' : 'ยังไม่มีข้อมูลคำค้น (รัน Sync ก่อน)') },
     { id: 'wasted', label: 'คำค้นไม่มี conversion', count: r.wasted_search_terms.length, note: `คลิก ≥ ${esc(r.benchmarks.wasted_min_clicks)} แต่ไม่มี conversion · 50 คำแรกตามค่าใช้จ่าย`, html: rowsOr(r.wasted_search_terms, () => dataTable('t-wasted', 'คำค้นหาที่ไม่มี conversion', [{ t: 'คำค้นหา' }, { t: 'กลุ่ม' }, { t: 'ค่าใช้จ่าย', type: 'number', sorted: 'descending' }, { t: 'คลิก', type: 'number' }, { t: 'Impr.', type: 'number' }],
       r.wasted_search_terms.map(x => { const g = optName(r.options.ad_groups, x.ad_group_id); return [C(esc(x.search_term), x.search_term), C(x.ad_group_id ? pick('ad_group_id', x.ad_group_id, g) : '-', g), money(x.cost), m(x.clicks), m(x.impressions)]; })), 'ไม่มีคำค้นที่เข้าเกณฑ์') }
   ];
   $('#dataBody').innerHTML = `
     ${kpis([
-      kpi('ค่าใช้จ่าย', baht(t.cost), delta(c.cost, true)), kpi('Conversions', fmt(t.conversions, 2), delta(c.conversions)),
+      kpi('ค่าใช้จ่าย', baht(t.cost), delta(c.cost, true)), kpi('Conversions', fmt(t.conversions, 3), delta(c.conversions)),
       kpi('CPA', baht(t.cpa), delta(c.cpa, true)), kpi('คลิก', fmt(t.clicks), delta(c.clicks)),
       kpi('Impressions', fmt(t.impressions), delta(c.impressions)), kpi('CTR', pct(t.ctr), delta(c.ctr)),
       kpi('มูลค่า conversion', baht(t.conversions_value), delta(c.conversions_value)), kpi('ROAS', t.roas ?? '-', delta(c.roas))])}
@@ -394,7 +394,7 @@ function chart(daily, cov, from0) {
   for (let i = 0; i < n; i++) {
     const d = byDate.get(dateAt(i)), x = L + i * bw;
     if (!d) { if (seg.length) segs.push(seg); seg = []; continue; } // เส้น conversion ขาดตรงวันที่ไม่มีข้อมูล ไม่ลากข้าม
-    bars += `<rect class="bar" rx="2" x="${x + bw * 0.15}" y="${y(d.cost, maxC)}" width="${bw * 0.7}" height="${H - B - y(d.cost, maxC)}"><title>${d.date}\nค่าใช้จ่าย ${baht(d.cost)}\nconversion ${fmt(d.conversions, 2)}\nCPA ${baht(d.cpa)}</title></rect>`;
+    bars += `<rect class="bar" rx="2" x="${x + bw * 0.15}" y="${y(d.cost, maxC)}" width="${bw * 0.7}" height="${H - B - y(d.cost, maxC)}"><title>${d.date}\nค่าใช้จ่าย ${baht(d.cost)}\nconversion ${fmt(d.conversions, 3)}\nCPA ${baht(d.cpa)}</title></rect>`;
     seg.push(`${x + bw / 2},${y(d.conversions, maxV)}`);
   }
   if (seg.length) segs.push(seg);
@@ -406,7 +406,7 @@ function chart(daily, cov, from0) {
   const gaps = runs.map(g => `<div class="nodata" style="inset-inline-start:${(L + g.start * bw) / W * 100}%;inline-size:${g.len * bw / W * 100}%" title="${thRange(g.from, g.to)}: ไม่มีข้อมูล">${g.len * bw / W > 0.12 ? `<span>ไม่มีข้อมูล<br>${thRange(g.from, g.to)}</span>` : ''}</div>`).join('');
   const summary = runs.length ? `มีข้อมูล ${fmt(cov.days_with_data)} จาก ${fmt(n)} วัน (${thRange(cov.first, cov.last)}) · วันที่เป็นลายทแยงยังไม่ได้ดึงข้อมูลมา` : `มีข้อมูลครบทั้ง ${fmt(n)} วัน`;
   return `<figure class="chart-fig">
-    <div class="legend"><span><i style="background:var(--chart-cost)"></i>ค่าใช้จ่าย (สูงสุด ${baht(maxC)})</span><span><i style="background:var(--chart-conv)"></i>Conversions (สูงสุด ${fmt(maxV, 2)})</span>${runs.length ? '<span><i class="nodata-swatch"></i>ไม่มีข้อมูล</span>' : ''}</div>
+    <div class="legend"><span><i style="background:var(--chart-cost)"></i>ค่าใช้จ่าย (สูงสุด ${baht(maxC)})</span><span><i style="background:var(--chart-conv)"></i>Conversions (สูงสุด ${fmt(maxV, 3)})</span>${runs.length ? '<span><i class="nodata-swatch"></i>ไม่มีข้อมูล</span>' : ''}</div>
     <div class="chart-box"><svg class="chart" viewBox="0 0 ${W} ${H}" preserveAspectRatio="none" role="img" aria-label="กราฟค่าใช้จ่ายและ conversion รายวัน ${n} วัน">${grid}${bars}${lines}${labels}</svg>${gaps}</div>
     <figcaption class="small muted">${summary}</figcaption></figure>`;
 }
@@ -423,15 +423,15 @@ function renderSocial(r) {
   if (!r.row_counts.items[1] && !r.filters.campaign_id) { $('#dataBody').innerHTML = socialEmpty(r); return; }
   const t = r.totals, unit = r.platform === 'meta' ? 'Ad sets' : 'Ad groups';
   const m = (v, d = 0) => C(fmt(v, d), v), money = v => C(baht(v), v);
-  $('#dataBody').innerHTML = `${kpis([kpi('Spend', baht(t.cost)), kpi('Results', fmt(t.conversions, 2)), kpi('Cost / result', baht(t.cpa)), kpi('ROAS', t.roas ?? '-'), kpi('คลิก', fmt(t.clicks)), kpi('Impressions', fmt(t.impressions))])}
+  $('#dataBody').innerHTML = `${kpis([kpi('Spend', baht(t.cost)), kpi('Results', fmt(t.conversions, 3)), kpi('Cost / result', baht(t.cpa)), kpi('ROAS', t.roas ?? '-'), kpi('คลิก', fmt(t.clicks)), kpi('Impressions', fmt(t.impressions))])}
     ${panel(`${unit} <span class="count">${fmt(r.items.length)}</span>`, rowsOr(r.items, () => dataTable('t-social', unit, [{ t: 'ชื่อ' }, { t: 'แคมเปญ' }, { t: 'สถานะ' }, { t: 'งบ/วัน', type: 'number' }, { t: 'Spend', type: 'number', sorted: 'descending' }, { t: 'คลิก', type: 'number' }, { t: 'Results', type: 'number' }, { t: 'Cost/result', type: 'number' }],
-      r.items.map(x => [C(esc(x.name) + sub(x.id), x.name), C(x.campaign_id ? pick('campaign_id', x.campaign_id, x.campaign_name || x.campaign_id) : '-', x.campaign_name), C(state(x.status), x.status), money(x.daily_budget), money(x.cost), m(x.clicks), m(x.conversions, 2), money(x.cpa)])), 'ไม่มีรายการที่ตรงกับตัวกรอง'))}`;
+      r.items.map(x => [C(esc(x.name) + sub(x.id), x.name), C(x.campaign_id ? pick('campaign_id', x.campaign_id, x.campaign_name || x.campaign_id) : '-', x.campaign_name), C(state(x.status), x.status), money(x.daily_budget), money(x.cost), m(x.clicks), m(x.conversions, 3), money(x.cpa)])), 'ไม่มีรายการที่ตรงกับตัวกรอง'))}`;
 }
 // ---------- เปรียบเทียบ (วันที่เลือก vs ค่าเฉลี่ยต่อวัน 7 / 14 / 30 วันก่อนหน้า) ----------
 let cmpPlatform = 'google', cmpWindow = 7, lastCmpSig = '';
 // [key, label, รูปแบบ, ยิ่งน้อยยิ่งดี] · null = ไม่บอกดี/แย่ (ใช้เงินมาก/น้อยขึ้นกับเป้า) แสดงสีกลาง
-const CMP_ROWS = [['cost', 'ค่าใช้จ่าย', 'baht', null], ['conversions', 'Conversions', 'n2'], ['cpa', 'CPA', 'baht', true], ['clicks', 'คลิก', 'n0'], ['impressions', 'Impressions', 'n0'], ['ctr', 'CTR', 'pct'], ['cpc', 'CPC', 'baht', true], ['conversions_value', 'มูลค่า conversion', 'baht'], ['roas', 'ROAS', 'n2']];
-const cmpFmt = (f, v) => f === 'baht' ? baht(v) : f === 'pct' ? pct(v) : fmt(v, f === 'n1' ? 1 : f === 'n2' ? 2 : 0);
+const CMP_ROWS = [['cost', 'ค่าใช้จ่าย', 'baht', null], ['conversions', 'Conversions', 'n3'], ['cpa', 'CPA', 'baht', true], ['clicks', 'คลิก', 'n0'], ['impressions', 'Impressions', 'n0'], ['ctr', 'CTR', 'pct'], ['cpc', 'CPC', 'baht', true], ['conversions_value', 'มูลค่า conversion', 'baht'], ['roas', 'ROAS', 'n2']];
+const cmpFmt = (f, v) => f === 'baht' ? baht(v) : f === 'pct' ? pct(v) : fmt(v, f === 'n3' ? 3 : f === 'n2' ? 2 : f === 'n1' ? 1 : 0);
 function chg(v, inverse) {
   if (v === null || v === undefined) return '<span class="muted">-</span>';
   const good = inverse ? v < 0 : v > 0;
@@ -484,7 +484,7 @@ function renderCompare(c) {
       const aw = x.windows.find(w => w.days === N) || x.windows[0];
       return [C(esc(x.name) + (x.alert_level ? ' ' + pill(x.alert_level, ALERT_TH[x.alert_level]) : '') + sub(`${x.campaign_id}${x.status ? ' · ' + (STATUS_EN[x.status] || x.status) : ''}`), x.name),
         money(x.today.cost), money(aw.avg.cost), dc(aw.change_pct.cost, null),
-        num(x.today.conversions, 2), num(aw.avg.conversions, 2), dc(aw.change_pct.conversions),
+        num(x.today.conversions, 3), num(aw.avg.conversions, 3), dc(aw.change_pct.conversions),
         money(x.today.cpa), money(aw.avg.cpa), dc(aw.change_pct.cpa, true)];
     })) : empty('ไม่มีแคมเปญ');
 
@@ -508,7 +508,7 @@ function cmpChart(c) {
   for (let i = 0; i < n; i++) {
     const d = byDate.get(dateAt(i)); if (!d) continue;
     const x = L + i * bw, sel = d.date === c.date;
-    bars += `<rect class="bar${sel ? ' sel' : ''}" rx="2" x="${x + bw * 0.15}" y="${y(d.cost)}" width="${bw * 0.7}" height="${H - B - y(d.cost)}"><title>${d.date}\nค่าใช้จ่าย ${baht(d.cost)}\nconversion ${fmt(d.conversions, 2)}</title></rect>`;
+    bars += `<rect class="bar${sel ? ' sel' : ''}" rx="2" x="${x + bw * 0.15}" y="${y(d.cost)}" width="${bw * 0.7}" height="${H - B - y(d.cost)}"><title>${d.date}\nค่าใช้จ่าย ${baht(d.cost)}\nconversion ${fmt(d.conversions, 3)}</title></rect>`;
   }
   const lines = c.windows.filter(w => w.days_with_data).map((w, i) => {
     const x1 = L + (n - 1 - w.days) * bw;
@@ -645,7 +645,7 @@ const cvr = m => m && m.clicks ? m.conversions / m.clicks : null;
 // ตัวชี้วัดหลัก 5 ตัว: [key, ชื่อภาษาคน, ย่อ, รูปแบบ, ยิ่งมากยิ่งดี]
 const KPI_DEF = [
   ['cpa', 'ต้นทุนต่อลูกค้า 1 ราย', 'CPA', baht, false],
-  ['conversions', 'ลูกค้าที่ติดต่อเข้ามา', 'Conversions', v => fmt(v, 2), true],
+  ['conversions', 'ลูกค้าที่ติดต่อเข้ามา', 'Conversions', v => fmt(v, 3), true],
   ['cvr', 'คลิกแล้วกลายเป็นลูกค้า', 'Conv. rate', v => pct(v), true],
   ['ctr', 'คนเห็นโฆษณาแล้วกด', 'CTR', v => pct(v), true],
   ['cpc', 'ค่าคลิกเฉลี่ย', 'CPC', baht, false]
@@ -666,14 +666,14 @@ function storyOf(p, x) {
     const t = k.conversions ? toneOf(k.cpa, c?.cpa, false) : 'bad';
     const head = k.conversions ? (t === 'bad' ? 'ได้ลูกค้าแต่แพงเกินไป' : t === 'warn' ? 'ต้นทุนต่อลูกค้าสูงกว่าแคมเปญเล็กน้อย' : 'ต้นทุนต่อลูกค้ายังดีกว่าแคมเปญ') : 'ใช้เงินแต่ยังไม่ได้ลูกค้า';
     const body = k.conversions
-      ? `ช่วง ${d} คีย์เวิร์ดนี้ใช้เงิน <b>${baht(k.cost)}</b> ได้ลูกค้า <b>${fmt(k.conversions, 2)} ราย</b> ตกรายละ <b>${baht(k.cpa)}</b> ขณะที่ทั้งแคมเปญ ${esc(c?.name || '')} ตกรายละ ${baht(c?.cpa)}${c?.cpa ? ` คำนี้จึง${k.cpa > c.cpa ? 'แพงกว่า' : 'ถูกกว่า'}ประมาณ <b>${times(Math.max(k.cpa, c.cpa), Math.min(k.cpa, c.cpa))} เท่า</b>` : ''}`
+      ? `ช่วง ${d} คีย์เวิร์ดนี้ใช้เงิน <b>${baht(k.cost)}</b> ได้ลูกค้า <b>${fmt(k.conversions, 3)} ราย</b> ตกรายละ <b>${baht(k.cpa)}</b> ขณะที่ทั้งแคมเปญ ${esc(c?.name || '')} ตกรายละ ${baht(c?.cpa)}${c?.cpa ? ` คำนี้จึง${k.cpa > c.cpa ? 'แพงกว่า' : 'ถูกกว่า'}ประมาณ <b>${times(Math.max(k.cpa, c.cpa), Math.min(k.cpa, c.cpa))} เท่า</b>` : ''}`
       : `ช่วง ${d} คีย์เวิร์ดนี้ใช้เงิน <b>${baht(k.cost)}</b> มีคนกด ${fmt(k.clicks)} ครั้ง แต่ยังไม่มีใครติดต่อเข้ามาเลย`;
     const effect = p.type === 'pause_keyword' ? 'ถ้าหยุดคำนี้ งบของแคมเปญจะไปถูกใช้กับคีย์เวิร์ดอื่นที่ได้ลูกค้าถูกกว่าแทน แต่ลูกค้าที่เคยมาจากคำนี้อาจหายไปด้วย จึงต้องดูผลหลังหยุด' : '';
     return { tone: t, head, body, effect };
   }
   const g = metricsOf(x.ad_group), a = metricsOf(x.ad);
   const cpaLine = (who, m, baseWho, base) => m.conversions
-    ? `${who}ใช้เงิน <b>${baht(m.cost)}</b> ได้ลูกค้า <b>${fmt(m.conversions, 2)} ราย</b> ตกรายละ <b>${baht(m.cpa)}</b> ขณะที่${baseWho}ตกรายละ ${baht(base?.cpa)}`
+    ? `${who}ใช้เงิน <b>${baht(m.cost)}</b> ได้ลูกค้า <b>${fmt(m.conversions, 3)} ราย</b> ตกรายละ <b>${baht(m.cpa)}</b> ขณะที่${baseWho}ตกรายละ ${baht(base?.cpa)}`
     : `${who}ใช้เงิน <b>${baht(m.cost)}</b> มีคนกด ${fmt(m.clicks)} ครั้ง แต่ยังไม่มีใครติดต่อเข้ามาเลย`;
   const headOf = (m, base) => { const t = m.conversions ? toneOf(m.cpa, base?.cpa, false) : 'bad'; return [t, m.conversions ? (t === 'bad' ? 'ได้ลูกค้าแต่แพงเกินไป' : t === 'warn' ? 'ต้นทุนต่อลูกค้าสูงกว่าเล็กน้อย' : 'ต้นทุนต่อลูกค้ายังดีอยู่') : 'ใช้เงินแต่ยังไม่ได้ลูกค้า']; };
   if (p.type === 'pause_ad' && a) {
@@ -695,7 +695,7 @@ function storyOf(p, x) {
     const t = toneOf(c.cpa, A?.cpa, false), lost = c.search_budget_lost_is;
     const v = p.approved || p.proposed || {}, up = Number(v.amount) > Number(p.before?.amount);
     const head = up ? (t === 'good' ? 'ได้ลูกค้าถูก แต่โฆษณาแสดงไม่เต็มเพราะงบหมด' : 'ขอเพิ่มงบ') : 'ขอลดงบ';
-    const body = `ช่วง ${d} แคมเปญนี้ใช้เงิน <b>${baht(c.cost)}</b> ได้ลูกค้า <b>${fmt(c.conversions, 2)} ราย</b> ตกรายละ <b>${baht(c.cpa)}</b> ทั้งบัญชีตกรายละ ${baht(A?.cpa)}` +
+    const body = `ช่วง ${d} แคมเปญนี้ใช้เงิน <b>${baht(c.cost)}</b> ได้ลูกค้า <b>${fmt(c.conversions, 3)} ราย</b> ตกรายละ <b>${baht(c.cpa)}</b> ทั้งบัญชีตกรายละ ${baht(A?.cpa)}` +
       (lost ? ` และมีช่วงที่โฆษณา<b>ไม่ได้แสดงเพราะงบรายวันหมด ${pct(lost, 1)}</b>` : '');
     const effect = `เปลี่ยนงบรายวันจาก <b>${baht(p.before?.amount)}</b> เป็น <b>${baht(v.amount)}</b> ${up ? 'คาดว่าโฆษณาจะแสดงได้นานขึ้นในแต่ละวัน แต่ต้นทุนต่อลูกค้าอาจขยับขึ้น ต้องดูผล 7 วันหลังปรับ' : 'ใช้เงินน้อยลง ลูกค้าจากแคมเปญนี้อาจลดลงตาม'}`;
     return { tone: up ? (t || 'warn') : 'warn', head, body, effect };
@@ -703,7 +703,7 @@ function storyOf(p, x) {
   if (p.type === 'add_negative_keywords') {
     const T = x.search_terms, cost = T.reduce((s, t) => s + t.cost, 0), conv = T.reduce((s, t) => s + t.conversions, 0);
     return { tone: conv ? 'warn' : 'bad', head: conv ? 'ได้ลูกค้าน้อยเทียบกับเงินที่ใช้' : 'ใช้เงินแต่ไม่ได้ลูกค้า',
-      body: `ช่วง ${d} คำค้นเหล่านี้ทำให้โฆษณาแสดงและถูกกด ใช้เงินรวม <b>${baht(cost)}</b> ได้ลูกค้า <b>${fmt(conv, 2)} ราย</b>`,
+      body: `ช่วง ${d} คำค้นเหล่านี้ทำให้โฆษณาแสดงและถูกกด ใช้เงินรวม <b>${baht(cost)}</b> ได้ลูกค้า <b>${fmt(conv, 3)} ราย</b>`,
       effect: 'เพิ่มเป็นคำเชิงลบ (ตรงตัว) แล้วโฆษณาจะไม่ขึ้นเมื่อมีคนค้นคำเหล่านี้ เงินส่วนนี้จะไปใช้กับคำค้นอื่นแทน' };
   }
   return { tone: null, head: esc(what(p)), body: esc(p.reason || ''), effect: '' };
@@ -724,16 +724,16 @@ function refNow(src, x) {
   const g = metricsOf(x.ad_group), a = x.ad;
   const M = {
     'ad_group.cost': [g?.cost, 'รวมรายวันของกลุ่มโฆษณา'], 'ad_group.clicks': [g?.clicks, 'รวมรายวันของกลุ่มโฆษณา'], 'ad_group.conversions': [g?.conversions, 'รวมรายวันของกลุ่มโฆษณา'],
-    'ad_group.cpa': [g?.cpa, g ? `${baht(g.cost)} ÷ ${fmt(g.conversions, 2)}` : ''], 'ad_group.ctr_pct': [g?.ctr != null ? g.ctr * 100 : null, g ? `${fmt(g.clicks)} ÷ ${fmt(g.impressions)} × 100` : ''],
+    'ad_group.cpa': [g?.cpa, g ? `${baht(g.cost)} ÷ ${fmt(g.conversions, 3)}` : ''], 'ad_group.ctr_pct': [g?.ctr != null ? g.ctr * 100 : null, g ? `${fmt(g.clicks)} ÷ ${fmt(g.impressions)} × 100` : ''],
     'ad.cost': [a?.cost, 'รวมรายวันของโฆษณาชิ้นนี้'], 'ad.clicks': [a?.clicks, 'รวมรายวันของโฆษณาชิ้นนี้'], 'ad.conversions': [a?.conversions, 'รวมรายวันของโฆษณาชิ้นนี้'],
-    'ad.cpa': [a?.cpa, a ? `${baht(a.cost)} ÷ ${fmt(a.conversions, 2)}` : ''], 'ad.ctr_pct': [a?.ctr != null ? a.ctr * 100 : null, a ? `${fmt(a.clicks)} ÷ ${fmt(a.impressions)} × 100` : ''],
+    'ad.cpa': [a?.cpa, a ? `${baht(a.cost)} ÷ ${fmt(a.conversions, 3)}` : ''], 'ad.ctr_pct': [a?.ctr != null ? a.ctr * 100 : null, a ? `${fmt(a.clicks)} ÷ ${fmt(a.impressions)} × 100` : ''],
     'campaign.cost': [c?.cost, 'รวมค่าใช้จ่ายรายวันของแคมเปญ'], 'campaign.clicks': [c?.clicks, 'รวมคลิกรายวัน'], 'campaign.conversions': [c?.conversions, 'รวม conversion รายวัน'],
-    'campaign.cpa': [c?.cpa, c ? `${baht(c.cost)} ÷ ${fmt(c.conversions, 2)}` : ''], 'campaign.ctr_pct': [c?.ctr != null ? c.ctr * 100 : null, c ? `${fmt(c.clicks)} ÷ ${fmt(c.impressions)} × 100` : ''],
+    'campaign.cpa': [c?.cpa, c ? `${baht(c.cost)} ÷ ${fmt(c.conversions, 3)}` : ''], 'campaign.ctr_pct': [c?.ctr != null ? c.ctr * 100 : null, c ? `${fmt(c.clicks)} ÷ ${fmt(c.impressions)} × 100` : ''],
     'campaign.daily_budget': [c?.daily_budget, 'งบรายวันล่าสุดจาก Google'], 'campaign.budget_lost_is_pct': [c?.search_budget_lost_is != null ? c.search_budget_lost_is * 100 : null, 'ค่าจาก Google (ถ่วงตามการแสดงผล)'],
     'campaign.last_7d.cost': [l7?.cost, l7 ? 'ค่าใช้จ่ายรวม ÷ วัน · ' + l7.f : ''], 'campaign.last_7d.conversions': [l7?.conversions, l7 ? 'conversion รวม ÷ วัน · ' + l7.f : ''], 'campaign.last_7d.cpa': [l7?.cpa, l7 ? 'ค่าใช้จ่ายรวม ÷ conversion รวม · ' + l7.f : ''],
-    'account.cost': [A?.cost, 'รวมทุกแคมเปญ'], 'account.conversions': [A?.conversions, 'รวมทุกแคมเปญ'], 'account.cpa': [A?.cpa, A ? `${baht(A.cost)} ÷ ${fmt(A.conversions, 2)}` : ''],
+    'account.cost': [A?.cost, 'รวมทุกแคมเปญ'], 'account.conversions': [A?.conversions, 'รวมทุกแคมเปญ'], 'account.cpa': [A?.cpa, A ? `${baht(A.cost)} ÷ ${fmt(A.conversions, 3)}` : ''],
     'keyword.cost': [k?.cost, 'รวมรายวันของคีย์เวิร์ด'], 'keyword.clicks': [k?.clicks, 'รวมรายวันของคีย์เวิร์ด'], 'keyword.conversions': [k?.conversions, 'รวมรายวันของคีย์เวิร์ด'],
-    'keyword.cpa': [k?.cpa, k ? `${baht(k.cost)} ÷ ${fmt(k.conversions, 2)}` : ''],
+    'keyword.cpa': [k?.cpa, k ? `${baht(k.cost)} ÷ ${fmt(k.conversions, 3)}` : ''],
     'search_terms.cost': [T.length ? sum('cost') : null, `รวม ${T.length} คำค้น`], 'search_terms.clicks': [T.length ? sum('clicks') : null, `รวม ${T.length} คำค้น`], 'search_terms.conversions': [T.length ? sum('conversions') : null, `รวม ${T.length} คำค้น`]
   };
   void div;
@@ -746,7 +746,7 @@ function refNowText(src, v) {
   if (/_pct$/.test(src)) return fmt(v, 2) + '%';
   if (/^account\.change\./.test(src)) return (v > 0 ? '+' : '') + fmt(v, 2) + '%';
   if (/\.clicks$/.test(src)) return fmt(v) + ' ครั้ง';
-  return fmt(v, 2);
+  return fmt(v, 3);
 }
 function refOrigin(src) {
   const [scope] = src.split('.');
@@ -811,15 +811,15 @@ function renderProposalDetail(x) {
   const hl = (cells, on) => on ? Object.assign(cells, { cls: 'hl' }) : cells;
   const num = { type: 'number' };
   const adsTbl = adList.length ? dataTable('t-prop-ads', 'โฆษณา', [{ t: 'โฆษณา' }, { t: 'กลุ่มโฆษณา' }, { t: 'ค่าใช้จ่าย', ...num, sorted: 'descending' }, { t: 'คลิก', ...num }, { t: 'ลูกค้า', ...num }, { t: 'ต้นทุน/ลูกค้า', ...num }, { t: `เทียบ${(x.ad_group_ads || []).length ? 'กลุ่ม' : 'แคมเปญ'}`, ...num }],
-    adList.map(r => { const me = p.type === 'pause_ad' && String(r.ad_id) === String(p.target_id); return hl([C(esc(r.name || 'โฆษณา ' + r.ad_id) + (r.status && r.status !== 'ENABLED' ? ' ' + state(r.status) : '') + (me ? ' ' + pill('pending', 'คำขอนี้') : '') + sub(r.ad_id), r.name), C(esc(r.ad_group_name || '-'), r.ad_group_name), C(baht(r.cost), r.cost), C(fmt(r.clicks), r.clicks), C(fmt(r.conversions, 2), r.conversions), C(baht(r.cpa), r.cpa), toneCell(metricsOf(r), adBase)], me); })) : '';
+    adList.map(r => { const me = p.type === 'pause_ad' && String(r.ad_id) === String(p.target_id); return hl([C(esc(r.name || 'โฆษณา ' + r.ad_id) + (r.status && r.status !== 'ENABLED' ? ' ' + state(r.status) : '') + (me ? ' ' + pill('pending', 'คำขอนี้') : '') + sub(r.ad_id), r.name), C(esc(r.ad_group_name || '-'), r.ad_group_name), C(baht(r.cost), r.cost), C(fmt(r.clicks), r.clicks), C(fmt(r.conversions, 3), r.conversions), C(baht(r.cpa), r.cpa), toneCell(metricsOf(r), adBase)], me); })) : '';
   const kws = x.campaign_keywords.length ? dataTable('t-prop-kws', 'คีย์เวิร์ดในแคมเปญ', [{ t: 'คีย์เวิร์ด' }, { t: 'Match' }, { t: 'กลุ่ม' }, { t: 'ค่าใช้จ่าย', ...num, sorted: 'descending' }, { t: 'คลิก', ...num }, { t: 'ลูกค้า', ...num }, { t: 'ต้นทุน/ลูกค้า', ...num }, { t: 'เทียบแคมเปญ', ...num }],
-    x.campaign_keywords.map(r => { const me = String(r.criterion_id) === String(p.target_id); return hl([C(esc(r.text) + (me ? ' ' + pill('pending', 'คำขอนี้') : ''), r.text), C(esc(r.match_type || ''), r.match_type), C(esc(r.ad_group_name || '-'), r.ad_group_name), C(baht(r.cost), r.cost), C(fmt(r.clicks), r.clicks), C(fmt(r.conversions, 2), r.conversions), C(baht(r.cpa), r.cpa), toneCell(metricsOf(r), c)], me); })) : '';
+    x.campaign_keywords.map(r => { const me = String(r.criterion_id) === String(p.target_id); return hl([C(esc(r.text) + (me ? ' ' + pill('pending', 'คำขอนี้') : ''), r.text), C(esc(r.match_type || ''), r.match_type), C(esc(r.ad_group_name || '-'), r.ad_group_name), C(baht(r.cost), r.cost), C(fmt(r.clicks), r.clicks), C(fmt(r.conversions, 3), r.conversions), C(baht(r.cpa), r.cpa), toneCell(metricsOf(r), c)], me); })) : '';
   const G = (x.campaign_ad_groups || []).map(metricsOf);
   const agTbl = G.length ? dataTable('t-prop-ags', 'กลุ่มโฆษณาในแคมเปญ', [{ t: 'กลุ่มโฆษณา' }, { t: 'ค่าใช้จ่าย', ...num, sorted: 'descending' }, { t: 'คลิก', ...num }, { t: 'CTR', ...num }, { t: 'ลูกค้า', ...num }, { t: 'Conv. rate', ...num }, { t: 'ต้นทุน/ลูกค้า', ...num }, { t: 'เทียบแคมเปญ', ...num }],
-    G.map(g => { const me = String(g.ad_group_id) === String(p.ad_group_id); return hl([C(esc(g.name) + (g.status && g.status !== 'ENABLED' ? ' ' + state(g.status) : '') + (me ? ' ' + pill('pending', 'คำขอนี้') : ''), g.name), C(baht(g.cost), g.cost), C(fmt(g.clicks), g.clicks), C(pct(g.ctr), g.ctr), C(fmt(g.conversions, 2), g.conversions), C(pct(g.cvr), g.cvr), C(baht(g.cpa), g.cpa), toneCell(g, c)], me); }),
-    `<tr><th scope="row">รวมแคมเปญ</th><td class="n">${baht(c?.cost)}</td><td class="n">${fmt(c?.clicks)}</td><td class="n">${pct(c?.ctr)}</td><td class="n">${fmt(c?.conversions, 2)}</td><td class="n">${pct(c?.cvr)}</td><td class="n">${baht(c?.cpa)}</td><td></td></tr>`) : '';
+    G.map(g => { const me = String(g.ad_group_id) === String(p.ad_group_id); return hl([C(esc(g.name) + (g.status && g.status !== 'ENABLED' ? ' ' + state(g.status) : '') + (me ? ' ' + pill('pending', 'คำขอนี้') : ''), g.name), C(baht(g.cost), g.cost), C(fmt(g.clicks), g.clicks), C(pct(g.ctr), g.ctr), C(fmt(g.conversions, 3), g.conversions), C(pct(g.cvr), g.cvr), C(baht(g.cpa), g.cpa), toneCell(g, c)], me); }),
+    `<tr><th scope="row">รวมแคมเปญ</th><td class="n">${baht(c?.cost)}</td><td class="n">${fmt(c?.clicks)}</td><td class="n">${pct(c?.ctr)}</td><td class="n">${fmt(c?.conversions, 3)}</td><td class="n">${pct(c?.cvr)}</td><td class="n">${baht(c?.cpa)}</td><td></td></tr>`) : '';
   const st = x.search_terms.length ? dataTable('t-prop-terms', 'คำค้นที่จะกัน', [{ t: 'คำค้น' }, { t: 'ค่าใช้จ่าย', ...num, sorted: 'descending' }, { t: 'คลิก', ...num }, { t: 'ลูกค้า', ...num }],
-    x.search_terms.map(t => [C(esc(t.search_term), t.search_term), C(baht(t.cost), t.cost), C(fmt(t.clicks), t.clicks), C(fmt(t.conversions, 2), t.conversions)])) : '';
+    x.search_terms.map(t => [C(esc(t.search_term), t.search_term), C(baht(t.cost), t.cost), C(fmt(t.clicks), t.clicks), C(fmt(t.conversions, 3), t.conversions)])) : '';
 
   // 5) ตรวจสอบความถูกต้อง
   const checks = (p.references || []).map(r => {
@@ -828,7 +828,7 @@ function renderProposalDetail(x) {
     const rp = refParts(r);
     return [esc(rp.label) + (rp.period ? sub(rp.period) : ''), esc(rp.text), refNowText(r.source, now), same === null ? '<span class="muted">ไม่ได้ตรวจ</span>' : same ? '<span class="up">✅ ตรง</span>' : '<span class="down">⚠️ ต่าง (ข้อมูลอัปเดตหลังสร้างคำขอ)</span>', esc(how), `${esc(refOrigin(r.source))}<span class="sub" title="ชื่อข้อมูลในระบบ">${esc(r.source)}</span>`];
   });
-  const raw = [['การแสดงผล', 'impressions', v => fmt(v)], ['คลิก', 'clicks', v => fmt(v)], ['ค่าใช้จ่าย', 'cost', baht], ['Conversions', 'conversions', v => fmt(v, 2)], ['CPA', 'cpa', baht], ['CTR', 'ctr', v => pct(v)], ['CPC', 'cpc', baht], ['Conv. rate', 'cvr', v => pct(v)]];
+  const raw = [['การแสดงผล', 'impressions', v => fmt(v)], ['คลิก', 'clicks', v => fmt(v)], ['ค่าใช้จ่าย', 'cost', baht], ['Conversions', 'conversions', v => fmt(v, 3)], ['CPA', 'cpa', baht], ['CTR', 'ctr', v => pct(v)], ['CPC', 'cpc', baht], ['Conv. rate', 'cvr', v => pct(v)]];
   const ag = metricsOf(x.ad_group);
   const cols = [a && ['โฆษณานี้', a], k && ['คีย์เวิร์ดนี้', k], ag && ['กลุ่มโฆษณา', ag], c && ['แคมเปญ', c], A && ['ทั้งบัญชี', A]].filter(Boolean);
   const rawTbl = table('ตัวเลขดิบ', ['ตัวชี้วัด', ...cols.map(([n]) => ({ t: n, n: 1 }))], raw.map(([l, key, f]) => [esc(l), ...cols.map(([, m]) => f(m[key]))]))
