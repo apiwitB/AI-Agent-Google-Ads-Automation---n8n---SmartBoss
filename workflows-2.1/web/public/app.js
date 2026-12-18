@@ -1,5 +1,10 @@
 'use strict';
 const $ = s => document.querySelector(s);
+// ไอคอน Font Awesome จาก sprite ใน index.html (ตกแต่ง · ซ่อนจาก screen reader)
+const ic = n => `<svg class="fa" aria-hidden="true"><use href="#fa-${n}"/></svg>`;
+// สัญญาณดี/แย่: รูปทรงต่างกันด้วย ไม่พึ่งสีอย่างเดียว (มีข้อความกำกับทุกจุด)
+const DOT_IC = { good: 'circle-check', warn: 'triangle-exclamation', bad: 'circle-xmark', none: 'circle-minus' };
+const dot = t => `<svg class="fa i-${t}" aria-hidden="true"><use href="#fa-${DOT_IC[t]}"/></svg>`;
 const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const fmt = (v, d = 0) => v === null || v === undefined || v === '' ? '-' : Number(v).toLocaleString('en-US', { maximumFractionDigits: d, minimumFractionDigits: 0 });
 const baht = v => v === null || v === undefined ? '-' : '฿' + fmt(v, 2);
@@ -46,6 +51,7 @@ function go(name, arg) {
   if (name === 'data') { lastDataSig = ''; loadData(); }
   if (name === 'settings') renderSettings();
   if (name === 'log') renderLog();
+  if (name === 'chat' && S) refresh();
   renderActive(true);
   history.replaceState(null, '', '#' + name + (name === 'proposal' ? '/' + propId : ''));
   if (name === 'proposal') window.scrollTo(0, 0);
@@ -246,17 +252,23 @@ $('#dataBody').addEventListener('beforematch', e => { const p = e.target.closest
 const rowsOr = (rows, render, emptyText) => rows.length ? render() : `<div class="empty small">${emptyText}</div>`;
 
 // ---------- polling ----------
+let lastPoll = 0, polling = false, pollAgain = false, chatWaitUntil = 0;
+// หลังส่งข้อความในแชท ถามทุก 2 วิ จนบอทตอบ (ไม่เกิน 30 วิ) · หน้าแชทปกติ 5 วิ · หน้าอื่น 10 วิ
+const pollMs = () => tab !== 'chat' ? 10000 : Date.now() < chatWaitUntil ? 2000 : 5000;
 async function refresh() {
+  if (polling) { pollAgain = true; return; }
+  polling = true; lastPoll = Date.now();
   try {
     S = await api('/ui/state');
     renderConn();
     renderActive();
     const sig = JSON.stringify([S.counts, S.ingest_runs[0]?.id]);
     if (tab === 'data' && sig !== lastDataSig) loadData();
-  } catch (e) { $('#conn').innerHTML = `<b><span class="dot off"></span> mock ไม่ตอบ</b><span class="detail">${esc(e.message)}</span>`; }
+  } catch (e) { $('#conn').innerHTML = `<b><span class="dot off"></span> mock ไม่ตอบ</b><span class="detail">${esc(e.message)}</span>`; lastPoll = Date.now() + 20000; }
+  finally { polling = false; if (pollAgain) { pollAgain = false; refresh(); } }
 }
-// poll ทุก 5 วิ เฉพาะตอนเปิดหน้าอยู่ · server ตอบ 304 ถ้าไม่มีอะไรเปลี่ยน · วาดใหม่เฉพาะส่วนที่ข้อมูลเปลี่ยน
-setInterval(() => { if (!document.hidden) refresh(); }, 5000);
+// poll เฉพาะตอนเปิดหน้าอยู่ (ความถี่ดู pollMs) · server ตอบ 304 ถ้าไม่มีอะไรเปลี่ยน · วาดใหม่เฉพาะส่วนที่ข้อมูลเปลี่ยน
+setInterval(() => { if (!document.hidden && Date.now() - lastPoll >= pollMs() - 500) refresh(); }, 1000);
 document.addEventListener('visibilitychange', () => { if (!document.hidden) refresh(); });
 const fromHash = () => { const [h, arg] = location.hash.slice(1).split('/'); if (h && (h !== tab || (arg && arg !== propId)) && document.getElementById('tab-' + h)) go(h, arg && decodeURIComponent(arg)); };
 window.addEventListener('hashchange', fromHash);
@@ -276,6 +288,7 @@ function renderActive(force) {
   if (tab === 'overview') renderOverview();
   if (tab === 'proposals' && changed('proposals', [S.proposals, S.group, propFilter])) renderProposals();
   if (tab === 'proposal') { const p = S.proposals.find(x => x.id === propId); const sig = JSON.stringify(p || null); if (sig !== lastPropSig) loadProposal(sig); }
+  if (S.messages.at(-1)?.from === 'bot') chatWaitUntil = 0;
   if (tab === 'chat' && changed('chat', [S.messages, S.typing, S.group])) renderChat();
   if (tab === 'summaries' && changed('summaries', S.summaries)) renderSummaries();
   if (tab === 'log' && logView === 'wh') renderLog();
@@ -370,7 +383,7 @@ document.addEventListener('click', e => {
 function trendBox(id, opts) {
   trendBoxes[id] = opts;
   queueMicrotask(() => loadTrend(id));
-  return `<section class="panel" id="${id}" aria-busy="true"><h2>${opts.title || '📈 แนวโน้ม'}</h2><p class="muted">กำลังโหลด…</p></section>`;
+  return `<section class="panel" id="${id}" aria-busy="true"><h2>${opts.title || ic('chart-line') + ' แนวโน้ม'}</h2><p class="muted">กำลังโหลด…</p></section>`;
 }
 async function loadTrend(id) {
   const el = document.getElementById(id), o = trendBoxes[id];
@@ -382,7 +395,7 @@ async function loadTrend(id) {
     const r = await api(`/ui/daily?from=${from}&to=${to}${qs}`);
     if (trendN !== n) return; // เปลี่ยนช่วงระหว่างโหลด
     el.outerHTML = trendHtml(id, o, n, trimTail(fillDays(r.daily, from, to)), r.first);
-  } catch (e) { el.innerHTML = `<h2>${o.title || '📈 แนวโน้ม'}</h2>` + empty('โหลดกราฟไม่ได้: ' + esc(e.message)); }
+  } catch (e) { el.innerHTML = `<h2>${o.title || ic('chart-line') + ' แนวโน้ม'}</h2>` + empty('โหลดกราฟไม่ได้: ' + esc(e.message)); }
 }
 document.addEventListener('click', e => {
   const b = e.target.closest('.trend-seg button'); if (!b) return;
@@ -401,7 +414,7 @@ function bucketize(days, size) {
 function trendHtml(id, o, n, all, firstDate) {
   const goal = Number(o.goal) || 0;
   const seg = `<div class="seg trend-seg" role="group" aria-label="ช่วงแนวโน้ม">${TREND_PERIODS.map(([d, l]) => `<button type="button" data-n="${d}" aria-pressed="${d === n}">${esc(l)}</button>`).join('')}</div>`;
-  const head = `<h2>${o.title || '📈 แนวโน้ม'}</h2>${seg}`;
+  const head = `<h2>${o.title || ic('chart-line') + ' แนวโน้ม'}</h2>${seg}`;
   if (all.length < n) return `<section class="panel trend-panel" id="${id}">${head}<p class="muted">ข้อมูลยังไม่ถึง ${n} วัน</p></section>`;
   const cur = all.slice(-n), prev = all.slice(-2 * n, -n);
   const prevHave = prev.filter(d => !d.missing).length, prevOk = prev.length === n && prevHave >= n * 0.8;
@@ -430,11 +443,11 @@ function trendChange(key, c) {
 function verdictLine(c) {
   const s = trendChange('cost', c), v = trendChange('conversions', c), a = trendChange('cpa', c);
   if (s.change === null || v.change === null) return '';
-  if (v.now < 10 || v.before < 10) return '<p class="trend-verdict"><b>⚪ Conversions น้อยกว่า 10 ครั้งในช่วงใดช่วงหนึ่ง ยังสรุปไม่ได้</b></p>';
+  if (v.now < 10 || v.before < 10) return '<p class="trend-verdict"><b>' + dot('none') + ' Conversions น้อยกว่า 10 ครั้งในช่วงใดช่วงหนึ่ง ยังสรุปไม่ได้</b></p>';
   const up = s.change >= 5, down = s.change <= -5;
-  const head = up ? (v.change >= s.change - 3 ? '🟢 ใช้เงินเพิ่ม และ conversion เพิ่มตาม' : v.change > 3 ? '🟡 ใช้เงินเพิ่ม conversion เพิ่มแต่ไม่ทันเงิน' : '🔴 ใช้เงินเพิ่ม แต่ conversion ไม่เพิ่ม')
-    : down ? (v.change >= s.change + 3 ? '🟢 ใช้เงินน้อยลง conversion ลดน้อยกว่า (คุ้มขึ้น)' : '🔴 ใช้เงินน้อยลง และ conversion ลดมากกว่าเงินที่ลด')
-    : (v.change > 3 ? '🟢 ใช้เงินเท่าเดิม แต่ได้ conversion เพิ่ม' : v.change < -3 ? '🔴 ใช้เงินเท่าเดิม แต่ conversion ลดลง' : '🟡 เงินและ conversion แทบไม่เปลี่ยน');
+  const head = up ? (v.change >= s.change - 3 ? dot('good') + ' ใช้เงินเพิ่ม และ conversion เพิ่มตาม' : v.change > 3 ? dot('warn') + ' ใช้เงินเพิ่ม conversion เพิ่มแต่ไม่ทันเงิน' : dot('bad') + ' ใช้เงินเพิ่ม แต่ conversion ไม่เพิ่ม')
+    : down ? (v.change >= s.change + 3 ? dot('good') + ' ใช้เงินน้อยลง conversion ลดน้อยกว่า (คุ้มขึ้น)' : dot('bad') + ' ใช้เงินน้อยลง และ conversion ลดมากกว่าเงินที่ลด')
+    : (v.change > 3 ? dot('good') + ' ใช้เงินเท่าเดิม แต่ได้ conversion เพิ่ม' : v.change < -3 ? dot('bad') + ' ใช้เงินเท่าเดิม แต่ conversion ลดลง' : dot('warn') + ' เงินและ conversion แทบไม่เปลี่ยน');
   const budget = a => a.filter(d => !d.missing && d.daily_budget).map(d => d.daily_budget);
   const nb = budget(c.cur), pb = budget(c.prev), avg = x => x.reduce((n, y) => n + y, 0) / x.length;
   const bt = !nb.length || !pb.length ? '' : Math.abs(pctChg(avg(nb), avg(pb))) < 1 ? ` · งบ/วันไม่เปลี่ยน (${baht(avg(nb))})` : ` · งบ/วัน ${baht(avg(pb))} → ${baht(avg(nb))}`;
@@ -558,7 +571,7 @@ function overviewHtml(o) {
   const verdictTone = ta.good === false || tv.good === false ? 'warn' : ta.good || tv.good ? 'good' : 'none';
   const headline = `<section class="panel story t-${verdictTone}">
     <p class="eyebrow">สรุป 7 วันล่าสุด (${esc(thRange(last[0].date, last.at(-1).date))}) เทียบ 7 วันก่อนหน้า</p>
-    <h2>${tv.good === true && ta.good !== false ? '🟢 ได้ conversion มากขึ้น ต้นทุนไม่แพงขึ้น' : ta.good === false && tv.good !== true ? '🔴 ต้นทุนต่อ conversion แพงขึ้น' : tv.good === false ? '🟡 conversion ลดลง' : ta.good === true ? '🟢 ต้นทุนต่อ conversion ถูกลง' : '⚪ ทรงตัว'}</h2>
+    <h2>${tv.good === true && ta.good !== false ? dot('good') + ' ได้ conversion มากขึ้น ต้นทุนไม่แพงขึ้น' : ta.good === false && tv.good !== true ? dot('bad') + ' ต้นทุนต่อ conversion แพงขึ้น' : tv.good === false ? dot('warn') + ' conversion ลดลง' : ta.good === true ? dot('good') + ' ต้นทุนต่อ conversion ถูกลง' : dot('none') + ' ทรงตัว'}</h2>
     <p>ใช้เงิน <b>${baht(v.cost)}</b> (${esc(tc.text)}) ได้ conversion <b>${fmt(v.conv, 1)} ครั้ง</b> (${esc(tv.text)}) ตกครั้งละ <b>${baht(v.cpa)}</b> (${esc(ta.text)})${goal ? ` · เป้าหมาย ${baht(goal)} ${cpaTone === 'good' ? '✅ ถึงเป้าแล้ว' : `ยังขาดอีก ${baht(v.cpa - goal)} ต่อราย`}` : ''}</p>
   </section>`;
 
@@ -593,10 +606,10 @@ function overviewHtml(o) {
 
   // 6) คำค้นดี / เปลืองเงิน
   const good = (r.search_terms || []).filter(t => t.conversions >= 2 && t.cpa !== null).sort((a, b) => a.cpa - b.cpa).slice(0, 6);
-  const goodHtml = good.length ? `<ul class="ov-list">${good.map(t => `<li>🟢 <b>${esc(t.search_term)}</b> <span class="muted small">· conversion ${fmt(t.conversions, 1)} ครั้ง · ตกครั้งละ ${baht(t.cpa)} · ${esc(t.ad_group_name || '')}</span></li>`).join('')}</ul>` : '<p class="muted">ยังไม่มีคำค้นที่ได้ conversion ≥ 2 ครั้ง</p>';
+  const goodHtml = good.length ? `<ul class="ov-list">${good.map(t => `<li>${dot('good')} <b>${esc(t.search_term)}</b> <span class="muted small">· conversion ${fmt(t.conversions, 1)} ครั้ง · ตกครั้งละ ${baht(t.cpa)} · ${esc(t.ad_group_name || '')}</span></li>`).join('')}</ul>` : '<p class="muted">ยังไม่มีคำค้นที่ได้ conversion ≥ 2 ครั้ง</p>';
   const waste = [...(r.keywords || []).filter(x => !(x.conversions > 0) && x.cost > 0).map(x => ({ name: x.text, what: 'คีย์เวิร์ด', cost: x.cost, clicks: x.clicks })),
     ...(r.wasted_search_terms || []).map(x => ({ name: x.search_term, what: 'คำค้น', cost: x.cost, clicks: x.clicks }))].sort((a, b) => b.cost - a.cost).slice(0, 6);
-  const wasteHtml = waste.length ? `<ul class="ov-list">${waste.map(x => `<li>🔴 <b>${esc(x.name)}</b> <span class="muted small">· ${esc(x.what)} · ใช้ ${baht(x.cost)} · คลิก ${fmt(x.clicks)} · ยังไม่ได้ conversion</span></li>`).join('')}</ul>` : '<p class="muted">✅ ไม่มีคำที่ใช้เงินแต่ไม่ได้ conversion</p>';
+  const wasteHtml = waste.length ? `<ul class="ov-list">${waste.map(x => `<li>${dot('bad')} <b>${esc(x.name)}</b> <span class="muted small">· ${esc(x.what)} · ใช้ ${baht(x.cost)} · คลิก ${fmt(x.clicks)} · ยังไม่ได้ conversion</span></li>`).join('')}</ul>` : '<p class="muted">✅ ไม่มีคำที่ใช้เงินแต่ไม่ได้ conversion</p>';
 
   // 7) สรุปจาก AI ล่าสุด
   const sum = S.summaries[0];
@@ -613,11 +626,11 @@ function overviewHtml(o) {
   return `${status}${memberWarn}
     ${headline}
     ${cards}
-    ${trendBox('trend-ov', { goal, title: '📈 แนวโน้ม' })}
-    <div class="ov-two">${panel(`⚠️ เรื่องที่ต้องดู <span class="count">${fmt(alerts.length)}</span>`, alertHtml)}${panel(`🃏 รออนุมัติ <span class="count">${fmt(pend.length)}</span>`, pendHtml)}</div>
-    ${panel('🗂 แคมเปญ 30 วัน', campTbl)}
-    <div class="ov-two">${panel('🟢 คำค้นที่ได้ conversion ถูกที่สุด', goodHtml)}${panel('🔴 ใช้เงินแต่ยังไม่ได้ conversion (30 วัน)', wasteHtml)}</div>
-    ${panel('🤖 สรุปจาก AI ล่าสุด', aiHtml)}
+    ${trendBox('trend-ov', { goal, title: ic('chart-line') + ' แนวโน้ม' })}
+    <div class="ov-two">${panel(`${ic('triangle-exclamation')} เรื่องที่ต้องดู <span class="count">${fmt(alerts.length)}</span>`, alertHtml)}${panel(`${ic('hourglass-half')} รออนุมัติ <span class="count">${fmt(pend.length)}</span>`, pendHtml)}</div>
+    ${panel(ic('layer-group') + ' แคมเปญ 30 วัน', campTbl)}
+    <div class="ov-two">${panel(ic('circle-check') + ' คำค้นที่ได้ conversion ถูกที่สุด', goodHtml)}${panel(ic('circle-exclamation') + ' ใช้เงินแต่ยังไม่ได้ conversion (30 วัน)', wasteHtml)}</div>
+    ${panel(ic('robot') + ' สรุปจาก AI ล่าสุด', aiHtml)}
     ${sys}`;
 }
 
@@ -700,7 +713,7 @@ function renderGoogle(r) {
       kpi('CPA', baht(t.cpa), delta(c.cpa, true)), kpi('คลิก', fmt(t.clicks), delta(c.clicks)),
       kpi('Impressions', fmt(t.impressions), delta(c.impressions)), kpi('CTR', pct(t.ctr), delta(c.ctr)),
       kpi('มูลค่า conversion', baht(t.conversions_value), delta(c.conversions_value)), kpi('ROAS', t.roas ?? '-', delta(c.roas))])}
-    ${trendBox('trend-data', { cards: true, goal: r.goal.target_cpa, campaign_id: filt.campaign_id, ad_group_id: filt.ad_group_id, title: '📈 แนวโน้ม' + (filt.ad_group_id ? ' · กลุ่มที่เลือก' : filt.campaign_id ? ' · แคมเปญที่เลือก' : ' · ทั้งบัญชี') })}
+    ${trendBox('trend-data', { cards: true, goal: r.goal.target_cpa, campaign_id: filt.campaign_id, ad_group_id: filt.ad_group_id, title: ic('chart-line') + ' แนวโน้ม' + (filt.ad_group_id ? ' · กลุ่มที่เลือก' : filt.campaign_id ? ' · แคมเปญที่เลือก' : ' · ทั้งบัญชี') })}
     <div class="split">${panel('ค่าใช้จ่ายและ conversion รายวัน', chart(r.daily, r.coverage))}${findingsList(r)}</div>
     ${tabs(views)}`;
 }
@@ -781,7 +794,8 @@ const ACTION = {
 };
 const PLATFORM_TH = { google: 'Google Ads', meta: 'Meta', tiktok: 'TikTok' };
 // ระดับที่คำขอแตะ (ป้ายบนการ์ด)
-const SCOPE_TH = { campaign: '🗂 ระดับแคมเปญ', ad_group: '📁 ระดับกลุ่มโฆษณา', keyword: '🔑 ระดับคีย์เวิร์ด', ad: '📰 ระดับโฆษณา' };
+const SCOPE_TH = { campaign: 'ระดับแคมเปญ', ad_group: 'ระดับกลุ่มโฆษณา', keyword: 'ระดับคีย์เวิร์ด', ad: 'ระดับโฆษณา' };
+const SCOPE_IC = { campaign: 'bullhorn', ad_group: 'folder', keyword: 'key', ad: 'rectangle-ad' };
 const levelOf = p => p.level || ({ set_campaign_budget: 'campaign', pause_campaign: 'campaign', pause_ad_group: 'ad_group', enable_ad_group: 'ad_group', pause_ad: 'ad' }[p.type] || (/keyword/.test(p.type) ? 'keyword' : 'campaign'));
 function actionOf(p) {
   const [icon, verb, tone] = ACTION[p.type] || ['🔧', TYPE_TH[p.type] || p.type, 'brand'];
@@ -824,7 +838,7 @@ function cardHtml(p, compact) {
   const acts = p.status === 'pending' ? `<button type="button" class="btn ok" data-act="approve" data-id="${esc(p.id)}">✅ อนุมัติ</button><button type="button" class="btn" data-act="edit" data-id="${esc(p.id)}">✏️ แก้ไข</button><button type="button" class="btn no" data-act="reject" data-id="${esc(p.id)}">❌ ปฏิเสธ</button>` : '';
   return `<article class="card prop-card" data-status="${esc(p.status)}">
     <header>
-      <span class="plat">${esc(PLATFORM_TH[p.platform] || p.platform)}</span><span class="lvl">${esc(SCOPE_TH[levelOf(p)] || '')}</span>${p.tier === 'star' ? '<span class="star">⭐ แนะนำ</span>' : ''}${pill(p.status)}
+      <span class="plat">${esc(PLATFORM_TH[p.platform] || p.platform)}</span><span class="lvl">${SCOPE_IC[levelOf(p)] ? ic(SCOPE_IC[levelOf(p)]) + ' ' : ''}${esc(SCOPE_TH[levelOf(p)] || '')}</span>${p.tier === 'star' ? '<span class="star">⭐ แนะนำ</span>' : ''}${pill(p.status)}
       <span class="code">${esc(p.code)}</span>
     </header>
     <h3>${actionHeading(p, true)}</h3>
@@ -867,7 +881,7 @@ function changeKpi(p) {
 }
 // แบบรายงาน (เหมือนไฟล์ ad-performance xlsx): สรุปภาษาคน → ตัวชี้วัดแบบมีสี → แผนปฏิบัติ → แนวโน้ม → ส่วนตรวจสอบความถูกต้อง → คำอธิบายตัวชี้วัด
 // ทุกประโยคในส่วนสรุปสร้างด้วยโค้ดจากตัวเลขจริง (ไม่ใช่ AI) · ส่วนที่ AI เขียนติดป้ายว่า "AI เสนอ"
-const TONE_TH = { good: '🟢 ดี', warn: '🟡 ปกติ', bad: '🔴 ต้องแก้' };
+const TONE_TH = { good: dot('good') + ' ดี', warn: dot('warn') + ' ปกติ', bad: dot('bad') + ' ต้องแก้' };
 // เทียบกับค่าฐาน (แคมเปญ หรือ ทั้งบัญชี): ดีกว่าฐาน = ดี · แย่กว่าไม่เกิน cpa_warn_ratio (1.3 เท่า) = ปกติ · แย่กว่านั้น = ต้องแก้
 function toneOf(v, base, higherBetter) {
   if (v === null || v === undefined || base === null || base === undefined || !isFinite(v) || !isFinite(base) || base === 0) return null;
@@ -1005,12 +1019,12 @@ function renderProposalDetail(x) {
   const story = storyOf(p, x), per = thRange(x.period.from, x.period.to);
   const act = actionOf(p);
   $('#h-proposal').innerHTML = actionHeading(p, false);
-  $('#proposalEyebrow').innerHTML = `<span class="plat">${esc(PLATFORM_TH[p.platform] || p.platform)}</span><span class="lvl">${esc(SCOPE_TH[levelOf(p)] || '')}</span>${p.tier === 'star' ? '<span class="star">⭐ แนะนำ</span>' : ''}${pill(p.status)}<span class="code">${esc(p.code)}</span>`;
+  $('#proposalEyebrow').innerHTML = `<span class="plat">${esc(PLATFORM_TH[p.platform] || p.platform)}</span><span class="lvl">${SCOPE_IC[levelOf(p)] ? ic(SCOPE_IC[levelOf(p)]) + ' ' : ''}${esc(SCOPE_TH[levelOf(p)] || '')}</span>${p.tier === 'star' ? '<span class="star">⭐ แนะนำ</span>' : ''}${pill(p.status)}<span class="code">${esc(p.code)}</span>`;
   $('#proposalLine').textContent = [act.change, act.where, (p.source === 'command' ? '💬 คนสั่งผ่านแชท' : '🤖 AI เสนอ') + ' · สร้าง ' + when(p.created_at), 'ข้อมูลช่วง ' + per + ' (' + daysIn(x.period) + ' วัน · ไม่นับวันนี้)'].filter(Boolean).join(' · ');
 
   // 1) สรุปภาษาคน
   const summary = `<section class="panel story t-${story.tone || 'none'}">
-    <p class="eyebrow">สรุปให้เข้าใจง่าย</p><h2>${story.tone ? TONE_TH[story.tone].split(' ')[0] + ' ' : ''}${story.head}</h2>
+    <p class="eyebrow">สรุปให้เข้าใจง่าย</p><h2>${story.tone ? dot(story.tone) + ' ' : ''}${story.head}</h2>
     <p>${story.body}</p>
     ${story.effect ? `<p>${story.effect}</p>` : ''}
     <p class="small muted">สรุปนี้ระบบเขียนจากตัวเลขจริง ไม่ใช่ AI · ตัวเลขทุกตัวตรวจได้ที่ส่วน "ตรวจสอบความถูกต้องของข้อมูล" ด้านล่าง</p>
@@ -1025,7 +1039,7 @@ function renderProposalDetail(x) {
     if (key === 'conversions') return kpi(`${label} (${abbr})`, f(subj[key]), base?.[key] ? `คิดเป็น ${pct(subj[key] / base[key], 1)} ของ${baseName} (${f(base[key])})` : '');
     const t = toneOf(subj[key], base?.[key], hi);
     return kpi(`${label} (${abbr})`, f(subj[key]), `${toneBox(t)} ${baseName} ${f(base?.[key])}`);
-  }).join('')}</div><p class="small muted foot">สีเทียบกับ${baseName}: ดีกว่า = 🟢 ดี · แย่กว่าไม่เกิน ${fmt(Number(S?.settings?.kpi?.cpa_warn_ratio) || 1.3, 1)} เท่า = 🟡 ปกติ · แย่กว่านั้น = 🔴 ต้องแก้ · ความหมายของแต่ละตัวอยู่ท้ายหน้า</p>` : '';
+  }).join('')}</div><p class="small muted foot">สีเทียบกับ${baseName}: ดีกว่า = ${dot('good')} ดี · แย่กว่าไม่เกิน ${fmt(Number(S?.settings?.kpi?.cpa_warn_ratio) || 1.3, 1)} เท่า = ${dot('warn')} ปกติ · แย่กว่านั้น = ${dot('bad')} ต้องแก้ · ความหมายของแต่ละตัวอยู่ท้ายหน้า</p>` : '';
 
   // 3) แผนปฏิบัติ (แบบแถวในแผ่น "คำแนะนำ")
   const v = p.approved || p.proposed || {};
@@ -1088,7 +1102,7 @@ function renderProposalDetail(x) {
   const req = p.result?.request;
   const reqHtml = req ? `<pre>${esc(JSON.stringify(req, null, 2))}</pre>${p.result?.dry_run ? '<p class="small muted foot">dry run: ไม่ได้แก้ Google Ads จริง</p>' : ''}` : '<div class="muted small">ยังไม่มี: W4 สร้างคำสั่งหลังกดอนุมัติ (อ่านค่าจริงจาก Google ก่อน ถ้าค่าเปลี่ยนไปแล้วจะไม่ยิง)</div>';
   const hist = (p.history || []).length ? `<ol class="timeline">${p.history.map(h => `<li><span class="muted">${esc(when(h.at))}</span><span><b>${esc(HIST_TH[h.action] || h.action)}</b> · ${esc(h.by || '')}${h.note ? ' · ' + esc(h.note) : ''}</span></li>`).join('')}</ol>` : '<div class="muted">-</div>';
-  const verify = `<section class="panel verify"><h2>🔍 ตรวจสอบความถูกต้องของข้อมูล <span class="small muted">สำหรับคนดูแลระบบ / ผู้ตรวจ</span></h2>
+  const verify = `<section class="panel verify"><h2>${ic('magnifying-glass')} ตรวจสอบความถูกต้องของข้อมูล <span class="small muted">สำหรับคนดูแลระบบ / ผู้ตรวจ</span></h2>
     ${src}
     <h3 class="sub-h">1. ตัวเลขที่อ้างอิงในคำขอ เทียบกับข้อมูลตอนนี้</h3>
     ${checks.length ? table('ตรวจตัวเลขอ้างอิง', ['ข้อมูล', { t: 'ค่าในคำขอ', n: 1 }, { t: 'คำนวณใหม่ตอนนี้', n: 1 }, 'ผล', 'วิธีคิด', 'มาจาก'], checks) : '<div class="muted small">คำขอนี้ไม่มีรายการอ้างอิง</div>'}
@@ -1104,8 +1118,8 @@ function renderProposalDetail(x) {
     ${summary}
     ${tiles}
     ${acts}
-    ${panel('📋 แผนปฏิบัติ', plan)}
-    ${trend ? panel('📈 แนวโน้มรายวัน', trend, ` <span class="small muted">แท่ง = ค่าใช้จ่าย · เส้น = ลูกค้า</span>`) : ''}
+    ${panel(ic('clipboard-list') + ' แผนปฏิบัติ', plan)}
+    ${trend ? panel(ic('chart-line') + ' แนวโน้มรายวัน', trend, ` <span class="small muted">แท่ง = ค่าใช้จ่าย · เส้น = ลูกค้า</span>`) : ''}
     ${st ? panel(p.type === 'add_keywords' ? 'คำค้นที่จะเพิ่มเป็นคีย์เวิร์ด' : 'คำค้นที่จะกันไม่ให้โฆษณาขึ้น', st) : ''}
     ${agTbl ? panel(`กลุ่มโฆษณาในแคมเปญ ${esc(c?.name || '')}`, agTbl, ` <span class="small muted">${esc(per)} · ${fmt(G.length)} กลุ่ม · สีเทียบต้นทุนต่อลูกค้ากับทั้งแคมเปญ</span>`) : ''}
     ${adsTbl ? panel((x.ad_group_ads || []).length ? `โฆษณาในกลุ่ม ${esc(g?.name || '')}` : 'โฆษณาที่ใช้เงินสูงสุดในแคมเปญนี้', adsTbl, ` <span class="small muted">${esc(per)}</span>`) : ''}
@@ -1233,6 +1247,7 @@ $('#chatForm').onsubmit = async e => {
     if (r.webhook.error || r.webhook.status >= 400) toast(whText(r.webhook), 6000);
   } catch (err) { toast(err.message); }
   replyTo = null; $('#replyHint').textContent = '';
+  chatWaitUntil = Date.now() + 30000;
   refresh();
 };
 
@@ -1273,7 +1288,7 @@ function renderSettings() {
       <div><label for="whUrl">Webhook URL (ส่งไป n8n)</label></div><div class="row"><input id="whUrl" style="flex:1;min-width:240px" value="${esc(c.webhook_url)}"><button type="button" class="btn primary" id="saveWh">บันทึก</button><button type="button" class="btn" id="ping">ส่ง ping</button></div>
       <div>Webhook secret</div><div>${c.webhook_secret_set ? pill('good', 'ตั้งแล้ว') + ' <span class="muted small">อ่านจาก env SMARTBOSS_WEBHOOK_SECRET</span>' : pill('bad', 'ยังไม่ได้ตั้ง') + ' <span class="muted small">n8n จะตรวจลายเซ็นไม่ผ่าน</span>'}</div>
     </div>`)}
-    ${panel('สมาชิกกลุ่ม 🤖 Ads Agent', `<label class="sr" for="members">สมาชิก</label><textarea id="members" rows="5" class="mono">${esc(S.group.members.map(m => m.user_id + ', ' + m.name).join('\n'))}</textarea>
+    ${panel('สมาชิกกลุ่ม ' + ic('robot') + ' Ads Agent', `<label class="sr" for="members">สมาชิก</label><textarea id="members" rows="5" class="mono">${esc(S.group.members.map(m => m.user_id + ', ' + m.name).join('\n'))}</textarea>
       <div class="row" style="margin-top:8px"><button type="button" class="btn primary" id="saveMembers">บันทึกสมาชิก</button><span class="muted small">บรรทัดละคน: user_id, ชื่อ · คนในกลุ่มคือคนที่กดอนุมัติได้</span></div>`)}
     ${panel('เกณฑ์ KPI · เป้าหมาย · นโยบายคำขอปรับ', `<label class="sr" for="settingsJson">settings JSON</label><textarea id="settingsJson" rows="22" class="mono">${esc(JSON.stringify(S.settings, null, 2))}</textarea>
       <div class="row" style="margin-top:8px"><button type="button" class="btn primary" id="saveSettings">บันทึก settings</button><span class="muted small">ค่าที่ GET /settings คืนให้ AI</span></div>`)}

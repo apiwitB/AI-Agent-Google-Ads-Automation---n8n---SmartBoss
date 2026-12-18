@@ -480,3 +480,10 @@ html { scrollbar-gutter: stable; }
 .dc-dates span { white-space: nowrap; overflow: visible; }
 .dc-dates small { display: block; font-size: 10px; }
 .chart-fig .hover-chart .hc-line { inset-block: 0 28px; }
+/* ไอคอน Font Awesome (สีตามตัวหนังสือ) */
+.fa { inline-size: 1em; block-size: 1em; fill: currentColor; vertical-align: -0.125em; flex: none; }
+.ico .fa { inline-size: 16px; block-size: 16px; vertical-align: middle; }
+.logo { color: #fff; }
+.logo .fa { inline-size: 16px; block-size: 16px; }
+h2 > .fa:first-child, .panel h2 .fa { color: var(--brand); margin-inline-end: 2px; }
+.fa.fa.i-good { color: var(--good); } .fa.fa.i-warn { color: var(--warn); } .fa.fa.i-bad { color: var(--bad); } .fa.fa.i-none { color: var(--muted); }
