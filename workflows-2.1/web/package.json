@@ -8,8 +8,11 @@
     "start": "node server.js",
     "test": "node test.js"
   },
-  "engines": { "node": ">=22" },
+  "engines": {
+    "node": ">=22"
+  },
   "dependencies": {
-    "pg": "^8.13.1"
+    "pg": "^8.13.1",
+    "zod": "^4.6.7"
   }
 }

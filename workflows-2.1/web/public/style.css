@@ -429,3 +429,7 @@ tfoot th, tfoot td { font-weight: 700; border-block-start: 2px solid var(--line)
 .hc-t { font-weight: 700; margin-block-end: 4px !important; }
 .hc-r { display: flex; justify-content: space-between; gap: 14px; line-height: 1.6; }
 .hc-r.muted { color: var(--muted); }
+/* กันหน้าจอขยับตอนโหลด (CLS): เว้นที่แถบเลื่อนไว้ · จอแคบ: แถวเมนูสูงเท่าเนื้อหา ไม่ถูกยืดตอนข้อมูลยังไม่มา */
+html { scrollbar-gutter: stable; }
+#overviewBody:empty { min-block-size: 100vh; }
+@media (width < 860px) { .app { grid-template-rows: auto 1fr; } }

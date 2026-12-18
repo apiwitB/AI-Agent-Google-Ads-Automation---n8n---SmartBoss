@@ -4,6 +4,8 @@
 'use strict';
 const http = require('node:http');
 const crypto = require('node:crypto');
+const zlib = require('node:zlib');
+const { check } = require('./schemas');
 const fs = require('node:fs');
 const path = require('node:path');
 const { AsyncLocalStorage } = require('node:async_hooks');
@@ -619,6 +621,8 @@ function validateSocial(b, platform) {
 }
 
 function validateProposal(b) {
+  const bad = check('proposal', b);
+  if (bad) return bad;
   const pol = settings().policy;
   if (!b.type) return 'ต้องส่ง type';
   if (!b.customer_id && !b.account_id) return 'ต้องส่ง customer_id';
@@ -883,9 +887,23 @@ function readBody(req, limit = 10 * 1024 * 1024) {
     req.on('error', reject);
   });
 }
+// บีบอัด gzip เมื่อ browser รับได้และข้อมูลใหญ่พอ (หน้าเว็บ + API)
+function reply(res, status, headers, body) {
+  if (body.length > 1024 && /\bgzip\b/.test(res.req.headers['accept-encoding'] || '')) {
+    body = zlib.gzipSync(body);
+    headers = { ...headers, 'content-encoding': 'gzip', vary: 'accept-encoding' };
+  }
+  res.writeHead(status, headers);
+  res.end(body);
+}
 function send(res, status, body, type = 'application/json; charset=utf-8') {
-  res.writeHead(status, { 'content-type': type, 'cache-control': 'no-store' });
-  res.end(typeof body === 'string' || Buffer.isBuffer(body) ? body : JSON.stringify(body));
+  reply(res, status, { 'content-type': type, 'cache-control': 'no-store' }, typeof body === 'string' || Buffer.isBuffer(body) ? body : JSON.stringify(body));
+}
+// ตอบ 200 พร้อม ETag · เนื้อหาเดิม → 304 (ไม่ส่งซ้ำ และหน้าเข้า back/forward cache ได้)
+function sendCached(res, body, type) {
+  const etag = '"' + crypto.createHash('sha1').update(body).digest('base64url') + '"';
+  if (res.req.headers['if-none-match'] === etag) { res.writeHead(304, { etag, 'cache-control': 'no-cache' }); return res.end(); }
+  reply(res, 200, { 'content-type': type, 'cache-control': 'no-cache', etag }, body);
 }
 // สรุปเปรียบเทียบสำหรับป้ายเมนู: คิดใหม่เฉพาะเมื่อข้อมูลหรือตั้งค่าเปลี่ยน (ไม่ต้องคำนวณทุกครั้งที่หน้าเว็บ poll)
 let cmpBadgeCache = { key: null, val: null };
@@ -928,6 +946,14 @@ async function handleApi(req, url, rawBody) {
   const M = req.method;
 
   if (M === 'POST' && p === '/heartbeat') return ok({ server_time: nowIso() });
+  // ตรวจชนิดข้อมูลด้วย zod ก่อนเข้าแต่ละ endpoint (schemas.js) · /proposals ตรวจใน validateProposal
+  if (M === 'POST') {
+    const name = p === '/accounts' ? 'accounts' : p === '/ingest/complete' ? 'ingestComplete' : p.startsWith('/ingest/') ? 'ingest'
+      : p === '/summaries' ? 'summary' : p === '/analyses' ? 'analysis' : p === '/messages' ? 'message'
+      : /^\/proposals\/[^/]+\/result$/.test(p) ? 'result' : /^\/proposals\/[^/]+\/measurement$/.test(p) ? 'measurement' : null;
+    const bad = name && check(name, body);
+    if (bad) return fail(400, bad);
+  }
   if (p === '/accounts') {
     if (M === 'GET') return ok({ accounts: await listAccounts() });
     if (M === 'POST') {
@@ -1179,18 +1205,14 @@ const server = http.createServer(async (req, res) => {
       if (isApi) logRequest({ at: nowIso(), method: req.method, path: url.pathname.slice(PREFIX.length) + url.search, status: out.status, ms: Date.now() - t0, ip: req.socket.remoteAddress, request: clip(raw), response: clip(JSON.stringify(out.body)) }).catch(e => console.error('api_log', e.message));
       // หน้าเว็บ poll ทุกไม่กี่วินาที: ถ้าเนื้อหาเหมือนเดิมตอบ 304 (ไม่ส่งข้อมูลซ้ำ)
       if (isUi && req.method === 'GET' && out.status === 200) {
-        const json = JSON.stringify(out.body);
-        const etag = '"' + crypto.createHash('sha1').update(json).digest('base64url') + '"';
-        if (req.headers['if-none-match'] === etag) { res.writeHead(304, { etag, 'cache-control': 'no-cache' }); return res.end(); }
-        res.writeHead(200, { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-cache', etag });
-        return res.end(json);
+        return sendCached(res, JSON.stringify(out.body), 'application/json; charset=utf-8');
       }
       return send(res, out.status, out.body);
     }
     let file = url.pathname === '/' ? '/index.html' : url.pathname;
     file = path.normalize(path.join(PUBLIC_DIR, file));
     if (!file.startsWith(PUBLIC_DIR) || !fs.existsSync(file) || fs.statSync(file).isDirectory()) return send(res, 404, 'not found', 'text/plain');
-    return send(res, 200, fs.readFileSync(file), MIME[path.extname(file)] || 'application/octet-stream');
+    return sendCached(res, fs.readFileSync(file), MIME[path.extname(file)] || 'application/octet-stream');
   } catch (e) {
     console.error(e);
     return send(res, e.status || 500, { ok: false, error: e.message });

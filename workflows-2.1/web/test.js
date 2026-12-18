@@ -59,6 +59,16 @@ const step = async (name, fn) => { await fn(); pass++; console.log('  ✓', name
     assert.equal(r.body.rows_upserted, 2);
   });
   await step('ingest แถวผิด → 400', async () => assert.equal((await call('POST', A + '/ingest/campaigns', { customer_id: '1', rows: [{ name: 'x' }] })).status, 400));
+  await step('zod: ชนิดข้อมูลผิด → 400 บอก field · ตัวเลขเป็นข้อความ (แบบ Google) ยังผ่าน', async () => {
+    const bad = async (path, body, field) => { const r = await call('POST', A + path, body); assert.equal(r.status, 400, path + ' ' + JSON.stringify(r.body)); assert.match(r.body.error, field); };
+    await bad('/ingest/campaigns', { customer_id: '1', rows: [{ campaign_id: '1', date: y, clicks: 'สิบ' }] }, /rows\[0\]\.clicks/);
+    await bad('/ingest/campaigns', { customer_id: '1', rows: [{ campaign_id: '1', date: '2026-02-31' }] }, /rows\[0\]\.date/);
+    await bad('/ingest/campaigns', { customer_id: '1', rows: 'x' }, /rows/);
+    await bad('/proposals', { customer_id: '1234567890', type: 'set_campaign_budget', campaign_id: '2214', before: { amount: 'abc' }, proposed: { amount: 1800 }, reason: 'x' }, /before\.amount/);
+    await bad('/summaries', { title: 'x', highlights: 'ไม่ใช่ array' }, /highlights/);
+    await bad('/messages', { text: 123 }, /text/);
+    assert.equal(require('./schemas').check('ingest', { customer_id: '1', rows: [{ campaign_id: 77, date: y, clicks: '12', cost_micros: '5000000', status: null, extra_field: true }] }), null);
+  });
   await step('ingest search-terms รวมแถวซ้ำ', async () => {
     const r = await call('POST', A + '/ingest/search-terms', { customer_id: '1234567890', rows: [{ search_term: 'ฟรี', ad_group_id: '1', date: y, clicks: 6, cost: 100, conversions: 0 }, { search_term: 'ฟรี', ad_group_id: '1', date: y, clicks: 6, cost: 100, conversions: 0 }] });
     assert.equal(r.body.rows_merged, 1);
