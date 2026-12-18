@@ -156,6 +156,18 @@ const BIDDING_TH = { MAXIMIZE_CONVERSIONS: 'ประมูลแบบได้
 const PRIMARY_TH = { ELIGIBLE: 'ทำงานปกติ', LIMITED: 'ถูกจำกัด', PAUSED: 'หยุด', PENDING: 'รอเริ่ม', NOT_ELIGIBLE: 'แสดงไม่ได้', ENDED: 'สิ้นสุดแล้ว', REMOVED: 'ลบแล้ว', MISCONFIGURED: 'ตั้งค่าผิด', LEARNING: 'กำลังเรียนรู้' };
 const primaryBadge = v => v && v !== 'ELIGIBLE' ? `<span class="sub" title="สถานะจาก Google (primary status)">Google: ${esc(PRIMARY_TH[v] || v)}</span>` : '';
 const AD_TYPE_TH = { RESPONSIVE_SEARCH_AD: 'Responsive Search', EXPANDED_TEXT_AD: 'Text (เก่า)', RESPONSIVE_DISPLAY_AD: 'Responsive Display', CALL_AD: 'โทร', IMAGE_AD: 'รูปภาพ' };
+// ข้อความโฆษณา: โชว์หัวข้อ 2 อันแรก กดแล้วเห็นหัวข้อทั้งหมด + คำอธิบาย (ใช้ <details> หาด้วย Ctrl+F เจอแม้ยังไม่กาง)
+const STRENGTH_TH = { EXCELLENT: ['good', 'ดีเยี่ยม'], GOOD: ['good', 'ดี'], AVERAGE: ['warn', 'ปานกลาง'], POOR: ['bad', 'ควรปรับ'], PENDING: ['none', 'รอประเมิน'] };
+const strengthPill = v => v && STRENGTH_TH[v] ? ` <span class="tone t-${STRENGTH_TH[v][0]}" title="คะแนนคุณภาพโฆษณาจาก Google (Ad strength)">${esc(STRENGTH_TH[v][1])}</span>` : '';
+function adCopy(r) {
+  const h = r.headlines || [], d = r.descriptions || [];
+  const title = esc(r.name || h.slice(0, 2).join(' | ') || 'โฆษณา ' + r.ad_id);
+  if (!h.length && !d.length) return title + sub(r.ad_id);
+  return `<details class="ad-copy"><summary>${title}${strengthPill(r.ad_strength)}</summary>
+    <p class="lbl">หัวข้อ (${h.length})</p><ol class="ad-lines">${h.map(x => `<li>${esc(x)}</li>`).join('')}</ol>
+    <p class="lbl">คำอธิบาย (${d.length})</p><ol class="ad-lines desc">${d.map(x => `<li>${esc(x)}</li>`).join('') || '<li class="muted">ไม่มี</li>'}</ol>
+    ${sub(r.ad_id)}</details>`;
+}
 const urlLink = u => { if (!u) return '<span class="muted">-</span>'; try { const x = new URL(u); return `<a href="${esc(x.href)}" target="_blank" rel="noopener noreferrer">${esc(x.host + (x.pathname === '/' ? '' : x.pathname))}</a>`; } catch { return esc(u); } };
 const STATUS_EN = { ENABLED: 'เปิด', PAUSED: 'หยุด', REMOVED: 'ลบแล้ว', ACTIVE: 'เปิด', ENABLE: 'เปิด', DISABLE: 'หยุด' };
 const state = s => s ? `<span class="state s-${esc(String(s).toLowerCase())}">${esc(STATUS_EN[s] || s)}</span>` : '<span class="muted">-</span>';
@@ -278,25 +290,268 @@ function renderActive(force) {
 }
 
 // ---------- overview ----------
-function renderOverview() {
-  const c = S.connection, run = S.ingest_runs[0], C = S.counts;
-  const by = s => s.reduce((n, k) => n + (S.by_status[k] || 0), 0);
-  const hb = c.heartbeat_body ? Object.entries(c.heartbeat_body).map(([k, v]) => `<code>${esc(k)}=${esc(typeof v === 'object' ? JSON.stringify(v) : v)}</code>`).join(' ') : '';
-  $('#overviewBody').innerHTML = `
-    <div class="note">ทุกตัวเลขในหน้านี้มาจากสิ่งที่ workflow n8n ส่งเข้ามาจริง เก็บไว้ใน PostgreSQL <code>${esc(S.config.db_file)}</code></div>
-    ${S.group.members.length ? '' : '<div class="note warn">ยังไม่มีสมาชิกกลุ่ม 🤖 Ads Agent จึงยังกดอนุมัติ/ปฏิเสธหรือพิมพ์แชทไม่ได้ เพิ่มได้ที่หน้าตั้งค่า</div>'}
-    <div class="grid">
-      ${kpi('สถานะ n8n', `<span class="dot ${c.online ? 'on' : 'off'}"></span> ${c.online ? 'ออนไลน์' : 'ออฟไลน์'}`, 'เรียก API ล่าสุด ' + esc(ago(c.last_seen)))}
-      ${kpi('ข้อมูลล่าสุดจาก n8n', run ? pill(run.status) : 'ยังไม่มี', run ? `${esc(run.platform)} · ${esc(run.from || '?')} ถึง ${esc(run.to || '?')} · ${esc(ago(run.received_at))}` : 'รอ /ingest/complete')}
-      ${kpi('แถวข้อมูล Google', fmt(C.campaign_daily + C.ad_group_daily + C.keyword_daily + C.search_term_daily), `แคมเปญ ${fmt(C.campaign_daily)} · กลุ่ม ${fmt(C.ad_group_daily)} · คีย์เวิร์ด ${fmt(C.keyword_daily)} · คำค้น ${fmt(C.search_term_daily)}`)}
-      ${kpi('แถวข้อมูล Meta / TikTok', fmt(C.social_daily), '/ingest/meta/adsets · /ingest/tiktok/adgroups')}
-      ${kpi('คำขอรออนุมัติ', fmt(by(['pending'])), `กำลังยิง ${by(['approved', 'executing'])} · สำเร็จ ${by(['applied'])} · จำลอง ${by(['simulated'])} · ล้มเหลว ${by(['failed', 'stale'])}`)}
-      ${kpi('บทสรุปจาก AI', fmt(S.summary_count), S.summaries[0] ? 'ล่าสุด ' + esc(ago(S.summaries[0].created_at)) : 'ยังไม่มี')}
-      ${kpi('เปรียบเทียบล่าสุด (Google)', S.compare?.date ? (S.compare.alerts ? pill(S.compare.bad ? 'bad' : 'warn', 'ควรดู ' + S.compare.alerts + ' เรื่อง') : pill('good', 'ปกติ')) : 'ยังไม่มี', S.compare?.date ? esc(S.compare.date) + ' เทียบเฉลี่ย 7/14/30 วัน' : 'รอข้อมูลจาก n8n')}
-    </div>
-    ${panel('Heartbeat ล่าสุด', c.last_heartbeat ? `<div class="row">${esc(when(c.last_heartbeat))} <span class="muted">จาก ${esc(c.ip || '-')}</span> ${hb}</div>` : '<div class="muted">ยังไม่เคยได้รับ (POST /heartbeat)</div>')}
-    ${panel('บัญชีโฆษณา', S.accounts.length ? table('บัญชีโฆษณา', ['customer_id', 'ชื่อ', 'สกุลเงิน', 'time zone'], S.accounts.map(a => [esc(a.customer_id), esc(a.name), esc(a.currency_code), esc(a.time_zone)])) : '<div class="muted">ยังไม่มี n8n ส่งมา (POST /accounts)</div>')}
-    ${panel('รอบดึงข้อมูล', S.ingest_runs.length ? table('รอบดึงข้อมูล', ['เวลา', 'แพลตฟอร์ม', 'บัญชี', 'ช่วง', 'สถานะ', { t: 'แถว', n: 1 }, { t: 'ใช้เวลา', n: 1 }, 'error'], S.ingest_runs.map(r => [esc(when(r.received_at)), esc(r.platform), esc(r.customer_id), `${esc(r.from || '-')} → ${esc(r.to || '-')}`, pill(r.status), fmt(r.rows_upserted), r.duration_ms != null ? fmt(r.duration_ms / 1000, 1) + ' วิ' : '-', esc(r.error || '')])) : '<div class="muted">ยังไม่มี (POST /ingest/complete)</div>')}`;
+// ---------- กล่องตัวเลขเวลาชี้กราฟ (เมาส์ / แตะ / ปุ่มลูกศรซ้ายขวา · Esc ปิด) ----------
+// points = [{ t: หัวข้อ (วันที่), r: [[ชื่อ, ค่า, class?], ...] }] · x0/step = ตำแหน่งแท่งแรกและความกว้างต่อแท่ง (สัดส่วนของความกว้างกราฟ)
+function hoverWrap(svg, points, x0, step, label, extra = '') {
+  return `<div class="hover-chart" tabindex="0" aria-label="${esc(label)} · ชี้ที่กราฟหรือกดลูกศรซ้ายขวาเพื่อดูตัวเลขแต่ละวัน" data-x0="${x0}" data-step="${step}" data-points="${esc(JSON.stringify(points))}">${svg}${extra}<div class="hc-line" hidden></div><div class="hc-tip" role="status" aria-live="polite" hidden></div></div>`;
+}
+function hcShow(box, i) {
+  const pts = box._pts || (box._pts = JSON.parse(box.dataset.points || '[]'));
+  if (!pts.length) return;
+  i = Math.max(0, Math.min(pts.length - 1, i)); box._i = i;
+  const p = pts[i], x0 = Number(box.dataset.x0), st = Number(box.dataset.step), frac = x0 + st * i;
+  const line = box.querySelector('.hc-line'), tip = box.querySelector('.hc-tip');
+  line.style.insetInlineStart = (frac * 100) + '%'; line.style.inlineSize = (st * 100) + '%'; line.hidden = false;
+  tip.innerHTML = `<p class="hc-t">${esc(p.t)}</p>` + p.r.map(([k, v, c]) => `<p class="hc-r ${c || ''}"><span>${esc(k)}</span><b>${esc(v)}</b></p>`).join('');
+  tip.hidden = false;
+  const w = box.clientWidth, tw = tip.offsetWidth, px = (frac + st / 2) * w;
+  tip.style.insetInlineStart = (px + 14 + tw > w ? Math.max(0, px - 14 - tw) : px + 14) + 'px';
+}
+function hcHide(box) { for (const el of box.querySelectorAll('.hc-line, .hc-tip')) el.hidden = true; }
+document.addEventListener('pointermove', e => {
+  const box = e.target.closest?.('.hover-chart'); if (!box) return;
+  const r = box.getBoundingClientRect();
+  hcShow(box, Math.floor(((e.clientX - r.left) / r.width - Number(box.dataset.x0)) / Number(box.dataset.step)));
+});
+document.addEventListener('pointerout', e => { const box = e.target.closest?.('.hover-chart'); if (box && !box.contains(e.relatedTarget) && document.activeElement !== box) hcHide(box); });
+document.addEventListener('focusin', e => { const box = e.target.closest?.('.hover-chart'); if (box === e.target) { const n = JSON.parse(box.dataset.points || '[]').length; hcShow(box, box._i ?? n - 1); } });
+document.addEventListener('focusout', e => { if (e.target.classList?.contains('hover-chart')) hcHide(e.target); });
+document.addEventListener('keydown', e => {
+  const box = e.target.closest?.('.hover-chart'); if (box !== e.target) return;
+  const n = (box._pts || JSON.parse(box.dataset.points || '[]')).length, i = box._i ?? n - 1;
+  const to = { ArrowLeft: i - 1, ArrowRight: i + 1, Home: 0, End: n - 1 }[e.key];
+  if (to !== undefined) { e.preventDefault(); hcShow(box, to); } else if (e.key === 'Escape') hcHide(box);
+});
+
+// ---------- แนวโน้ม: ค่าใช้จ่าย / ลูกค้า / ต้นทุนต่อลูกค้า (แท่ง = รายวัน · เส้น = ค่าเฉลี่ย 7 วัน) ----------
+const addDaysC = (d, n) => new Date(Date.parse(d) + n * 864e5).toISOString().slice(0, 10);
+const pctChg = (a, b) => b ? (a - b) / b * 100 : null;
+function fillDays(daily, from, to) {
+  const m = new Map((daily || []).map(d => [d.date, d])), out = [];
+  for (let d = from; d <= to; d = addDaysC(d, 1)) out.push(m.get(d) || { date: d, cost: 0, conversions: 0, clicks: 0, impressions: 0, missing: true });
+  return out;
+}
+const sumK = (arr, k) => arr.reduce((a, d) => a + (Number(d[k]) || 0), 0);
+// ค่าของช่วง: เงิน/ลูกค้า = ผลรวม · CPA = เงินรวม ÷ ลูกค้ารวม (ไม่ใช่เฉลี่ยของ CPA รายวัน)
+const TREND = {
+  cost: { label: 'ค่าใช้จ่าย', unit: baht, of: a => sumK(a, 'cost'), day: d => d.cost, inv: null, word: ['ใช้เงินมากขึ้น', 'ใช้เงินน้อยลง'] },
+  conversions: { label: 'ลูกค้า (conversions)', unit: v => fmt(v, 1) + ' ราย', of: a => sumK(a, 'conversions'), day: d => d.conversions, inv: false, word: ['ได้ลูกค้าเพิ่มขึ้น', 'ได้ลูกค้าลดลง'] },
+  impressions: { label: 'การแสดงผล (Impressions)', unit: v => fmt(v) + ' ครั้ง', of: a => sumK(a, 'impressions'), day: d => d.impressions, inv: false, word: ['โฆษณาแสดงมากขึ้น', 'โฆษณาแสดงน้อยลง'] },
+  cpa: { label: 'ต้นทุนต่อลูกค้า (CPA)', unit: baht, of: a => { const c = sumK(a, 'conversions'); return c ? sumK(a, 'cost') / c : null; }, day: d => d.conversions ? d.cost / d.conversions : null, inv: true, word: ['ต้นทุนต่อลูกค้าแพงขึ้น', 'ต้นทุนต่อลูกค้าถูกลง'] }
+};
+// สรุปทิศทาง: 7 วันล่าสุด เทียบ 7 วันก่อนหน้า
+function trendOf(days, key) {
+  const T = TREND[key], last = days.slice(-7), prev = days.slice(-14, -7);
+  const now = T.of(last), before = prev.length ? T.of(prev) : null, change = now !== null && before !== null ? pctChg(now, before) : null;
+  const good = change === null || T.inv === null ? null : (T.inv ? change < 0 : change > 0);
+  const flat = change !== null && Math.abs(change) < 3;
+  const text = change === null ? 'ข้อมูลยังไม่พอเทียบ' : flat ? 'แทบไม่เปลี่ยน' : `${T.word[change > 0 ? 0 : 1]} ${fmt(Math.abs(change), 1)}%`;
+  return { now, before, change, good: flat ? null : good, text };
+}
+// วันท้ายช่วงที่ยังไม่มีข้อมูล (เช่น เมื่อวานที่ยังไม่ได้ sync) ไม่นับ ไม่งั้นช่วงล่าสุดจะดูเหมือนยอดตก
+const trimTail = days => { let n = days.length; while (n > 0 && days[n - 1].missing) n--; return days.slice(0, n); };
+// ช่วงที่เลือกได้ = ช่วงสำเร็จรูปของ Google Ads (LAST_7_DAYS / LAST_14_DAYS / LAST_30_DAYS) + ไตรมาส 90 วัน · เทียบกับช่วงก่อนหน้าที่ยาวเท่ากัน
+const TREND_PERIODS = [[7, '7 วัน'], [14, '14 วัน'], [30, '30 วัน (เดือน)'], [90, '90 วัน (ไตรมาส)']];
+let trendN = Number(localStorage.getItem('trendN')) || 30;
+const trendBoxes = {};
+// กล่องแนวโน้ม: วางที่ไหนก็ได้ (หน้าภาพรวม / หน้าข้อมูล) แล้วโหลดเอง · opts = { goal, campaign_id, ad_group_id, title }
+function trendBox(id, opts) {
+  trendBoxes[id] = opts;
+  queueMicrotask(() => loadTrend(id));
+  return `<section class="panel" id="${id}" aria-busy="true"><h2>${opts.title || '📈 แนวโน้ม'}</h2><p class="muted">กำลังโหลด…</p></section>`;
+}
+async function loadTrend(id) {
+  const el = document.getElementById(id), o = trendBoxes[id];
+  if (!el || !o) return;
+  const n = trendN, to = S?.compare?.date || addDaysC(new Date(Date.now() + 7 * 3600e3).toISOString().slice(0, 10), -1);
+  const from = addDaysC(to, -(2 * n - 1) - 6); // +6 วันไว้คิดเส้นค่าเฉลี่ย 7 วันของวันแรก
+  const qs = (o.campaign_id ? `&campaign_id=${encodeURIComponent(o.campaign_id)}` : '') + (o.ad_group_id ? `&ad_group_id=${encodeURIComponent(o.ad_group_id)}` : '');
+  try {
+    const r = await api(`/ui/daily?from=${from}&to=${to}${qs}`);
+    if (trendN !== n) return; // เปลี่ยนช่วงระหว่างโหลด
+    el.outerHTML = trendHtml(id, o, n, trimTail(fillDays(r.daily, from, to)), r.first);
+  } catch (e) { el.innerHTML = `<h2>${o.title || '📈 แนวโน้ม'}</h2>` + empty('โหลดกราฟไม่ได้: ' + esc(e.message)); }
+}
+document.addEventListener('click', e => {
+  const b = e.target.closest('.trend-seg button'); if (!b) return;
+  trendN = Number(b.dataset.n); localStorage.setItem('trendN', String(trendN));
+  for (const id of Object.keys(trendBoxes)) if (document.getElementById(id)) loadTrend(id);
+});
+// รวมเป็นสัปดาห์ (ช่วง 90 วัน) นับถอยจากวันล่าสุด ให้สัปดาห์สุดท้ายครบ 7 วันเสมอ
+function bucketize(days, size) {
+  const out = [];
+  for (let end = days.length; end > 0; end -= size) {
+    const part = days.slice(Math.max(0, end - size), end);
+    out.unshift({ date: part[0].date, end: part.at(-1).date, cost: sumK(part, 'cost'), conversions: sumK(part, 'conversions'), clicks: sumK(part, 'clicks'), impressions: sumK(part, 'impressions'), missing: part.every(d => d.missing), days: part.filter(d => !d.missing).length });
+  }
+  return out;
+}
+function trendHtml(id, o, n, all, firstDate) {
+  const goal = Number(o.goal) || 0;
+  const seg = `<div class="seg trend-seg" role="group" aria-label="ช่วงแนวโน้ม">${TREND_PERIODS.map(([d, l]) => `<button type="button" data-n="${d}" aria-pressed="${d === n}">${esc(l)}</button>`).join('')}</div>`;
+  const head = `<h2>${o.title || '📈 แนวโน้ม'}</h2>${seg}`;
+  if (all.length < n) return `<section class="panel trend-panel" id="${id}">${head}<p class="muted">ข้อมูลยังไม่ถึง ${n} วัน</p></section>`;
+  const cur = all.slice(-n), prev = all.slice(-2 * n, -n);
+  const prevHave = prev.filter(d => !d.missing).length, prevOk = prev.length === n && prevHave >= n * 0.8;
+  const weekly = n >= 90, size = weekly ? 7 : 1;
+  const ctx = { n, cur, prev, prevOk, weekly, size, all, goal };
+  const cards = ['cost', 'conversions', 'cpa', 'impressions'].map(k => trendCard2(k, ctx)).join('');
+  const range = `${thRange(cur[0].date, cur.at(-1).date)} เทียบ ${prev.length ? thRange(prev[0].date, prev.at(-1).date) : '-'}`;
+  const note = prevOk ? '' : `<p class="note warn">ช่วงก่อนหน้ามีข้อมูล ${prevHave} จาก ${n} วัน${firstDate ? ` (ข้อมูลเริ่ม ${esc(thDate(firstDate))})` : ''} จึงยังเทียบไม่ได้ · ${2 * n <= 180 ? 'import W1 รุ่นใหม่ (ดึงยอดแคมเปญย้อนหลัง 180 วัน) แล้วกด Manual Run (Sync) อีกครั้งจะเทียบได้' : 'รอข้อมูลเพิ่ม'}</p>`;
+  return `<section class="panel trend-panel" id="${id}">${head}
+    <p class="small muted">${esc(range)} · ${weekly ? 'แท่งละ 1 สัปดาห์' : 'แท่งละ 1 วัน'}</p>${note}
+    <div class="trend-grid">${cards}</div>
+    <p class="small muted foot">แท่งจาง = ช่วงก่อนหน้า · แท่งเข้ม = ช่วงล่าสุด · เส้น = ${weekly ? 'ยอดรายสัปดาห์' : 'ค่าเฉลี่ย 7 วัน'}${goal ? ` · เส้นประ = CPA เป้าหมาย ${baht(goal)}${weekly ? ' (คิดต่อลูกค้า)' : ''}` : ''} · สี: เขียว = ดีขึ้น แดง = แย่ลง (ค่าใช้จ่ายไม่ให้สี เพราะมากหรือน้อยขึ้นกับเป้า)</p>
+  </section>`;
+}
+function trendCard2(key, c) {
+  const T = TREND[key], now = T.of(c.cur), before = c.prevOk ? T.of(c.prev) : null;
+  const change = now !== null && before !== null ? pctChg(now, before) : null;
+  const flat = change !== null && Math.abs(change) < 3;
+  const good = change === null || flat || T.inv === null ? null : (T.inv ? change < 0 : change > 0);
+  const text = change === null ? 'ยังเทียบไม่ได้' : flat ? 'แทบไม่เปลี่ยน' : `${T.word[change > 0 ? 0 : 1]} ${fmt(Math.abs(change), 1)}%`;
+  const tone = good === null ? 'flat' : good ? 'up' : 'down';
+  const goalNote = key === 'cpa' && c.goal && now !== null ? ` · ${now <= c.goal ? '✅ ถึงเป้า' : 'ยังสูงกว่าเป้า'} ${baht(c.goal)}` : '';
+  return `<section class="trend-card" aria-label="แนวโน้ม${esc(T.label)}">
+    <header><h3>${esc(T.label)}</h3><span class="trend-word ${tone}">${change === null ? '' : change > 0 ? '▲' : change < 0 ? '▼' : '•'} ${esc(text)}</span></header>
+    <p class="trend-num"><b>${now === null ? '-' : T.unit(now)}</b> <span class="muted small">${c.n} วันล่าสุด · ก่อนหน้า ${before === null ? '-' : T.unit(before)}${goalNote}</span></p>
+    ${trendSvg(key, c)}
+  </section>`;
+}
+function trendSvg(key, c) {
+  const T = TREND[key], W = 600, H = 160, L = 4, R = 4, Tp = 8, B = 20;
+  // แท่ง: ช่วงก่อนหน้า + ช่วงล่าสุด (รายวัน หรือรายสัปดาห์ถ้า 90 วัน)
+  const shown = [...c.prev, ...c.cur], prevLen = c.prev.length;
+  const bars = c.weekly ? [...bucketize(c.prev, 7).map(b => ({ ...b, isPrev: true })), ...bucketize(c.cur, 7)] : shown.map((d, i) => ({ ...d, isPrev: i < prevLen }));
+  const val = b => b.missing ? null : T.day(b);
+  // เส้น: รายวัน = ค่าเฉลี่ย 7 วันย้อนหลัง (ใช้วันก่อนช่วงด้วย) · รายสัปดาห์ = ค่าของแต่ละสัปดาห์
+  const off = c.all.length - shown.length;
+  const line = c.weekly ? bars.map(val) : shown.map((_, i) => { const j = off + i, w = c.all.slice(Math.max(0, j - 6), j + 1).filter(d => !d.missing); return j >= 6 && w.length >= 5 ? T.of(w) / (key === 'cpa' ? 1 : w.length) : null; });
+  const vals = bars.map(val).filter(v => v !== null), lv = line.filter(v => v !== null);
+  const goal = key === 'cpa' ? c.goal : 0;
+  const ref = Math.max(0, ...lv, goal || 0);
+  const max = key === 'cpa' && ref ? ref * 1.8 : Math.max(1, ...vals, ...lv) * 1.08;
+  const nb = bars.length, bw = (W - L - R) / nb;
+  const y = v => H - B - (Math.min(v, max) / max) * (H - B - Tp), x = i => L + i * bw + bw / 2;
+  const tip = b => c.weekly ? thRange(b.date, b.end) : thDate(b.date) + ' ' + b.date.slice(0, 4);
+  const rects = bars.map((b, i) => { const v = val(b); return v === null ? '' : `<rect class="tr-bar${b.isPrev ? ' prev' : ''}" x="${L + i * bw + bw * 0.16}" y="${y(v)}" width="${bw * 0.68}" height="${H - B - y(v)}" rx="1.5"/>`; }).join('');
+  const pts = line.map((v, i) => v === null ? null : `${x(i)},${y(v)}`).filter(Boolean).join(' ');
+  const splitAt = c.weekly ? bars.filter(b => b.isPrev).length : prevLen;
+  const divider = splitAt ? `<line class="tr-split" x1="${L + splitAt * bw}" x2="${L + splitAt * bw}" y1="${Tp}" y2="${H - B}"/>` : '';
+  const goalLine = goal ? `<line class="tr-goal" x1="${L}" x2="${W - R}" y1="${y(goal)}" y2="${y(goal)}"><title>เป้าหมาย ${baht(goal)}</title></line>` : '';
+  const labs = [[0, bars[0]], [splitAt, bars[splitAt]], [nb - 1, bars[nb - 1]]].filter(([, b]) => b).map(([i, b], k) => `<text class="axis" x="${k === 0 ? L : k === 2 ? W - R : L + i * bw}" y="${H - 5}" text-anchor="${k === 0 ? 'start' : k === 2 ? 'end' : 'middle'}">${esc(thDate(c.weekly && k === 2 ? b.end : b.date))}</text>`).join('');
+  const points = bars.map((b, i) => {
+    const v = val(b), rows = [[T.label, v === null ? 'ไม่มีข้อมูล' : T.unit(v)]];
+    if (line[i] !== null && line[i] !== undefined) rows.push([c.weekly ? 'ยอดสัปดาห์' : 'เฉลี่ย 7 วัน', T.unit(line[i]), 'muted']);
+    if (key === 'cpa' && !b.missing) rows.push(['เงิน · ลูกค้า', `${baht(b.cost)} · ${fmt(b.conversions, 1)} ราย`, 'muted']);
+    if (goal) rows.push(['เป้าหมาย', baht(goal), 'muted']);
+    return { t: tip(b) + (b.isPrev ? ' · ช่วงก่อนหน้า' : ''), r: rows };
+  });
+  return hoverWrap(`<svg class="chart tr-svg" viewBox="0 0 ${W} ${H}" preserveAspectRatio="none" aria-hidden="true">${divider}${goalLine}${rects}<polyline class="tr-avg" points="${pts}"/>${labs}</svg>`, points, L / W, bw / W, `${T.label} ${c.n} วันล่าสุดเทียบช่วงก่อนหน้า`);
+}
+
+// ---------- ภาพรวม: ดูหน้าเดียวรู้เรื่อง ----------
+const timeLeft = iso => { const s = (Date.parse(iso) - Date.now()) / 1000; return s <= 0 ? 'หมดแล้ว' : s < 3600 ? Math.round(s / 60) + ' นาที' : Math.round(s / 3600) + ' ชม.'; };
+let ovSig = '', ovData = null, ovBusy = false;
+async function renderOverview() {
+  if (!S || ovBusy) return;
+  const to = S.compare?.date || S.ingest_runs.find(r => r.status === 'success')?.to;
+  const dataSig = JSON.stringify([to, S.ingest_runs[0]?.id, S.counts]);
+  if (to && dataSig !== ovData?.sig) {
+    ovBusy = true;
+    try {
+      const from = addDaysC(to, -29);
+      const [rep, cmp] = await Promise.all([api(`/ui/report?platform=google&from=${from}&to=${to}&compare=previous`), api('/ui/compare?platform=google&window=7')]);
+      ovData = { sig: dataSig, rep, cmp, from, to };
+    } catch (e) { $('#overviewBody').innerHTML = empty('โหลดภาพรวมไม่ได้: ' + esc(e.message)); return; } finally { ovBusy = false; }
+  }
+  const sig = JSON.stringify([ovData?.sig, S.proposals.map(p => [p.id, p.status]), S.summaries[0]?.id, S.connection.online, S.group.members.length, S.settings.goal]);
+  if (sig === ovSig && $('#overviewBody').childElementCount) return;
+  ovSig = sig;
+  $('#overviewBody').innerHTML = overviewHtml(ovData);
+  restoreSorts($('#overviewBody'));
+}
+function overviewHtml(o) {
+  const c = S.connection, run = S.ingest_runs[0], goal = Number(S.settings?.goal?.target_cpa) || 0;
+  const status = `<p class="ov-status">
+    <span><span class="dot ${c.online ? 'on' : 'off'}"></span> n8n ${c.online ? 'ออนไลน์' : 'ออฟไลน์'}</span>
+    <span>ดึงข้อมูลล่าสุด ${run ? esc(ago(run.received_at)) + ' ' + pill(run.status) : 'ยังไม่เคย'}</span>
+    ${S.accounts[0] ? `<span>บัญชี ${esc(S.accounts[0].name || '')}</span>` : ''}
+    ${S.proposals.some(x => x.simulated) ? '<span>🧪 การ์ดล่าสุดเป็นโหมดจำลอง: กดอนุมัติแล้วยังไม่แก้ Google จริง</span>' : ''}</p>`;
+  if (!o) return status + empty('ยังไม่มีข้อมูลโฆษณา<br>กด <b>Manual Run (Sync)</b> ใน n8n เพื่อดึงข้อมูลครั้งแรก');
+  const r = o.rep, days = trimTail(fillDays(r.daily, o.from, o.to));
+  const last = days.slice(-7), prev = days.slice(-14, -7);
+  const v = { cost: TREND.cost.of(last), conv: TREND.conversions.of(last), cpa: TREND.cpa.of(last), clicks: sumK(last, 'clicks'), impr: sumK(last, 'impressions') };
+  const p = { cost: TREND.cost.of(prev), conv: TREND.conversions.of(prev), cpa: TREND.cpa.of(prev), clicks: sumK(prev, 'clicks'), impr: sumK(prev, 'impressions') };
+  const ctr = (cl, im) => im ? cl / im : null, cvr = (cv, cl) => cl ? cv / cl : null;
+  const cpaTone = v.cpa === null ? null : !goal ? null : v.cpa <= goal ? 'good' : v.cpa <= goal * (Number(S.settings.kpi?.cpa_warn_ratio) || 1.3) ? 'warn' : 'bad';
+  const tc = trendOf(days, 'cost'), tv = trendOf(days, 'conversions'), ta = trendOf(days, 'cpa');
+
+  // 1) สรุปเป็นประโยค
+  const verdictTone = ta.good === false || tv.good === false ? 'warn' : ta.good || tv.good ? 'good' : 'none';
+  const headline = `<section class="panel story t-${verdictTone}">
+    <p class="eyebrow">สรุป 7 วันล่าสุด (${esc(thRange(last[0].date, last.at(-1).date))}) เทียบ 7 วันก่อนหน้า</p>
+    <h2>${tv.good === true && ta.good !== false ? '🟢 ได้ลูกค้ามากขึ้น ต้นทุนไม่แพงขึ้น' : ta.good === false && tv.good !== true ? '🔴 ต้นทุนต่อลูกค้าแพงขึ้น' : tv.good === false ? '🟡 ลูกค้าลดลง' : ta.good === true ? '🟢 ต้นทุนต่อลูกค้าถูกลง' : '⚪ ทรงตัว'}</h2>
+    <p>ใช้เงิน <b>${baht(v.cost)}</b> (${esc(tc.text)}) ได้ลูกค้า <b>${fmt(v.conv, 1)} ราย</b> (${esc(tv.text)}) ตกรายละ <b>${baht(v.cpa)}</b> (${esc(ta.text)})${goal ? ` · เป้าหมาย ${baht(goal)} ${cpaTone === 'good' ? '✅ ถึงเป้าแล้ว' : `ยังขาดอีก ${baht(v.cpa - goal)} ต่อราย`}` : ''}</p>
+  </section>`;
+
+  // 2) ตัวเลขหลัก 7 วัน
+  const k = (label, val, now, before, inv, extra = '') => kpi(label, val, `${chg(pctChg(now, before), inv)} <span class="muted">vs 7 วันก่อน</span>${extra}`);
+  const cards = `<div class="grid ov-kpis">
+    ${k('ค่าใช้จ่าย 7 วัน', baht(v.cost), v.cost, p.cost, null)}
+    ${k('ลูกค้า 7 วัน', fmt(v.conv, 1), v.conv, p.conv, false)}
+    ${k('ต้นทุนต่อลูกค้า (CPA)', baht(v.cpa), v.cpa, p.cpa, true, goal ? ` ${toneBox(cpaTone)} เป้า ${baht(goal)}` : '')}
+    ${k('คลิก 7 วัน', fmt(v.clicks), v.clicks, p.clicks, false)}
+    ${k('คนเห็นแล้วกด (CTR)', pct(ctr(v.clicks, v.impr)), ctr(v.clicks, v.impr), ctr(p.clicks, p.impr), false)}
+    ${k('คลิกแล้วเป็นลูกค้า', pct(cvr(v.conv, v.clicks)), cvr(v.conv, v.clicks), cvr(p.conv, p.clicks), false)}
+  </div>`;
+
+  // 3) เรื่องที่ต้องดู
+  const alerts = [...(o.cmp.alerts || []).map(a => ({ level: a.level, message: a.message, from: 'วันล่าสุดเทียบเฉลี่ย 7 วัน' })),
+    ...(r.rule_findings || []).map(f => ({ level: f.level === 'opportunity' ? 'warn' : f.level, message: f.message, from: '30 วัน' }))]
+    .sort((a, b) => (a.level === 'bad' ? 0 : 1) - (b.level === 'bad' ? 0 : 1)).slice(0, 8);
+  const alertHtml = alerts.length ? `<ul class="ov-list">${alerts.map(a => `<li>${toneBox(a.level === 'bad' ? 'bad' : 'warn')} ${esc(a.message)} <span class="muted small">· ${esc(a.from)}</span></li>`).join('')}</ul><p class="small foot"><a href="#compare">ดูหน้าเปรียบเทียบ →</a></p>` : '<p class="muted">✅ ไม่มีเรื่องผิดปกติ</p>';
+
+  // 4) คำขอรออนุมัติ
+  const pend = S.proposals.filter(x => x.status === 'pending').sort((a, b) => (b.score ?? 0) - (a.score ?? 0));
+  const pendHtml = pend.length ? `<ul class="ov-list">${pend.slice(0, 6).map(x => { const a = actionOf(x); return `<li><a href="#proposal/${encodeURIComponent(x.id)}"><span class="act act-${a.tone}">${a.icon} ${esc(a.verb)}</span> ${esc(a.target)}</a> <span class="muted small">· ${esc(x.campaign_name || '')} · คะแนน ${esc(x.score ?? '-')} · เหลือ ${esc(timeLeft(x.expires_at))}</span></li>`; }).join('')}</ul>${pend.length > 6 ? `<p class="small muted">และอีก ${pend.length - 6} ใบ</p>` : ''}<p class="small foot"><a href="#proposals">ดูคำขอทั้งหมด →</a></p>` : '<p class="muted">ไม่มีคำขอรออนุมัติ</p>';
+  const memberWarn = S.group.members.length ? '' : '<div class="note warn">ยังไม่มีสมาชิกกลุ่ม Ads Agent จึงยังกดอนุมัติไม่ได้ (เพิ่มที่หน้าตั้งค่า)</div>';
+
+  // 5) แคมเปญ 30 วัน
+  const camps = (r.campaigns || []).filter(x => x.cost > 0);
+  const campTbl = camps.length ? dataTable('t-ov-camps', 'แคมเปญ 30 วัน', [{ t: 'แคมเปญ' }, { t: 'งบ/วัน', type: 'number' }, { t: 'ค่าใช้จ่าย', type: 'number', sorted: 'descending' }, { t: 'ลูกค้า', type: 'number' }, { t: 'CPA', type: 'number' }, { t: 'เทียบเป้า', type: 'number' }, { t: 'ขึ้นจริง', type: 'number' }, { t: 'ไม่ขึ้นเพราะงบ', type: 'number' }, { t: 'ไม่ขึ้นเพราะอันดับ', type: 'number' }],
+    camps.map(x => [C(esc(x.name) + primaryBadge(x.primary_status), x.name), C(baht(x.daily_budget), x.daily_budget), C(baht(x.cost), x.cost), C(fmt(x.conversions, 1), x.conversions), C(baht(x.cpa), x.cpa),
+      C(goal ? toneBox(x.cpa === null ? 'bad' : x.cpa <= goal ? 'good' : x.cpa <= goal * 1.3 ? 'warn' : 'bad') : '-', x.cpa ?? 1e9), C(pct(x.search_impr_share, 1), x.search_impr_share), C(pct(x.search_budget_lost_is, 1), x.search_budget_lost_is), C(pct(x.search_rank_lost_is, 1), x.search_rank_lost_is)]))
+    + '<p class="small muted foot">ขึ้นจริง = โฆษณาได้แสดงกี่ % ของครั้งที่มีสิทธิ์ · ไม่ขึ้นเพราะงบ สูง + CPA ดี = เพิ่มงบแล้วน่าจะได้ลูกค้าเพิ่ม</p>' : '<p class="muted">ไม่มีแคมเปญที่ใช้เงินในช่วงนี้</p>';
+
+  // 6) คำค้นดี / เปลืองเงิน
+  const good = (r.search_terms || []).filter(t => t.conversions >= 2 && t.cpa !== null).sort((a, b) => a.cpa - b.cpa).slice(0, 6);
+  const goodHtml = good.length ? `<ul class="ov-list">${good.map(t => `<li>🟢 <b>${esc(t.search_term)}</b> <span class="muted small">· ลูกค้า ${fmt(t.conversions, 1)} ราย · ตกรายละ ${baht(t.cpa)} · ${esc(t.ad_group_name || '')}</span></li>`).join('')}</ul>` : '<p class="muted">ยังไม่มีคำค้นที่ได้ลูกค้า ≥ 2 ราย</p>';
+  const waste = [...(r.keywords || []).filter(x => !(x.conversions > 0) && x.cost > 0).map(x => ({ name: x.text, what: 'คีย์เวิร์ด', cost: x.cost, clicks: x.clicks })),
+    ...(r.wasted_search_terms || []).map(x => ({ name: x.search_term, what: 'คำค้น', cost: x.cost, clicks: x.clicks }))].sort((a, b) => b.cost - a.cost).slice(0, 6);
+  const wasteHtml = waste.length ? `<ul class="ov-list">${waste.map(x => `<li>🔴 <b>${esc(x.name)}</b> <span class="muted small">· ${esc(x.what)} · ใช้ ${baht(x.cost)} · คลิก ${fmt(x.clicks)} · ยังไม่ได้ลูกค้า</span></li>`).join('')}</ul>` : '<p class="muted">✅ ไม่มีคำที่ใช้เงินแต่ไม่ได้ลูกค้า</p>';
+
+  // 7) สรุปจาก AI ล่าสุด
+  const sum = S.summaries[0];
+  const aiHtml = sum ? `<p class="small muted">${esc(when(sum.created_at))} · ช่วง ${esc(sum.period_from || '-')} ถึง ${esc(sum.period_to || '-')}</p><div class="ov-ai">${esc(sum.body || '')}</div><p class="small foot"><a href="#summaries">ดูบทสรุปทั้งหมด →</a></p>` : '<p class="muted">ยังไม่มี (AI ทำงานทุกวันจันทร์ 08:00 หรือกด Manual Run (AI))</p>';
+
+  // 8) สถานะระบบ (ย่อไว้)
+  const hb = c.heartbeat_body ? Object.entries(c.heartbeat_body).map(([kk, vv]) => `<code>${esc(kk)}=${esc(typeof vv === 'object' ? JSON.stringify(vv) : vv)}</code>`).join(' ') : '';
+  const sys = `<details class="panel"><summary>⚙️ สถานะระบบ (สำหรับคนดูแล)</summary>
+    <p class="small">ฐานข้อมูล <code>${esc(S.config.db_file)}</code> · n8n เรียกล่าสุด ${esc(ago(c.last_seen))} · heartbeat ${c.last_heartbeat ? esc(when(c.last_heartbeat)) + ' ' + hb : 'ยังไม่เคย'}</p>
+    ${S.accounts.length ? table('บัญชีโฆษณา', ['ชื่อ', 'สกุลเงิน', 'time zone'], S.accounts.map(a => [esc(a.name), esc(a.currency_code), esc(a.time_zone)])) : ''}
+    ${S.ingest_runs.length ? table('รอบดึงข้อมูล', ['เวลา', 'ช่วง', 'สถานะ', { t: 'แถว', n: 1 }, { t: 'ใช้เวลา', n: 1 }, 'error'], S.ingest_runs.slice(0, 8).map(x => [esc(when(x.received_at)), `${esc(x.from || '-')} → ${esc(x.to || '-')}`, pill(x.status), fmt(x.rows_upserted), x.duration_ms != null ? fmt(x.duration_ms / 1000, 1) + ' วิ' : '-', esc(x.error || '')])) : ''}
+  </details>`;
+
+  return `${status}${memberWarn}
+    ${headline}
+    ${cards}
+    ${trendBox('trend-ov', { goal, title: '📈 แนวโน้ม' })}
+    <div class="ov-two">${panel(`⚠️ เรื่องที่ต้องดู <span class="count">${fmt(alerts.length)}</span>`, alertHtml)}${panel(`🃏 รออนุมัติ <span class="count">${fmt(pend.length)}</span>`, pendHtml)}</div>
+    ${panel('🗂 แคมเปญ 30 วัน', campTbl)}
+    <div class="ov-two">${panel('🟢 คำค้นที่ได้ลูกค้าถูกที่สุด', goodHtml)}${panel('🔴 ใช้เงินแต่ยังไม่ได้ลูกค้า (30 วัน)', wasteHtml)}</div>
+    ${panel('🤖 สรุปจาก AI ล่าสุด', aiHtml)}
+    ${sys}`;
 }
 
 // ---------- data ----------
@@ -366,7 +621,7 @@ function renderGoogle(r) {
     { id: 'keywords', label: 'คีย์เวิร์ด', count: rc.keywords[0], note: rc.keywords[0] > 200 ? `แสดง 200 คำแรกที่ใช้เงินมากที่สุด จาก ${fmt(rc.keywords[0])} คำ · กรองหรือค้นหาเพื่อดูคำอื่น` : '', html: rc.keywords[1] || Object.keys(filt).length ? rowsOr(r.keywords, () => dataTable('t-keywords', 'คีย์เวิร์ด', [{ t: 'คีย์เวิร์ด' }, { t: 'Match' }, { t: 'สถานะ' }, { t: 'กลุ่ม' }, { t: 'ค่าใช้จ่าย', type: 'number', sorted: 'descending' }, { t: 'Impr.', type: 'number' }, { t: 'คลิก', type: 'number' }, { t: 'CTR', type: 'number' }, { t: 'CPC', type: 'number' }, { t: 'Conv.', type: 'number' }, { t: 'Conv. rate', type: 'number' }, { t: 'CPA', type: 'number' }, ...cpaCols],
       r.keywords.map(x => [C(esc(x.text) + sub(x.criterion_id), x.text), C(esc(x.match_type || ''), x.match_type), C(state(x.status), x.status), C(pick('ad_group_id', x.ad_group_id, x.ad_group_name || x.ad_group_id), x.ad_group_name), money(x.cost), m(x.impressions), m(x.clicks), per(x.ctr), money(x.cpc), m(x.conversions, 3), per(x.cvr), money(x.cpa), ...cpaCell(x)])), none) : empty('ยังไม่มี <code>/ingest/keywords</code>') },
     { id: 'ads', label: 'โฆษณา', count: (rc.ads || [0])[0], html: (rc.ads || [0, 0])[1] || Object.keys(filt).length ? rowsOr(r.ads || [], () => dataTable('t-ads', 'โฆษณา', [{ t: 'โฆษณา' }, { t: 'ชนิด' }, { t: 'สถานะ' }, { t: 'กลุ่ม' }, { t: 'หน้าปลายทาง' }, { t: 'ค่าใช้จ่าย', type: 'number', sorted: 'descending' }, { t: 'Impr.', type: 'number' }, { t: 'คลิก', type: 'number' }, { t: 'CTR', type: 'number' }, { t: 'Conv.', type: 'number' }, { t: 'Conv. rate', type: 'number' }, { t: 'CPA', type: 'number' }, ...cpaCols],
-      r.ads.map(x => [C(esc(x.name || 'โฆษณา ' + x.ad_id) + sub(x.ad_id), x.name), C(esc(AD_TYPE_TH[x.ad_type] || x.ad_type || '-'), x.ad_type), C(state(x.status), x.status), C(pick('ad_group_id', x.ad_group_id, x.ad_group_name || x.ad_group_id), x.ad_group_name), C(urlLink(x.final_url), x.final_url), money(x.cost), m(x.impressions), m(x.clicks), per(x.ctr), m(x.conversions, 3), per(x.cvr), money(x.cpa), ...cpaCell(x)])), none) : empty('ยังไม่มีข้อมูลโฆษณา: import W1 รุ่นใหม่ (มี Fetch Ad Daily) แล้วรัน Sync อีกครั้ง') },
+      r.ads.map(x => [C(adCopy(x), x.name), C(esc(AD_TYPE_TH[x.ad_type] || x.ad_type || '-'), x.ad_type), C(state(x.status), x.status), C(pick('ad_group_id', x.ad_group_id, x.ad_group_name || x.ad_group_id), x.ad_group_name), C(urlLink(x.final_url), x.final_url), money(x.cost), m(x.impressions), m(x.clicks), per(x.ctr), m(x.conversions, 3), per(x.cvr), money(x.cpa), ...cpaCell(x)])), none) : empty('ยังไม่มีข้อมูลโฆษณา: import W1 รุ่นใหม่ (มี Fetch Ad Daily) แล้วรัน Sync อีกครั้ง') },
     { id: 'terms', label: 'คำค้นหา', count: (rc.search_terms || [0])[0], note: `คำที่คนพิมพ์ค้นจริงใน Google ก่อนโฆษณาขึ้น (ไม่ใช่คีย์เวิร์ดที่เราตั้ง) · เรียงตามค่าใช้จ่าย${(rc.search_terms || [0])[0] > 200 ? ` · แสดง 200 คำแรกจาก ${fmt(rc.search_terms[0])} คำ กรองหรือค้นหาเพื่อดูคำอื่น` : ''}`, html: rowsOr(r.search_terms || [], () => dataTable('t-terms', 'คำค้นหา', [{ t: 'คำค้นหา' }, { t: 'กลุ่ม' }, { t: 'แคมเปญ' }, { t: 'ค่าใช้จ่าย', type: 'number', sorted: 'descending' }, { t: 'คลิก', type: 'number' }, { t: 'Impr.', type: 'number' }, { t: 'Conv.', type: 'number' }, { t: 'CPA', type: 'number' }],
       r.search_terms.map(x => [C(esc(x.search_term), x.search_term), C(x.ad_group_id ? pick('ad_group_id', x.ad_group_id, x.ad_group_name || x.ad_group_id) : '-', x.ad_group_name), C(x.campaign_id ? pick('campaign_id', x.campaign_id, x.campaign_name || x.campaign_id) : '-', x.campaign_name), money(x.cost), m(x.clicks), m(x.impressions), m(x.conversions, 3), money(x.cpa)])), (r.row_counts?.search_terms || [0, 0])[1] ? 'ไม่มีคำค้นที่ตรงกับตัวกรอง' : 'ยังไม่มีข้อมูลคำค้น (รัน Sync ก่อน)') },
     { id: 'wasted', label: 'คำค้นไม่มี conversion', count: r.wasted_search_terms.length, note: `คลิก ≥ ${esc(r.benchmarks.wasted_min_clicks)} แต่ไม่มี conversion · 50 คำแรกตามค่าใช้จ่าย`, html: rowsOr(r.wasted_search_terms, () => dataTable('t-wasted', 'คำค้นหาที่ไม่มี conversion', [{ t: 'คำค้นหา' }, { t: 'กลุ่ม' }, { t: 'ค่าใช้จ่าย', type: 'number', sorted: 'descending' }, { t: 'คลิก', type: 'number' }, { t: 'Impr.', type: 'number' }],
@@ -378,6 +633,7 @@ function renderGoogle(r) {
       kpi('CPA', baht(t.cpa), delta(c.cpa, true)), kpi('คลิก', fmt(t.clicks), delta(c.clicks)),
       kpi('Impressions', fmt(t.impressions), delta(c.impressions)), kpi('CTR', pct(t.ctr), delta(c.ctr)),
       kpi('มูลค่า conversion', baht(t.conversions_value), delta(c.conversions_value)), kpi('ROAS', t.roas ?? '-', delta(c.roas))])}
+    ${trendBox('trend-data', { goal: r.goal.target_cpa, campaign_id: filt.campaign_id, ad_group_id: filt.ad_group_id, title: '📈 แนวโน้ม' + (filt.ad_group_id ? ' · กลุ่มที่เลือก' : filt.campaign_id ? ' · แคมเปญที่เลือก' : ' · ทั้งบัญชี') })}
     <div class="split">${panel('ค่าใช้จ่ายและ conversion รายวัน', chart(r.daily, r.coverage))}${findingsList(r)}</div>
     ${tabs(views)}`;
 }
@@ -394,7 +650,7 @@ function chart(daily, cov, from0) {
   for (let i = 0; i < n; i++) {
     const d = byDate.get(dateAt(i)), x = L + i * bw;
     if (!d) { if (seg.length) segs.push(seg); seg = []; continue; } // เส้น conversion ขาดตรงวันที่ไม่มีข้อมูล ไม่ลากข้าม
-    bars += `<rect class="bar" rx="2" x="${x + bw * 0.15}" y="${y(d.cost, maxC)}" width="${bw * 0.7}" height="${H - B - y(d.cost, maxC)}"><title>${d.date}\nค่าใช้จ่าย ${baht(d.cost)}\nconversion ${fmt(d.conversions, 3)}\nCPA ${baht(d.cpa)}</title></rect>`;
+    bars += `<rect class="bar" rx="2" x="${x + bw * 0.15}" y="${y(d.cost, maxC)}" width="${bw * 0.7}" height="${H - B - y(d.cost, maxC)}"/>`;
     seg.push(`${x + bw / 2},${y(d.conversions, maxV)}`);
   }
   if (seg.length) segs.push(seg);
@@ -407,7 +663,7 @@ function chart(daily, cov, from0) {
   const summary = runs.length ? `มีข้อมูล ${fmt(cov.days_with_data)} จาก ${fmt(n)} วัน (${thRange(cov.first, cov.last)}) · วันที่เป็นลายทแยงยังไม่ได้ดึงข้อมูลมา` : `มีข้อมูลครบทั้ง ${fmt(n)} วัน`;
   return `<figure class="chart-fig">
     <div class="legend"><span><i style="background:var(--chart-cost)"></i>ค่าใช้จ่าย (สูงสุด ${baht(maxC)})</span><span><i style="background:var(--chart-conv)"></i>Conversions (สูงสุด ${fmt(maxV, 3)})</span>${runs.length ? '<span><i class="nodata-swatch"></i>ไม่มีข้อมูล</span>' : ''}</div>
-    <div class="chart-box"><svg class="chart" viewBox="0 0 ${W} ${H}" preserveAspectRatio="none" role="img" aria-label="กราฟค่าใช้จ่ายและ conversion รายวัน ${n} วัน">${grid}${bars}${lines}${labels}</svg>${gaps}</div>
+    <div class="chart-box">${hoverWrap(`<svg class="chart" viewBox="0 0 ${W} ${H}" preserveAspectRatio="none" aria-hidden="true">${grid}${bars}${lines}${labels}</svg>`, Array.from({ length: n }, (_, i) => { const d = byDate.get(dateAt(i)); return { t: thDate(dateAt(i)) + ' ' + dateAt(i).slice(0, 4), r: d ? [['ค่าใช้จ่าย', baht(d.cost)], ['Conversions', fmt(d.conversions, 2)], ['CPA', baht(d.cpa)], ['คลิก', fmt(d.clicks), 'muted'], ['Impressions', fmt(d.impressions), 'muted']] : [['ไม่มีข้อมูล', '-', 'muted']] }; }), L / W, bw / W, `กราฟค่าใช้จ่ายและ conversion รายวัน ${n} วัน`, gaps)}</div>
     <figcaption class="small muted">${summary}</figcaption></figure>`;
 }
 // ไม่มีแถวในช่วงนี้: บอกตามรอบ sync ล่าสุดจริง (ยังไม่เคย sync / sync ล้มเหลว / sync สำเร็จแต่แพลตฟอร์มไม่มียอด)
@@ -508,7 +764,7 @@ function cmpChart(c) {
   for (let i = 0; i < n; i++) {
     const d = byDate.get(dateAt(i)); if (!d) continue;
     const x = L + i * bw, sel = d.date === c.date;
-    bars += `<rect class="bar${sel ? ' sel' : ''}" rx="2" x="${x + bw * 0.15}" y="${y(d.cost)}" width="${bw * 0.7}" height="${H - B - y(d.cost)}"><title>${d.date}\nค่าใช้จ่าย ${baht(d.cost)}\nconversion ${fmt(d.conversions, 3)}</title></rect>`;
+    bars += `<rect class="bar${sel ? ' sel' : ''}" rx="2" x="${x + bw * 0.15}" y="${y(d.cost)}" width="${bw * 0.7}" height="${H - B - y(d.cost)}"/>`;
   }
   const lines = c.windows.filter(w => w.days_with_data).map((w, i) => {
     const x1 = L + (n - 1 - w.days) * bw;
@@ -519,12 +775,12 @@ function cmpChart(c) {
   const legend = c.windows.map((w, i) => `<span><i class="avg-swatch avg${i}"></i>เฉลี่ย ${w.days} วัน ${baht(w.avg.cost)}</span>`).join('');
   return `<figure class="chart-fig">
     <div class="legend"><span><i style="background:var(--brand)"></i>${esc(thDate(c.date))} ${baht(c.totals.cost)}</span>${legend}</div>
-    <div class="chart-box"><svg class="chart" viewBox="0 0 ${Wd} ${H}" preserveAspectRatio="none" role="img" aria-label="ค่าใช้จ่ายรายวัน ${n} วัน เทียบค่าเฉลี่ย">${bars}${lines}${labels}</svg></div>
+    <div class="chart-box">${hoverWrap(`<svg class="chart" viewBox="0 0 ${Wd} ${H}" preserveAspectRatio="none" aria-hidden="true">${bars}${lines}${labels}</svg>`, Array.from({ length: n }, (_, i) => { const d = byDate.get(dateAt(i)); return { t: thDate(dateAt(i)) + ' ' + dateAt(i).slice(0, 4) + (dateAt(i) === c.date ? ' · วันที่เทียบ' : ''), r: d ? [['ค่าใช้จ่าย', baht(d.cost)], ['Conversions', fmt(d.conversions, 2)], ...c.windows.filter(w => w.days_with_data).map(w => [`เฉลี่ย ${w.days} วัน`, baht(w.avg.cost) + '/วัน', 'muted'])] : [['ไม่มีข้อมูล', '-', 'muted']] }; }), L / Wd, bw / Wd, `ค่าใช้จ่ายรายวัน ${n} วัน เทียบค่าเฉลี่ย`)}</div>
     <figcaption class="small muted">${n} วันล่าสุด (แท่งเข้ม = วันล่าสุด) · ช่องว่าง = วันที่ไม่มีข้อมูล</figcaption></figure>`;
 }
 
 // ---------- proposals ----------
-const TYPE_TH = { add_negative_keywords: 'เพิ่ม negative keyword', pause_keyword: 'หยุดคีย์เวิร์ด', enable_keyword: 'เปิดคีย์เวิร์ด', pause_ad_group: 'หยุดกลุ่มโฆษณา', enable_ad_group: 'เปิดกลุ่มโฆษณา', set_campaign_budget: 'ปรับงบแคมเปญ', set_keyword_bid: 'ปรับ bid คีย์เวิร์ด', pause_campaign: 'หยุดแคมเปญ', pause_ad: 'หยุดโฆษณา' };
+const TYPE_TH = { add_keywords: 'เพิ่มคีย์เวิร์ด', add_negative_keywords: 'เพิ่ม negative keyword', pause_keyword: 'หยุดคีย์เวิร์ด', enable_keyword: 'เปิดคีย์เวิร์ด', pause_ad_group: 'หยุดกลุ่มโฆษณา', enable_ad_group: 'เปิดกลุ่มโฆษณา', set_campaign_budget: 'ปรับงบแคมเปญ', set_keyword_bid: 'ปรับ bid คีย์เวิร์ด', pause_campaign: 'หยุดแคมเปญ', pause_ad: 'หยุดโฆษณา' };
 function what(p) {
   const v = p.approved || p.proposed || {};
   switch (p.type) {
@@ -542,7 +798,7 @@ const ACTION = {
   pause_ad_group: ['⏸', 'หยุดกลุ่มโฆษณา', 'bad'], enable_ad_group: ['▶', 'เปิดกลุ่มโฆษณา', 'good'],
   pause_campaign: ['⏸', 'หยุดแคมเปญ', 'bad'], pause_ad: ['⏸', 'หยุดโฆษณา', 'bad'],
   set_campaign_budget: ['💰', 'ปรับงบรายวัน', 'brand'], set_keyword_bid: ['🎯', 'ปรับราคาประมูลคีย์เวิร์ด', 'brand'],
-  add_negative_keywords: ['🚫', 'เพิ่มคำเชิงลบ', 'warn']
+  add_negative_keywords: ['🚫', 'เพิ่มคำเชิงลบ', 'warn'], add_keywords: ['➕', 'เพิ่มคีย์เวิร์ด', 'good']
 };
 const PLATFORM_TH = { google: 'Google Ads', meta: 'Meta', tiktok: 'TikTok' };
 // ระดับที่คำขอแตะ (ป้ายบนการ์ด)
@@ -555,6 +811,7 @@ function actionOf(p) {
   if (p.type === 'set_campaign_budget') { target = p.campaign_name || p.campaign_id; change = `${baht(p.before?.amount)} → ${baht(v.amount)} ต่อวัน`; }
   else if (p.type === 'set_keyword_bid') { target = `“${p.target_name || p.target_id}”`; change = `${baht(p.before?.cpc_bid)} → ${baht(v.cpc_bid)}`; }
   else if (p.type === 'add_negative_keywords') { target = `${fmt((v.keywords || []).length)} คำ`; }
+  else if (p.type === 'add_keywords') { target = `${fmt((v.keywords || []).length)} คำ`; change = `แบบ ${(v.keywords || [])[0]?.match_type || 'PHRASE'}`; }
   else if (/keyword/.test(p.type) || p.type === 'pause_ad') target = `“${p.target_name || p.target_id}”`;
   else if (/ad_group/.test(p.type)) target = p.ad_group_name || p.ad_group_id;
   else target = p.campaign_name || '';
@@ -575,7 +832,7 @@ function cardHtml(p, compact) {
   const a = actionOf(p);
   const refs = (p.references || []).length ? p.references : (p.evidence || []).filter(e => !HIDE_EV.has(e.label)).map(e => ({ label: e.label, text: e.value, period_th: '' }));
   const ev = refs.slice(0, 4).map(r => `<li>${refHtml(r)}</li>`).join('');
-  const kws = p.type === 'add_negative_keywords' ? `<ul class="kw">${((p.approved || p.proposed)?.keywords || []).map(k => `<li>${esc(typeof k === 'string' ? k : k.text)}</li>`).join('')}</ul>` : '';
+  const kws = p.type === 'add_negative_keywords' || p.type === 'add_keywords' ? `<ul class="kw${p.type === 'add_keywords' ? ' add' : ''}">${((p.approved || p.proposed)?.keywords || []).map(k => `<li>${esc(typeof k === 'string' ? k : k.text)}</li>`).join('')}</ul>` : '';
   const done = [
     p.decided_by_name ? `ตัดสินโดย ${esc(p.decided_by_name)} · ${esc(when(p.decided_at))}${p.edited_by_approver ? ' (แก้ค่า)' : ''}${p.decision_note ? ' · ' + esc(p.decision_note) : ''}` : '',
     p.error ? `<span class="down">⚠️ ${esc(p.error)}</span>` : '',
@@ -700,6 +957,13 @@ function storyOf(p, x) {
     const effect = `เปลี่ยนงบรายวันจาก <b>${baht(p.before?.amount)}</b> เป็น <b>${baht(v.amount)}</b> ${up ? 'คาดว่าโฆษณาจะแสดงได้นานขึ้นในแต่ละวัน แต่ต้นทุนต่อลูกค้าอาจขยับขึ้น ต้องดูผล 7 วันหลังปรับ' : 'ใช้เงินน้อยลง ลูกค้าจากแคมเปญนี้อาจลดลงตาม'}`;
     return { tone: up ? (t || 'warn') : 'warn', head, body, effect };
   }
+  if (p.type === 'add_keywords') {
+    const T = x.search_terms, cost = T.reduce((s, t) => s + t.cost, 0), conv = T.reduce((s, t) => s + t.conversions, 0), cpa = conv ? cost / conv : null;
+    const t = cpa === null ? null : toneOf(cpa, c?.cpa, false);
+    return { tone: 'good', head: 'คำค้นที่ได้ลูกค้าดี แต่ยังไม่มีคีย์เวิร์ดของตัวเอง',
+      body: `ช่วง ${d} คนค้นคำเหล่านี้แล้วโฆษณาขึ้นผ่านคีย์เวิร์ดอื่น ใช้เงินรวม <b>${baht(cost)}</b> ได้ลูกค้า <b>${fmt(conv, 2)} ราย</b> ตกรายละ <b>${baht(cpa)}</b>${c?.cpa ? ` ขณะที่ทั้งแคมเปญตกรายละ ${baht(c.cpa)} ${toneBox(t)}` : ''}`,
+      effect: 'เพิ่มเป็นคีย์เวิร์ดแบบ PHRASE ในกลุ่มเดิม จะคุมได้ว่าโฆษณาขึ้นกับคำนี้แน่นอน และดูผลแยกเป็นรายคำได้ ไม่ต้องพึ่งคีย์เวิร์ด BROAD ที่จับมาได้บ้างไม่ได้บ้าง' };
+  }
   if (p.type === 'add_negative_keywords') {
     const T = x.search_terms, cost = T.reduce((s, t) => s + t.cost, 0), conv = T.reduce((s, t) => s + t.conversions, 0);
     return { tone: conv ? 'warn' : 'bad', head: conv ? 'ได้ลูกค้าน้อยเทียบกับเงินที่ใช้' : 'ใช้เงินแต่ไม่ได้ลูกค้า',
@@ -734,6 +998,9 @@ function refNow(src, x) {
     'account.cost': [A?.cost, 'รวมทุกแคมเปญ'], 'account.conversions': [A?.conversions, 'รวมทุกแคมเปญ'], 'account.cpa': [A?.cpa, A ? `${baht(A.cost)} ÷ ${fmt(A.conversions, 3)}` : ''],
     'keyword.cost': [k?.cost, 'รวมรายวันของคีย์เวิร์ด'], 'keyword.clicks': [k?.clicks, 'รวมรายวันของคีย์เวิร์ด'], 'keyword.conversions': [k?.conversions, 'รวมรายวันของคีย์เวิร์ด'],
     'keyword.cpa': [k?.cpa, k ? `${baht(k.cost)} ÷ ${fmt(k.conversions, 3)}` : ''],
+    'new_keywords.cost': [T.length ? sum('cost') : null, `รวม ${T.length} คำค้น`], 'new_keywords.clicks': [T.length ? sum('clicks') : null, `รวม ${T.length} คำค้น`], 'new_keywords.conversions': [T.length ? sum('conversions') : null, `รวม ${T.length} คำค้น`],
+    'new_keywords.cpa': [T.length && sum('conversions') ? sum('cost') / sum('conversions') : null, T.length ? `${baht(sum('cost'))} ÷ ${fmt(sum('conversions'), 2)}` : ''],
+    'keyword.cpc': [k?.cpc, k ? `${baht(k.cost)} ÷ ${fmt(k.clicks)}` : ''], 'keyword.cpc_bid': [k?.cpc_bid ?? null, 'ค่าที่ Google ส่งมา'],
     'search_terms.cost': [T.length ? sum('cost') : null, `รวม ${T.length} คำค้น`], 'search_terms.clicks': [T.length ? sum('clicks') : null, `รวม ${T.length} คำค้น`], 'search_terms.conversions': [T.length ? sum('conversions') : null, `รวม ${T.length} คำค้น`]
   };
   void div;
@@ -751,7 +1018,7 @@ function refNowText(src, v) {
 function refOrigin(src) {
   const [scope] = src.split('.');
   if (/last_7d/.test(src)) return 'รายงานแคมเปญรายวันจาก Google Ads · เฉพาะ 7 วันล่าสุด';
-  return ({ campaign: 'รายงานแคมเปญรายวันจาก Google Ads', account: 'รวมทุกแคมเปญในบัญชี (Google Ads)', ad_group: 'รายงานกลุ่มโฆษณารายวันจาก Google Ads', keyword: 'รายงานคีย์เวิร์ดรายวันจาก Google Ads', ad: 'รายงานโฆษณารายวันจาก Google Ads', search_terms: 'รายงานคำค้นหาที่คนพิมพ์ (Search terms) จาก Google Ads' }[scope] || 'Google Ads') + (/daily_budget|budget_lost/.test(src) ? ' (ค่าที่ Google ส่งมา)' : '');
+  return ({ campaign: 'รายงานแคมเปญรายวันจาก Google Ads', account: 'รวมทุกแคมเปญในบัญชี (Google Ads)', ad_group: 'รายงานกลุ่มโฆษณารายวันจาก Google Ads', keyword: 'รายงานคีย์เวิร์ดรายวันจาก Google Ads', ad: 'รายงานโฆษณารายวันจาก Google Ads', search_terms: 'รายงานคำค้นหาที่คนพิมพ์ (Search terms) จาก Google Ads', new_keywords: 'รายงานคำค้นหาที่คนพิมพ์ (Search terms) จาก Google Ads' }[scope] || 'Google Ads') + (/daily_budget|budget_lost/.test(src) ? ' (ค่าที่ Google ส่งมา)' : '');
 }
 function renderProposalDetail(x) {
   if (x.ad_group && !x.proposal.ad_group_name) x.proposal.ad_group_name = x.ad_group.name;
@@ -783,7 +1050,7 @@ function renderProposalDetail(x) {
 
   // 3) แผนปฏิบัติ (แบบแถวในแผ่น "คำแนะนำ")
   const v = p.approved || p.proposed || {};
-  const change = p.type === 'set_campaign_budget' ? `${baht(p.before?.amount)} → ${baht(v.amount)} ต่อวัน` : p.type === 'add_negative_keywords' ? (v.keywords || []).map(w => esc(typeof w === 'string' ? w : w.text)).join(', ') : `${state(p.before?.status)} → ${state(v.status)}`;
+  const change = p.type === 'set_campaign_budget' ? `${baht(p.before?.amount)} → ${baht(v.amount)} ต่อวัน` : (p.type === 'add_negative_keywords' || p.type === 'add_keywords') ? (v.keywords || []).map(w => esc(typeof w === 'string' ? w : w.text)).join(', ') : `${state(p.before?.status)} → ${state(v.status)}`;
   const reviewer = (p.evidence || []).find(e => e.label === 'Reviewer')?.value;
   const support = (p.references || []).map(refHtml).join('<br>') || '-';
   const plan = table('แผนปฏิบัติ', ['หัวข้อ', 'รายละเอียด'], [
@@ -811,7 +1078,7 @@ function renderProposalDetail(x) {
   const hl = (cells, on) => on ? Object.assign(cells, { cls: 'hl' }) : cells;
   const num = { type: 'number' };
   const adsTbl = adList.length ? dataTable('t-prop-ads', 'โฆษณา', [{ t: 'โฆษณา' }, { t: 'กลุ่มโฆษณา' }, { t: 'ค่าใช้จ่าย', ...num, sorted: 'descending' }, { t: 'คลิก', ...num }, { t: 'ลูกค้า', ...num }, { t: 'ต้นทุน/ลูกค้า', ...num }, { t: `เทียบ${(x.ad_group_ads || []).length ? 'กลุ่ม' : 'แคมเปญ'}`, ...num }],
-    adList.map(r => { const me = p.type === 'pause_ad' && String(r.ad_id) === String(p.target_id) && (!p.ad_group_id || String(r.ad_group_id) === String(p.ad_group_id)); return hl([C(esc(r.name || 'โฆษณา ' + r.ad_id) + (r.status && r.status !== 'ENABLED' ? ' ' + state(r.status) : '') + (me ? ' ' + pill('pending', 'คำขอนี้') : '') + sub(r.ad_id), r.name), C(esc(r.ad_group_name || '-'), r.ad_group_name), C(baht(r.cost), r.cost), C(fmt(r.clicks), r.clicks), C(fmt(r.conversions, 3), r.conversions), C(baht(r.cpa), r.cpa), toneCell(metricsOf(r), adBase)], me); })) : '';
+    adList.map(r => { const me = p.type === 'pause_ad' && String(r.ad_id) === String(p.target_id) && (!p.ad_group_id || String(r.ad_group_id) === String(p.ad_group_id)); return hl([C(adCopy(r) + (r.status && r.status !== 'ENABLED' ? ' ' + state(r.status) : '') + (me ? ' ' + pill('pending', 'คำขอนี้') : ''), r.name), C(esc(r.ad_group_name || '-'), r.ad_group_name), C(baht(r.cost), r.cost), C(fmt(r.clicks), r.clicks), C(fmt(r.conversions, 3), r.conversions), C(baht(r.cpa), r.cpa), toneCell(metricsOf(r), adBase)], me); })) : '';
   const kws = x.campaign_keywords.length ? dataTable('t-prop-kws', 'คีย์เวิร์ดในแคมเปญ', [{ t: 'คีย์เวิร์ด' }, { t: 'Match' }, { t: 'กลุ่ม' }, { t: 'ค่าใช้จ่าย', ...num, sorted: 'descending' }, { t: 'คลิก', ...num }, { t: 'ลูกค้า', ...num }, { t: 'ต้นทุน/ลูกค้า', ...num }, { t: 'เทียบแคมเปญ', ...num }],
     x.campaign_keywords.map(r => { const me = String(r.criterion_id) === String(p.target_id) && (!p.ad_group_id || String(r.ad_group_id) === String(p.ad_group_id)); return hl([C(esc(r.text) + (me ? ' ' + pill('pending', 'คำขอนี้') : ''), r.text), C(esc(r.match_type || ''), r.match_type), C(esc(r.ad_group_name || '-'), r.ad_group_name), C(baht(r.cost), r.cost), C(fmt(r.clicks), r.clicks), C(fmt(r.conversions, 3), r.conversions), C(baht(r.cpa), r.cpa), toneCell(metricsOf(r), c)], me); })) : '';
   const G = (x.campaign_ad_groups || []).map(metricsOf);
@@ -860,7 +1127,7 @@ function renderProposalDetail(x) {
     ${acts}
     ${panel('📋 แผนปฏิบัติ', plan)}
     ${trend ? panel('📈 แนวโน้มรายวัน', trend, ` <span class="small muted">แท่ง = ค่าใช้จ่าย · เส้น = ลูกค้า</span>`) : ''}
-    ${st ? panel('คำค้นที่จะกันไม่ให้โฆษณาขึ้น', st) : ''}
+    ${st ? panel(p.type === 'add_keywords' ? 'คำค้นที่จะเพิ่มเป็นคีย์เวิร์ด' : 'คำค้นที่จะกันไม่ให้โฆษณาขึ้น', st) : ''}
     ${agTbl ? panel(`กลุ่มโฆษณาในแคมเปญ ${esc(c?.name || '')}`, agTbl, ` <span class="small muted">${esc(per)} · ${fmt(G.length)} กลุ่ม · สีเทียบต้นทุนต่อลูกค้ากับทั้งแคมเปญ</span>`) : ''}
     ${adsTbl ? panel((x.ad_group_ads || []).length ? `โฆษณาในกลุ่ม ${esc(g?.name || '')}` : 'โฆษณาที่ใช้เงินสูงสุดในแคมเปญนี้', adsTbl, ` <span class="small muted">${esc(per)}</span>`) : ''}
     ${kws ? panel('คีย์เวิร์ดที่ใช้เงินสูงสุดในแคมเปญนี้', kws, ` <span class="small muted">${esc(per)} · ${fmt(x.campaign_keywords.length)} คำ</span>`) : ''}
@@ -902,13 +1169,13 @@ document.addEventListener('click', async e => {
     if (act === 'edit') {
       let fields = '';
       const v = p.proposed || {};
-      if (p.type === 'add_negative_keywords') fields = `<div class="muted">ติ๊กออกคำที่ไม่ต้องการ</div>` + (v.keywords || []).map((k, i) => `<label class="check"><input type="checkbox" name="kw" value="${i}" checked> ${esc(typeof k === 'string' ? k : k.text)}</label>`).join('');
+      if (p.type === 'add_negative_keywords' || p.type === 'add_keywords') fields = `<div class="muted">ติ๊กออกคำที่ไม่ต้องการ</div>` + (v.keywords || []).map((k, i) => `<label class="check"><input type="checkbox" name="kw" value="${i}" checked> ${esc(typeof k === 'string' ? k : k.text)}</label>`).join('');
       else if ('amount' in v) fields = `<label>งบใหม่ (บาท/วัน) · เดิม ${baht(p.before?.amount)}<input name="num" type="number" step="0.01" value="${esc(v.amount)}"></label>`;
       else if ('cpc_bid' in v) fields = `<label>bid ใหม่ (บาท) · เดิม ${baht(p.before?.cpc_bid)}<input name="num" type="number" step="0.01" value="${esc(v.cpc_bid)}"></label>`;
       else fields = `<label>proposed (JSON)<textarea name="json" rows="6" class="mono">${esc(JSON.stringify(v, null, 2))}</textarea></label>`;
       dialog(`แก้ไขแล้วอนุมัติ ${p.code}`, memberSelect() + fields, f => {
         let approved = JSON.parse(JSON.stringify(v));
-        if (p.type === 'add_negative_keywords') { const keep = [...f.querySelectorAll('input[name=kw]:checked')].map(x => Number(x.value)); approved.keywords = (v.keywords || []).filter((_, i) => keep.includes(i)); if (!approved.keywords.length) throw new Error('ต้องเหลืออย่างน้อย 1 คำ'); }
+        if (p.type === 'add_negative_keywords' || p.type === 'add_keywords') { const keep = [...f.querySelectorAll('input[name=kw]:checked')].map(x => Number(x.value)); approved.keywords = (v.keywords || []).filter((_, i) => keep.includes(i)); if (!approved.keywords.length) throw new Error('ต้องเหลืออย่างน้อย 1 คำ'); }
         else if (f.num) approved['amount' in v ? 'amount' : 'cpc_bid'] = Number(f.num.value);
         else approved = JSON.parse(f.json.value);
         return decide(p, 'approve', { approved, user_id: f.user.value });

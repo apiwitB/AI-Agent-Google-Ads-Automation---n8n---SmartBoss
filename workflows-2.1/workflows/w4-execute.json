@@ -386,7 +386,7 @@
       ],
       "parameters": {
         "mode": "runOnceForEachItem",
-        "jsCode": "// Builds the read query for the current change type (one query per item).\n// Only numeric ids are allowed into GAQL strings.\nconst j = $json;\nconst type = j.change_type || 'set_campaign_budget';\nconst isId = (v) => /^\\d+$/.test(String(v ?? ''));\nif (!isId(j.campaign_id)) throw new Error('campaign_id ไม่ใช่ตัวเลข: ' + j.campaign_id);\nlet read_query;\nif (type === 'set_campaign_budget') {\n  read_query = 'SELECT campaign.id, campaign.campaign_budget, campaign_budget.amount_micros, campaign_budget.reference_count FROM campaign WHERE campaign.id = ' + j.campaign_id;\n} else if (type === 'pause_keyword' || type === 'enable_keyword') {\n  if (!isId(j.ad_group_id) || !isId(j.criterion_id)) throw new Error('ad_group_id / criterion_id ไม่ถูกต้อง');\n  read_query = \"SELECT ad_group.id, ad_group_criterion.criterion_id, ad_group_criterion.status, ad_group_criterion.keyword.text FROM ad_group_criterion WHERE ad_group.id = \" + j.ad_group_id + \" AND ad_group_criterion.type = 'KEYWORD' AND ad_group_criterion.negative = FALSE AND ad_group_criterion.status != 'REMOVED'\";\n} else if (type === 'set_keyword_bid') {\n  if (!isId(j.ad_group_id) || !isId(j.criterion_id)) throw new Error('ad_group_id / criterion_id ไม่ถูกต้อง');\n  read_query = 'SELECT campaign.bidding_strategy_type, ad_group_criterion.criterion_id, ad_group_criterion.status, ad_group_criterion.effective_cpc_bid_micros FROM ad_group_criterion WHERE ad_group.id = ' + j.ad_group_id + ' AND ad_group_criterion.criterion_id = ' + j.criterion_id;\n} else if (type === 'pause_campaign') {\n  if (j.source === 'auto' && j.decided_by !== 'Budget Guard') throw new Error('pause_campaign อัตโนมัติใช้ได้เฉพาะ Budget Guard');\n  read_query = 'SELECT campaign.id, campaign.status FROM campaign WHERE campaign.id = ' + j.campaign_id;\n} else if (type === 'pause_ad_group') {\n  if (!isId(j.ad_group_id)) throw new Error('ad_group_id ไม่ถูกต้อง');\n  read_query = \"SELECT campaign.id, ad_group.id, ad_group.status FROM ad_group WHERE campaign.id = \" + j.campaign_id + \" AND ad_group.status != 'REMOVED'\";\n} else if (type === 'pause_ad') {\n  if (!isId(j.ad_group_id) || !isId(j.criterion_id)) throw new Error('ad_group_id / ad id ไม่ถูกต้อง');\n  read_query = \"SELECT ad_group.id, ad_group_ad.ad.id, ad_group_ad.status FROM ad_group_ad WHERE ad_group.id = \" + j.ad_group_id + \" AND ad_group_ad.status != 'REMOVED'\";\n} else if (type === 'add_negative_keywords') {\n  read_query = \"SELECT campaign.id, campaign_criterion.criterion_id, campaign_criterion.keyword.text, campaign_criterion.keyword.match_type FROM campaign_criterion WHERE campaign.id = \" + j.campaign_id + \" AND campaign_criterion.negative = TRUE AND campaign_criterion.type = 'KEYWORD'\";\n} else {\n  throw new Error('ไม่รองรับชนิดคำขอ: ' + type);\n}\nreturn { json: { ...j, change_type: type, read_query } };"
+        "jsCode": "// Builds the read query for the current change type (one query per item).\n// Only numeric ids are allowed into GAQL strings.\nconst j = $json;\nconst type = j.change_type || 'set_campaign_budget';\nconst isId = (v) => /^\\d+$/.test(String(v ?? ''));\nif (!isId(j.campaign_id)) throw new Error('campaign_id ไม่ใช่ตัวเลข: ' + j.campaign_id);\nlet read_query;\nif (type === 'set_campaign_budget') {\n  read_query = 'SELECT campaign.id, campaign.campaign_budget, campaign_budget.amount_micros, campaign_budget.reference_count FROM campaign WHERE campaign.id = ' + j.campaign_id;\n} else if (type === 'pause_keyword' || type === 'enable_keyword') {\n  if (!isId(j.ad_group_id) || !isId(j.criterion_id)) throw new Error('ad_group_id / criterion_id ไม่ถูกต้อง');\n  read_query = \"SELECT ad_group.id, ad_group_criterion.criterion_id, ad_group_criterion.status, ad_group_criterion.keyword.text FROM ad_group_criterion WHERE ad_group.id = \" + j.ad_group_id + \" AND ad_group_criterion.type = 'KEYWORD' AND ad_group_criterion.negative = FALSE AND ad_group_criterion.status != 'REMOVED'\";\n} else if (type === 'set_keyword_bid') {\n  if (!isId(j.ad_group_id) || !isId(j.criterion_id)) throw new Error('ad_group_id / criterion_id ไม่ถูกต้อง');\n  read_query = 'SELECT campaign.bidding_strategy_type, ad_group_criterion.criterion_id, ad_group_criterion.status, ad_group_criterion.effective_cpc_bid_micros FROM ad_group_criterion WHERE ad_group.id = ' + j.ad_group_id + ' AND ad_group_criterion.criterion_id = ' + j.criterion_id;\n} else if (type === 'pause_campaign') {\n  if (j.source === 'auto' && j.decided_by !== 'Budget Guard') throw new Error('pause_campaign อัตโนมัติใช้ได้เฉพาะ Budget Guard');\n  read_query = 'SELECT campaign.id, campaign.status FROM campaign WHERE campaign.id = ' + j.campaign_id;\n} else if (type === 'pause_ad_group') {\n  if (!isId(j.ad_group_id)) throw new Error('ad_group_id ไม่ถูกต้อง');\n  read_query = \"SELECT campaign.id, ad_group.id, ad_group.status FROM ad_group WHERE campaign.id = \" + j.campaign_id + \" AND ad_group.status != 'REMOVED'\";\n} else if (type === 'add_keywords') {\n  if (!isId(j.ad_group_id)) throw new Error('ad_group_id ไม่ถูกต้อง');\n  read_query = \"SELECT ad_group.id, ad_group_criterion.criterion_id, ad_group_criterion.keyword.text, ad_group_criterion.keyword.match_type, ad_group_criterion.status FROM ad_group_criterion WHERE ad_group.id = \" + j.ad_group_id + \" AND ad_group_criterion.type = 'KEYWORD' AND ad_group_criterion.negative = FALSE AND ad_group_criterion.status != 'REMOVED'\";\n} else if (type === 'pause_ad') {\n  if (!isId(j.ad_group_id) || !isId(j.criterion_id)) throw new Error('ad_group_id / ad id ไม่ถูกต้อง');\n  read_query = \"SELECT ad_group.id, ad_group_ad.ad.id, ad_group_ad.status FROM ad_group_ad WHERE ad_group.id = \" + j.ad_group_id + \" AND ad_group_ad.status != 'REMOVED'\";\n} else if (type === 'add_negative_keywords') {\n  read_query = \"SELECT campaign.id, campaign_criterion.criterion_id, campaign_criterion.keyword.text, campaign_criterion.keyword.match_type FROM campaign_criterion WHERE campaign.id = \" + j.campaign_id + \" AND campaign_criterion.negative = TRUE AND campaign_criterion.type = 'KEYWORD'\";\n} else {\n  throw new Error('ไม่รองรับชนิดคำขอ: ' + type);\n}\nreturn { json: { ...j, change_type: type, read_query } };"
       }
     },
     {
@@ -413,7 +413,12 @@
       },
       "retryOnFail": true,
       "maxTries": 3,
-      "waitBetweenTries": 2000
+      "waitBetweenTries": 2000,
+      "credentials": {
+        "googleApi": {
+          "name": "Google Service Account account"
+        }
+      }
     },
     {
       "id": "8c529e02-2ed6-315e-31fa-5b46a7bf806e",
@@ -426,7 +431,7 @@
       ],
       "parameters": {
         "mode": "runOnceForEachItem",
-        "jsCode": "// v7: ยิงจริงได้เฉพาะ execute_mode = live และบัญชีอยู่ใน allowed_customer_ids · ไม่งั้นส่ง validateOnly ให้ Google แค่ตรวจ (กฎเหล็กข้อ 9)\nconst __cfg7 = $('Workflow Config').first().json;\nconst __allowed7 = String(__cfg7.allowed_customer_ids ?? '').split(',').map((s) => s.replace(/[^0-9]/g, '')).filter(Boolean);\nconst LIVE = __cfg7.execute_mode === 'live' && __allowed7.includes(String($('Build Read Request').item.json.customer_id ?? '').replace(/-/g, ''));\n// Compare live value with the proposal's \"before\" and build the mutate body for the single write node.\nconst req = $('Build Read Request').item.json;\nconst res = $json;\nconst cfg = $('Workflow Config').first().json;\nconst type = req.change_type;\nconst rows = res.results ?? [];\nconst cid = String(req.customer_id).replace(/-/g, '');\nconst fmt = (n) => Number(n).toLocaleString('en-US');\nconst esc = (s) => String(s).replace(/\\\\/g, '\\\\\\\\').replace(/'/g, \"\\\\'\");\n\nconst out = { ...req };\ndelete out.read_query;\nlet matches = false;\nlet stale_error = '';\nlet current_amount = 0;\nlet current_value = '';\nlet resource_name = '';\nlet mutate = null;\nlet read_back_query = '';\nlet ops_count = 1;\n\nif (type === 'set_campaign_budget') {\n  current_amount = Number(rows[0]?.campaignBudget?.amountMicros ?? -1e12) / 1e6;\n  matches = Math.abs(current_amount - Number(req.before_amount)) < 0.01;\n  stale_error = 'งบรายวันใน Google ตอนนี้ ฿' + fmt(Number(rows[0]?.campaignBudget?.amountMicros ?? 0) / 1e6) + ' ไม่ใช่ ฿' + fmt(Number(req.before_amount)) + ' แบบตอนเสนอ';\n  if (!matches) current_amount = Number(rows[0]?.campaignBudget?.amountMicros ?? 0) / 1e6;\n  if (Number(rows[0]?.campaignBudget?.referenceCount ?? 0) > 1) { matches = false; stale_error = 'งบนี้ใช้ร่วมหลายแคมเปญ ระบบไม่แก้ให้'; }\n  resource_name = rows[0]?.campaign?.campaignBudget ?? '';\n  if (matches) {\n    mutate = { collection: 'campaignBudgets', body: { operations: [{ update: { resourceName: resource_name, amountMicros: String(Math.round(Number(req.new_amount) * 1e6)) }, updateMask: 'amount_micros' }], validateOnly: !LIVE } };\n  }\n  read_back_query = 'SELECT campaign.id, campaign_budget.amount_micros FROM campaign WHERE campaign.id = ' + req.campaign_id;\n} else if (type === 'pause_keyword' || type === 'enable_keyword') {\n  const want = type === 'pause_keyword' ? 'PAUSED' : 'ENABLED';\n  const from = type === 'pause_keyword' ? 'ENABLED' : 'PAUSED';\n  const enabledCount = rows.filter((r) => r.adGroupCriterion?.status === 'ENABLED').length;\n  const row = rows.find((r) => String(r.adGroupCriterion?.criterionId) === String(req.criterion_id));\n  current_value = row?.adGroupCriterion?.status ?? '';\n  if (!row) stale_error = 'ไม่พบคีย์เวิร์ดนี้แล้ว';\n  else if (current_value !== from) stale_error = 'คีย์เวิร์ดนี้สถานะ ' + current_value + ' อยู่แล้ว ไม่ใช่ ' + from + ' แบบตอนเสนอ';\n  else if (type === 'pause_keyword' && enabledCount < 2) stale_error = 'ถ้าหยุดคำนี้ กลุ่มโฆษณาจะไม่เหลือคีย์เวิร์ดที่เปิดอยู่';\n  matches = stale_error === '';\n  resource_name = 'customers/' + cid + '/adGroupCriteria/' + req.ad_group_id + '~' + req.criterion_id;\n  if (matches) {\n    mutate = { collection: 'adGroupCriteria', body: { operations: [{ update: { resourceName: resource_name, status: want }, updateMask: 'status' }], validateOnly: !LIVE } };\n  }\n  read_back_query = 'SELECT ad_group.id, ad_group_criterion.criterion_id, ad_group_criterion.status, ad_group_criterion.keyword.text FROM ad_group_criterion WHERE ad_group.id = ' + req.ad_group_id + ' AND ad_group_criterion.criterion_id = ' + req.criterion_id;\n  out.expected_status = want;\n} else if (type === 'set_keyword_bid') {\n  const row = rows[0];\n  current_amount = Number(row?.adGroupCriterion?.effectiveCpcBidMicros ?? 0) / 1e6;\n  current_value = '฿' + current_amount;\n  const bf = Number(req.before_amount), nw = Number(req.new_amount), lim = Number(cfg.max_budget_change_pct);\n  if (!row) stale_error = 'ไม่พบคีย์เวิร์ดนี้แล้ว';\n  else if (row.campaign?.biddingStrategyType !== 'MANUAL_CPC') stale_error = 'แคมเปญไม่ได้ใช้ Manual CPC แล้ว';\n  else if (Math.abs(current_amount - bf) >= 0.01) stale_error = 'bid ใน Google ตอนนี้ ฿' + current_amount + ' ไม่ใช่ ฿' + bf + ' แบบตอนเสนอ';\n  else if (!(nw > 0) || (Math.abs(nw - bf) / bf) * 100 > lim + 0.5) stale_error = 'bid ใหม่เกินเพดาน ' + lim + '% ต่อครั้ง';\n  matches = stale_error === '';\n  resource_name = 'customers/' + cid + '/adGroupCriteria/' + req.ad_group_id + '~' + req.criterion_id;\n  if (matches) mutate = { collection: 'adGroupCriteria', body: { operations: [{ update: { resourceName: resource_name, cpcBidMicros: String(Math.round(nw * 100) * 10000) }, updateMask: 'cpc_bid_micros' }], validateOnly: !LIVE } };\n  read_back_query = 'SELECT ad_group_criterion.criterion_id, ad_group_criterion.cpc_bid_micros FROM ad_group_criterion WHERE ad_group.id = ' + req.ad_group_id + ' AND ad_group_criterion.criterion_id = ' + req.criterion_id;\n} else if (type === 'pause_campaign') {\n  current_value = rows[0]?.campaign?.status ?? '';\n  if (current_value !== 'ENABLED') stale_error = 'แคมเปญไม่ได้เปิดอยู่แล้ว (' + (current_value || 'ไม่พบ') + ')';\n  else if (req.source === 'auto' && cfg.guard_auto_apply !== true) stale_error = 'guard_auto_apply ปิดอยู่';\n  matches = stale_error === '';\n  resource_name = 'customers/' + cid + '/campaigns/' + req.campaign_id;\n  if (matches) mutate = { collection: 'campaigns', body: { operations: [{ update: { resourceName: resource_name, status: 'PAUSED' }, updateMask: 'status' }], validateOnly: !LIVE } };\n  read_back_query = 'SELECT campaign.id, campaign.status FROM campaign WHERE campaign.id = ' + req.campaign_id;\n} else if (type === 'pause_ad_group') {\n  // ต้องเหลือกลุ่มอื่นที่เปิดอยู่ในแคมเปญ\n  const row = rows.find((r) => String(r.adGroup?.id) === String(req.ad_group_id));\n  const enabledCount = rows.filter((r) => r.adGroup?.status === 'ENABLED').length;\n  current_value = row?.adGroup?.status ?? '';\n  if (!row) stale_error = 'ไม่พบกลุ่มโฆษณานี้แล้ว';\n  else if (current_value !== 'ENABLED') stale_error = 'กลุ่มโฆษณานี้สถานะ ' + current_value + ' อยู่แล้ว ไม่ใช่ ENABLED แบบตอนเสนอ';\n  else if (enabledCount < 2) stale_error = 'ถ้าหยุดกลุ่มนี้ แคมเปญจะไม่เหลือกลุ่มโฆษณาที่เปิดอยู่';\n  matches = stale_error === '';\n  resource_name = 'customers/' + cid + '/adGroups/' + req.ad_group_id;\n  if (matches) mutate = { collection: 'adGroups', body: { operations: [{ update: { resourceName: resource_name, status: 'PAUSED' }, updateMask: 'status' }], validateOnly: !LIVE } };\n  read_back_query = 'SELECT ad_group.id, ad_group.status FROM ad_group WHERE ad_group.id = ' + req.ad_group_id;\n  out.expected_status = 'PAUSED';\n} else if (type === 'pause_ad') {\n  // ต้องเหลือโฆษณาอื่นที่เปิดอยู่ในกลุ่ม\n  const row = rows.find((r) => String(r.adGroupAd?.ad?.id) === String(req.criterion_id));\n  const enabledCount = rows.filter((r) => r.adGroupAd?.status === 'ENABLED').length;\n  current_value = row?.adGroupAd?.status ?? '';\n  if (!row) stale_error = 'ไม่พบโฆษณานี้แล้ว';\n  else if (current_value !== 'ENABLED') stale_error = 'โฆษณานี้สถานะ ' + current_value + ' อยู่แล้ว ไม่ใช่ ENABLED แบบตอนเสนอ';\n  else if (enabledCount < 2) stale_error = 'ถ้าหยุดโฆษณานี้ กลุ่มโฆษณาจะไม่เหลือโฆษณาที่เปิดอยู่';\n  matches = stale_error === '';\n  resource_name = 'customers/' + cid + '/adGroupAds/' + req.ad_group_id + '~' + req.criterion_id;\n  if (matches) mutate = { collection: 'adGroupAds', body: { operations: [{ update: { resourceName: resource_name, status: 'PAUSED' }, updateMask: 'status' }], validateOnly: !LIVE } };\n  read_back_query = 'SELECT ad_group.id, ad_group_ad.ad.id, ad_group_ad.status FROM ad_group_ad WHERE ad_group.id = ' + req.ad_group_id + ' AND ad_group_ad.ad.id = ' + req.criterion_id;\n  out.expected_status = 'PAUSED';\n} else if (type === 'add_negative_keywords') {\n  const defMt = String(cfg.negative_match_type || 'EXACT').toUpperCase();\n  const MT = ['EXACT', 'PHRASE', 'BROAD'];\n  const want = [];\n  const seen = new Set();\n  for (const k of (req.negatives || [])) {\n    const text = String(typeof k === 'string' ? k : (k.text ?? '')).trim();\n    const mt0 = String((typeof k === 'object' && k.match_type) || defMt).toUpperCase();\n    const mt = MT.includes(mt0) ? mt0 : defMt;\n    const key = text.toLowerCase() + '|' + mt;\n    if (!text || seen.has(key)) continue;\n    seen.add(key);\n    want.push({ text, matchType: mt });\n  }\n  const have = new Set(rows.map((r) => String(r.campaignCriterion?.keyword?.text ?? '').toLowerCase() + '|' + String(r.campaignCriterion?.keyword?.matchType ?? '').toUpperCase()));\n  const toAdd = want.filter((x) => !have.has(x.text.toLowerCase() + '|' + x.matchType));\n  matches = toAdd.length > 0;\n  ops_count = toAdd.length;\n  if (!matches) stale_error = want.length ? 'คำเชิงลบทั้งหมดมีอยู่แล้วในแคมเปญ' : 'ไม่มีคำเชิงลบให้เพิ่ม';\n  resource_name = '';\n  if (matches) {\n    mutate = { collection: 'campaignCriteria', body: { operations: toAdd.map((x) => ({ create: { campaign: 'customers/' + cid + '/campaigns/' + req.campaign_id, negative: true, keyword: { text: x.text, matchType: x.matchType } } })), validateOnly: !LIVE } };\n    out.after_value = 'เพิ่มคำเชิงลบ ' + toAdd.length + ' คำ';\n    out.negatives = toAdd.map((x) => ({ text: x.text, match_type: x.matchType }));\n  }\n  read_back_query = \"SELECT campaign.id, campaign_criterion.criterion_id, campaign_criterion.keyword.text, campaign_criterion.keyword.match_type FROM campaign_criterion WHERE campaign.id = \" + req.campaign_id + \" AND campaign_criterion.negative = TRUE AND campaign_criterion.type = 'KEYWORD' AND campaign_criterion.keyword.text IN (\" + want.map((x) => \"'\" + esc(x.text) + \"'\").join(',') + ')';\n} else {\n  throw new Error('ไม่รองรับชนิดคำขอ: ' + type);\n}\n\n// Guard rails: the write node may only touch these collections and never \"remove\".\nif (mutate) {\n  if (!['campaignBudgets', 'adGroupCriteria', 'campaignCriteria', 'campaigns', 'adGroups', 'adGroupAds'].includes(mutate.collection)) throw new Error('collection ไม่อยู่ในรายการที่อนุญาต: ' + mutate.collection);\n  if (mutate.body.operations.some((o) => Object.prototype.hasOwnProperty.call(o, 'remove'))) throw new Error('ห้ามลบ (remove) ใน Google Ads ให้ใช้ pause แทน');\n}\nout.dry_run = !LIVE;\nreturn { json: { ...out, matches, stale_error, current_amount, current_value, resource_name, ops_count, mutate, read_back_query } };"
+        "jsCode": "// v7: ยิงจริงได้เฉพาะ execute_mode = live และบัญชีอยู่ใน allowed_customer_ids · ไม่งั้นส่ง validateOnly ให้ Google แค่ตรวจ (กฎเหล็กข้อ 9)\nconst __cfg7 = $('Workflow Config').first().json;\nconst __allowed7 = String(__cfg7.allowed_customer_ids ?? '').split(',').map((s) => s.replace(/[^0-9]/g, '')).filter(Boolean);\nconst LIVE = __cfg7.execute_mode === 'live' && __allowed7.includes(String($('Build Read Request').item.json.customer_id ?? '').replace(/-/g, ''));\n// Compare live value with the proposal's \"before\" and build the mutate body for the single write node.\nconst req = $('Build Read Request').item.json;\nconst res = $json;\nconst cfg = $('Workflow Config').first().json;\nconst type = req.change_type;\nconst rows = res.results ?? [];\nconst cid = String(req.customer_id).replace(/-/g, '');\nconst fmt = (n) => Number(n).toLocaleString('en-US');\nconst esc = (s) => String(s).replace(/\\\\/g, '\\\\\\\\').replace(/'/g, \"\\\\'\");\n\nconst out = { ...req };\ndelete out.read_query;\nlet matches = false;\nlet stale_error = '';\nlet current_amount = 0;\nlet current_value = '';\nlet resource_name = '';\nlet mutate = null;\nlet read_back_query = '';\nlet ops_count = 1;\n\nif (type === 'set_campaign_budget') {\n  current_amount = Number(rows[0]?.campaignBudget?.amountMicros ?? -1e12) / 1e6;\n  matches = Math.abs(current_amount - Number(req.before_amount)) < 0.01;\n  stale_error = 'งบรายวันใน Google ตอนนี้ ฿' + fmt(Number(rows[0]?.campaignBudget?.amountMicros ?? 0) / 1e6) + ' ไม่ใช่ ฿' + fmt(Number(req.before_amount)) + ' แบบตอนเสนอ';\n  if (!matches) current_amount = Number(rows[0]?.campaignBudget?.amountMicros ?? 0) / 1e6;\n  if (Number(rows[0]?.campaignBudget?.referenceCount ?? 0) > 1) { matches = false; stale_error = 'งบนี้ใช้ร่วมหลายแคมเปญ ระบบไม่แก้ให้'; }\n  resource_name = rows[0]?.campaign?.campaignBudget ?? '';\n  if (matches) {\n    mutate = { collection: 'campaignBudgets', body: { operations: [{ update: { resourceName: resource_name, amountMicros: String(Math.round(Number(req.new_amount) * 1e6)) }, updateMask: 'amount_micros' }], validateOnly: !LIVE } };\n  }\n  read_back_query = 'SELECT campaign.id, campaign_budget.amount_micros FROM campaign WHERE campaign.id = ' + req.campaign_id;\n} else if (type === 'pause_keyword' || type === 'enable_keyword') {\n  const want = type === 'pause_keyword' ? 'PAUSED' : 'ENABLED';\n  const from = type === 'pause_keyword' ? 'ENABLED' : 'PAUSED';\n  const enabledCount = rows.filter((r) => r.adGroupCriterion?.status === 'ENABLED').length;\n  const row = rows.find((r) => String(r.adGroupCriterion?.criterionId) === String(req.criterion_id));\n  current_value = row?.adGroupCriterion?.status ?? '';\n  if (!row) stale_error = 'ไม่พบคีย์เวิร์ดนี้แล้ว';\n  else if (current_value !== from) stale_error = 'คีย์เวิร์ดนี้สถานะ ' + current_value + ' อยู่แล้ว ไม่ใช่ ' + from + ' แบบตอนเสนอ';\n  else if (type === 'pause_keyword' && enabledCount < 2) stale_error = 'ถ้าหยุดคำนี้ กลุ่มโฆษณาจะไม่เหลือคีย์เวิร์ดที่เปิดอยู่';\n  matches = stale_error === '';\n  resource_name = 'customers/' + cid + '/adGroupCriteria/' + req.ad_group_id + '~' + req.criterion_id;\n  if (matches) {\n    mutate = { collection: 'adGroupCriteria', body: { operations: [{ update: { resourceName: resource_name, status: want }, updateMask: 'status' }], validateOnly: !LIVE } };\n  }\n  read_back_query = 'SELECT ad_group.id, ad_group_criterion.criterion_id, ad_group_criterion.status, ad_group_criterion.keyword.text FROM ad_group_criterion WHERE ad_group.id = ' + req.ad_group_id + ' AND ad_group_criterion.criterion_id = ' + req.criterion_id;\n  out.expected_status = want;\n} else if (type === 'set_keyword_bid') {\n  const row = rows[0];\n  current_amount = Number(row?.adGroupCriterion?.effectiveCpcBidMicros ?? 0) / 1e6;\n  current_value = '฿' + current_amount;\n  const bf = Number(req.before_amount), nw = Number(req.new_amount), lim = Number(cfg.max_budget_change_pct);\n  if (!row) stale_error = 'ไม่พบคีย์เวิร์ดนี้แล้ว';\n  else if (row.campaign?.biddingStrategyType !== 'MANUAL_CPC') stale_error = 'แคมเปญไม่ได้ใช้ Manual CPC แล้ว';\n  else if (Math.abs(current_amount - bf) >= 0.01) stale_error = 'bid ใน Google ตอนนี้ ฿' + current_amount + ' ไม่ใช่ ฿' + bf + ' แบบตอนเสนอ';\n  else if (!(nw > 0) || (Math.abs(nw - bf) / bf) * 100 > lim + 0.5) stale_error = 'bid ใหม่เกินเพดาน ' + lim + '% ต่อครั้ง';\n  matches = stale_error === '';\n  resource_name = 'customers/' + cid + '/adGroupCriteria/' + req.ad_group_id + '~' + req.criterion_id;\n  if (matches) mutate = { collection: 'adGroupCriteria', body: { operations: [{ update: { resourceName: resource_name, cpcBidMicros: String(Math.round(nw * 100) * 10000) }, updateMask: 'cpc_bid_micros' }], validateOnly: !LIVE } };\n  read_back_query = 'SELECT ad_group_criterion.criterion_id, ad_group_criterion.cpc_bid_micros FROM ad_group_criterion WHERE ad_group.id = ' + req.ad_group_id + ' AND ad_group_criterion.criterion_id = ' + req.criterion_id;\n} else if (type === 'pause_campaign') {\n  current_value = rows[0]?.campaign?.status ?? '';\n  if (current_value !== 'ENABLED') stale_error = 'แคมเปญไม่ได้เปิดอยู่แล้ว (' + (current_value || 'ไม่พบ') + ')';\n  else if (req.source === 'auto' && cfg.guard_auto_apply !== true) stale_error = 'guard_auto_apply ปิดอยู่';\n  matches = stale_error === '';\n  resource_name = 'customers/' + cid + '/campaigns/' + req.campaign_id;\n  if (matches) mutate = { collection: 'campaigns', body: { operations: [{ update: { resourceName: resource_name, status: 'PAUSED' }, updateMask: 'status' }], validateOnly: !LIVE } };\n  read_back_query = 'SELECT campaign.id, campaign.status FROM campaign WHERE campaign.id = ' + req.campaign_id;\n} else if (type === 'pause_ad_group') {\n  // ต้องเหลือกลุ่มอื่นที่เปิดอยู่ในแคมเปญ\n  const row = rows.find((r) => String(r.adGroup?.id) === String(req.ad_group_id));\n  const enabledCount = rows.filter((r) => r.adGroup?.status === 'ENABLED').length;\n  current_value = row?.adGroup?.status ?? '';\n  if (!row) stale_error = 'ไม่พบกลุ่มโฆษณานี้แล้ว';\n  else if (current_value !== 'ENABLED') stale_error = 'กลุ่มโฆษณานี้สถานะ ' + current_value + ' อยู่แล้ว ไม่ใช่ ENABLED แบบตอนเสนอ';\n  else if (enabledCount < 2) stale_error = 'ถ้าหยุดกลุ่มนี้ แคมเปญจะไม่เหลือกลุ่มโฆษณาที่เปิดอยู่';\n  matches = stale_error === '';\n  resource_name = 'customers/' + cid + '/adGroups/' + req.ad_group_id;\n  if (matches) mutate = { collection: 'adGroups', body: { operations: [{ update: { resourceName: resource_name, status: 'PAUSED' }, updateMask: 'status' }], validateOnly: !LIVE } };\n  read_back_query = 'SELECT ad_group.id, ad_group.status FROM ad_group WHERE ad_group.id = ' + req.ad_group_id;\n  out.expected_status = 'PAUSED';\n} else if (type === 'add_keywords') {\n  // เพิ่มคีย์เวิร์ดใหม่ (ค่าเริ่มต้น PHRASE) เฉพาะคำที่ยังไม่มีในกลุ่ม · มีครบแล้ว = stale ไม่ยิง\n  const MT = ['EXACT', 'PHRASE', 'BROAD'];\n  const want = [], seen = new Set();\n  for (const k of (req.negatives || [])) {\n    const text = String(typeof k === 'string' ? k : (k.text ?? '')).trim();\n    const mt0 = String((typeof k === 'object' && k.match_type) || 'PHRASE').toUpperCase();\n    const mt = MT.includes(mt0) ? mt0 : 'PHRASE';\n    const key = text.toLowerCase() + '|' + mt;\n    if (!text || seen.has(key)) continue;\n    seen.add(key); want.push({ text, matchType: mt });\n  }\n  const have = new Set(rows.map((r) => String(r.adGroupCriterion?.keyword?.text ?? '').toLowerCase() + '|' + String(r.adGroupCriterion?.keyword?.matchType ?? '').toUpperCase()));\n  const toAdd = want.filter((x) => !have.has(x.text.toLowerCase() + '|' + x.matchType));\n  matches = toAdd.length > 0; ops_count = toAdd.length;\n  if (!matches) stale_error = want.length ? 'คีย์เวิร์ดทั้งหมดมีอยู่แล้วในกลุ่มโฆษณานี้' : 'ไม่มีคีย์เวิร์ดให้เพิ่ม';\n  if (matches) {\n    mutate = { collection: 'adGroupCriteria', body: { operations: toAdd.map((x) => ({ create: { adGroup: 'customers/' + cid + '/adGroups/' + req.ad_group_id, status: 'ENABLED', keyword: { text: x.text, matchType: x.matchType } } })), validateOnly: !LIVE } };\n    out.after_value = 'เพิ่มคีย์เวิร์ด ' + toAdd.length + ' คำ';\n    out.negatives = toAdd.map((x) => ({ text: x.text, match_type: x.matchType }));\n  }\n  read_back_query = \"SELECT ad_group.id, ad_group_criterion.criterion_id, ad_group_criterion.keyword.text, ad_group_criterion.keyword.match_type FROM ad_group_criterion WHERE ad_group.id = \" + req.ad_group_id + \" AND ad_group_criterion.type = 'KEYWORD' AND ad_group_criterion.negative = FALSE AND ad_group_criterion.keyword.text IN (\" + want.map((x) => \"'\" + esc(x.text) + \"'\").join(',') + ')';\n} else if (type === 'pause_ad') {\n  // ต้องเหลือโฆษณาอื่นที่เปิดอยู่ในกลุ่ม\n  const row = rows.find((r) => String(r.adGroupAd?.ad?.id) === String(req.criterion_id));\n  const enabledCount = rows.filter((r) => r.adGroupAd?.status === 'ENABLED').length;\n  current_value = row?.adGroupAd?.status ?? '';\n  if (!row) stale_error = 'ไม่พบโฆษณานี้แล้ว';\n  else if (current_value !== 'ENABLED') stale_error = 'โฆษณานี้สถานะ ' + current_value + ' อยู่แล้ว ไม่ใช่ ENABLED แบบตอนเสนอ';\n  else if (enabledCount < 2) stale_error = 'ถ้าหยุดโฆษณานี้ กลุ่มโฆษณาจะไม่เหลือโฆษณาที่เปิดอยู่';\n  matches = stale_error === '';\n  resource_name = 'customers/' + cid + '/adGroupAds/' + req.ad_group_id + '~' + req.criterion_id;\n  if (matches) mutate = { collection: 'adGroupAds', body: { operations: [{ update: { resourceName: resource_name, status: 'PAUSED' }, updateMask: 'status' }], validateOnly: !LIVE } };\n  read_back_query = 'SELECT ad_group.id, ad_group_ad.ad.id, ad_group_ad.status FROM ad_group_ad WHERE ad_group.id = ' + req.ad_group_id + ' AND ad_group_ad.ad.id = ' + req.criterion_id;\n  out.expected_status = 'PAUSED';\n} else if (type === 'add_negative_keywords') {\n  const defMt = String(cfg.negative_match_type || 'EXACT').toUpperCase();\n  const MT = ['EXACT', 'PHRASE', 'BROAD'];\n  const want = [];\n  const seen = new Set();\n  for (const k of (req.negatives || [])) {\n    const text = String(typeof k === 'string' ? k : (k.text ?? '')).trim();\n    const mt0 = String((typeof k === 'object' && k.match_type) || defMt).toUpperCase();\n    const mt = MT.includes(mt0) ? mt0 : defMt;\n    const key = text.toLowerCase() + '|' + mt;\n    if (!text || seen.has(key)) continue;\n    seen.add(key);\n    want.push({ text, matchType: mt });\n  }\n  const have = new Set(rows.map((r) => String(r.campaignCriterion?.keyword?.text ?? '').toLowerCase() + '|' + String(r.campaignCriterion?.keyword?.matchType ?? '').toUpperCase()));\n  const toAdd = want.filter((x) => !have.has(x.text.toLowerCase() + '|' + x.matchType));\n  matches = toAdd.length > 0;\n  ops_count = toAdd.length;\n  if (!matches) stale_error = want.length ? 'คำเชิงลบทั้งหมดมีอยู่แล้วในแคมเปญ' : 'ไม่มีคำเชิงลบให้เพิ่ม';\n  resource_name = '';\n  if (matches) {\n    mutate = { collection: 'campaignCriteria', body: { operations: toAdd.map((x) => ({ create: { campaign: 'customers/' + cid + '/campaigns/' + req.campaign_id, negative: true, keyword: { text: x.text, matchType: x.matchType } } })), validateOnly: !LIVE } };\n    out.after_value = 'เพิ่มคำเชิงลบ ' + toAdd.length + ' คำ';\n    out.negatives = toAdd.map((x) => ({ text: x.text, match_type: x.matchType }));\n  }\n  read_back_query = \"SELECT campaign.id, campaign_criterion.criterion_id, campaign_criterion.keyword.text, campaign_criterion.keyword.match_type FROM campaign_criterion WHERE campaign.id = \" + req.campaign_id + \" AND campaign_criterion.negative = TRUE AND campaign_criterion.type = 'KEYWORD' AND campaign_criterion.keyword.text IN (\" + want.map((x) => \"'\" + esc(x.text) + \"'\").join(',') + ')';\n} else {\n  throw new Error('ไม่รองรับชนิดคำขอ: ' + type);\n}\n\n// Guard rails: the write node may only touch these collections and never \"remove\".\nif (mutate) {\n  if (!['campaignBudgets', 'adGroupCriteria', 'campaignCriteria', 'campaigns', 'adGroups', 'adGroupAds'].includes(mutate.collection)) throw new Error('collection ไม่อยู่ในรายการที่อนุญาต: ' + mutate.collection);\n  if (mutate.body.operations.some((o) => Object.prototype.hasOwnProperty.call(o, 'remove'))) throw new Error('ห้ามลบ (remove) ใน Google Ads ให้ใช้ pause แทน');\n}\nout.dry_run = !LIVE;\nreturn { json: { ...out, matches, stale_error, current_amount, current_value, resource_name, ops_count, mutate, read_back_query } };"
       },
       "notes": "เทียบค่าจริงกับ before · สร้าง body ให้ Mutate Google Ads · ยิงจริงเฉพาะ execute_mode = live และบัญชีอยู่ใน allowed_customer_ids · ห้าม remove"
     },
@@ -564,7 +569,12 @@
         "options": {}
       },
       "onError": "continueErrorOutput",
-      "notes": "node เดียวในชุด 2.1 ที่เขียน Google Ads ได้ (กฎเหล็กข้อ 2)"
+      "notes": "node เดียวในชุด 2.1 ที่เขียน Google Ads ได้ (กฎเหล็กข้อ 2)",
+      "credentials": {
+        "googleApi": {
+          "name": "Google Service Account account"
+        }
+      }
     },
     {
       "id": "aef5dea1-c7cc-8091-dfb3-8c6f51e50b8d",
@@ -590,7 +600,12 @@
       },
       "retryOnFail": true,
       "maxTries": 3,
-      "waitBetweenTries": 2000
+      "waitBetweenTries": 2000,
+      "credentials": {
+        "googleApi": {
+          "name": "Google Service Account account"
+        }
+      }
     },
     {
       "id": "be86e154-addb-63a1-877f-8bff476f9914",
@@ -603,7 +618,7 @@
       ],
       "parameters": {
         "mode": "runOnceForEachItem",
-        "jsCode": "// Read-back check -> status. Same output fields for every change type.\nconst c = $('Check Current Value').item.json;\nconst res = $json;\nconst rows = res.results ?? [];\nlet ap = {};\nfor (const n of ['Mutate Google Ads']) {\n  try { if ($(n).isExecuted) { ap = $(n).item.json; break; } } catch (e) { /* not on this path */ }\n}\nconst type = c.change_type;\nconst names = (ap.results ?? []).map((r) => r.resourceName).filter(Boolean);\nlet ok = false;\nlet error = '';\nlet after_amount = 0;\nlet after_value = c.after_value ?? '';\nif (type === 'set_campaign_budget') {\n  after_amount = Number(rows[0]?.campaignBudget?.amountMicros ?? 0) / 1e6;\n  ok = Math.abs(after_amount - Number(c.new_amount)) < 0.01;\n  if (!ok) error = 'อ่านค่ากลับมาไม่ตรงกับค่าที่ตั้ง';\n} else if (type === 'pause_keyword' || type === 'enable_keyword') {\n  const st = rows[0]?.adGroupCriterion?.status ?? '';\n  after_value = st;\n  ok = st === c.expected_status;\n  if (!ok) error = 'อ่านค่ากลับมาไม่ตรงกับค่าที่ตั้ง (สถานะ ' + (st || 'ไม่พบ') + ')';\n} else if (type === 'set_keyword_bid') {\n  after_amount = Number(rows[0]?.adGroupCriterion?.cpcBidMicros ?? 0) / 1e6;\n  after_value = '฿' + after_amount;\n  ok = Math.abs(after_amount - Number(c.new_amount)) < 0.01;\n  if (!ok) error = 'อ่าน bid กลับมาไม่ตรงกับค่าที่ตั้ง';\n} else if (type === 'pause_campaign') {\n  after_value = rows[0]?.campaign?.status ?? '';\n  ok = after_value === 'PAUSED';\n  if (!ok) error = 'อ่านสถานะแคมเปญกลับมาไม่ใช่ PAUSED';\n} else if (type === 'pause_ad_group' || type === 'pause_ad') {\n  after_value = (type === 'pause_ad' ? rows[0]?.adGroupAd?.status : rows[0]?.adGroup?.status) ?? '';\n  ok = after_value === 'PAUSED';\n  if (!ok) error = 'อ่านสถานะกลับมาไม่ใช่ PAUSED (' + (after_value || 'ไม่พบ') + ')';\n} else if (type === 'add_negative_keywords') {\n  const have = new Set(rows.map((r) => String(r.campaignCriterion?.keyword?.text ?? '').toLowerCase() + '|' + String(r.campaignCriterion?.keyword?.matchType ?? '').toUpperCase()));\n  const missing = (c.negatives || []).filter((x) => !have.has(String(x.text).toLowerCase() + '|' + String(x.match_type).toUpperCase()));\n  ok = (c.negatives || []).length > 0 && missing.length === 0;\n  if (!ok) error = 'อ่านค่ากลับแล้วไม่พบคำเชิงลบ ' + missing.length + ' คำ';\n}\nif (c.dry_run) { ok = false; error = 'ทดสอบเท่านั้น (execute_mode = validate_only หรือบัญชีไม่อยู่ใน allowed_customer_ids): Google ตรวจคำสั่งผ่าน แต่ไม่ได้แก้จริง'; }\nconst resource_names = names.length ? names : (c.resource_name ? [c.resource_name] : []);\nreturn { json: {\n  source: c.source, proposal_id: c.proposal_id, customer_id: c.customer_id,\n  campaign_id: c.campaign_id, campaign_name: c.campaign_name,\n  before_amount: c.before_amount, new_amount: c.new_amount, confidence: c.confidence, decided_by: c.decided_by,\n  change_type: type, ad_group_id: c.ad_group_id, criterion_id: c.criterion_id, keyword_text: c.keyword_text,\n  negatives: c.negatives, before_value: c.before_value, after_value, target_label: c.target_label,\n  current_amount: c.current_amount, after_amount,\n  status: ok ? 'applied' : 'failed', error,\n  resource_name: resource_names[0] ?? '', resource_names,\n} };"
+        "jsCode": "// Read-back check -> status. Same output fields for every change type.\nconst c = $('Check Current Value').item.json;\nconst res = $json;\nconst rows = res.results ?? [];\nlet ap = {};\nfor (const n of ['Mutate Google Ads']) {\n  try { if ($(n).isExecuted) { ap = $(n).item.json; break; } } catch (e) { /* not on this path */ }\n}\nconst type = c.change_type;\nconst names = (ap.results ?? []).map((r) => r.resourceName).filter(Boolean);\nlet ok = false;\nlet error = '';\nlet after_amount = 0;\nlet after_value = c.after_value ?? '';\nif (type === 'set_campaign_budget') {\n  after_amount = Number(rows[0]?.campaignBudget?.amountMicros ?? 0) / 1e6;\n  ok = Math.abs(after_amount - Number(c.new_amount)) < 0.01;\n  if (!ok) error = 'อ่านค่ากลับมาไม่ตรงกับค่าที่ตั้ง';\n} else if (type === 'pause_keyword' || type === 'enable_keyword') {\n  const st = rows[0]?.adGroupCriterion?.status ?? '';\n  after_value = st;\n  ok = st === c.expected_status;\n  if (!ok) error = 'อ่านค่ากลับมาไม่ตรงกับค่าที่ตั้ง (สถานะ ' + (st || 'ไม่พบ') + ')';\n} else if (type === 'set_keyword_bid') {\n  after_amount = Number(rows[0]?.adGroupCriterion?.cpcBidMicros ?? 0) / 1e6;\n  after_value = '฿' + after_amount;\n  ok = Math.abs(after_amount - Number(c.new_amount)) < 0.01;\n  if (!ok) error = 'อ่าน bid กลับมาไม่ตรงกับค่าที่ตั้ง';\n} else if (type === 'pause_campaign') {\n  after_value = rows[0]?.campaign?.status ?? '';\n  ok = after_value === 'PAUSED';\n  if (!ok) error = 'อ่านสถานะแคมเปญกลับมาไม่ใช่ PAUSED';\n} else if (type === 'add_keywords') {\n  const have = new Set(rows.map((r) => String(r.adGroupCriterion?.keyword?.text ?? '').toLowerCase() + '|' + String(r.adGroupCriterion?.keyword?.matchType ?? '').toUpperCase()));\n  const missing = (c.negatives || []).filter((x) => !have.has(String(x.text).toLowerCase() + '|' + String(x.match_type).toUpperCase()));\n  ok = (c.negatives || []).length > 0 && missing.length === 0;\n  if (!ok) error = 'อ่านค่ากลับแล้วไม่พบคีย์เวิร์ด ' + missing.length + ' คำ';\n} else if (type === 'pause_ad_group' || type === 'pause_ad') {\n  after_value = (type === 'pause_ad' ? rows[0]?.adGroupAd?.status : rows[0]?.adGroup?.status) ?? '';\n  ok = after_value === 'PAUSED';\n  if (!ok) error = 'อ่านสถานะกลับมาไม่ใช่ PAUSED (' + (after_value || 'ไม่พบ') + ')';\n} else if (type === 'add_negative_keywords') {\n  const have = new Set(rows.map((r) => String(r.campaignCriterion?.keyword?.text ?? '').toLowerCase() + '|' + String(r.campaignCriterion?.keyword?.matchType ?? '').toUpperCase()));\n  const missing = (c.negatives || []).filter((x) => !have.has(String(x.text).toLowerCase() + '|' + String(x.match_type).toUpperCase()));\n  ok = (c.negatives || []).length > 0 && missing.length === 0;\n  if (!ok) error = 'อ่านค่ากลับแล้วไม่พบคำเชิงลบ ' + missing.length + ' คำ';\n}\nif (c.dry_run) { ok = false; error = 'ทดสอบเท่านั้น (execute_mode = validate_only หรือบัญชีไม่อยู่ใน allowed_customer_ids): Google ตรวจคำสั่งผ่าน แต่ไม่ได้แก้จริง'; }\nconst resource_names = names.length ? names : (c.resource_name ? [c.resource_name] : []);\nreturn { json: {\n  source: c.source, proposal_id: c.proposal_id, customer_id: c.customer_id,\n  campaign_id: c.campaign_id, campaign_name: c.campaign_name,\n  before_amount: c.before_amount, new_amount: c.new_amount, confidence: c.confidence, decided_by: c.decided_by,\n  change_type: type, ad_group_id: c.ad_group_id, criterion_id: c.criterion_id, keyword_text: c.keyword_text,\n  negatives: c.negatives, before_value: c.before_value, after_value, target_label: c.target_label,\n  current_amount: c.current_amount, after_amount,\n  status: ok ? 'applied' : 'failed', error,\n  resource_name: resource_names[0] ?? '', resource_names,\n} };"
       }
     },
     {
@@ -989,6 +1004,374 @@
         "content": "## 🟥 แตะ Google Ads · ไม่มี AI · มีทางเข้าทางเดียวคือปุ่มอนุมัติ (webhook ที่เซ็น HMAC)\n1. **Claim Proposal** จองคำขอ (คนแรกชนะ · หมดอายุ/ถูกจองแล้ว = หยุด) 2. **Read Current Value** อ่านค่าจริงจาก Google 3. **Check Current Value** เทียบกับ before ไม่ตรง → stale ไม่ยิง\n4. **Simulate Google Write?** โหมดจำลอง → **Result: Simulated** (ไม่ยิง) · โหมด google → **Mutate Google Ads** node เดียวที่เขียนได้ (ห้าม remove) 5. **Read Back Value** อ่านกลับยืนยัน 6. **Report Result** ส่งผล + request ที่ยิงไปเก็บที่เว็บ (Postgres) แล้วเว็บตอบในแชท",
         "width": 2440,
         "height": 1080,
+        "color": 3
+      }
+    },
+    {
+      "id": "38bff7a8-ef32-cb88-32e8-0ac166184d9b",
+      "name": "Note: Smartboss Webhook",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        -10,
+        430
+      ],
+      "parameters": {
+        "content": "🔔 รอรับสัญญาณจากเว็บเมื่อมีคนกดปุ่มในการ์ด",
+        "width": 210,
+        "height": 100,
+        "color": 3
+      }
+    },
+    {
+      "id": "3e890492-e045-77b7-7cda-43119a39f94c",
+      "name": "Note: Verify Signature",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        210,
+        430
+      ],
+      "parameters": {
+        "content": "🔐 เช็คว่าสัญญาณมาจากเว็บของเราจริง ไม่ใช่คนอื่นปลอมมา (ถ้าไม่ผ่านจะหยุด)",
+        "width": 210,
+        "height": 100,
+        "color": 3
+      }
+    },
+    {
+      "id": "b12544de-da34-4d92-336b-99ba6bd8f770",
+      "name": "Note: Workflow Config",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        430,
+        430
+      ],
+      "parameters": {
+        "content": "⚙️ ตั้งค่า: สวิตช์ฉุกเฉิน (kill_switch), จำลองหรือใช้ Google จริง, บัญชีที่อนุญาตให้แก้จริง",
+        "width": 210,
+        "height": 100,
+        "color": 4
+      }
+    },
+    {
+      "id": "8d9ed727-9eda-c80b-5c5c-efa085ce1284",
+      "name": "Note: Approved Event?",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        650,
+        430
+      ],
+      "parameters": {
+        "content": "🚦 เป็นการกด \"อนุมัติ\" ไหม ถ้าเป็นอย่างอื่น (ปฏิเสธ ฯลฯ) ไม่ต้องทำอะไร",
+        "width": 210,
+        "height": 100,
+        "color": 3
+      }
+    },
+    {
+      "id": "374b6f0a-574c-fee3-4211-76ed4048039e",
+      "name": "Note: Other Event",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        870,
+        730
+      ],
+      "parameters": {
+        "content": "⏸️ ไม่ใช่การอนุมัติ เว็บจัดการสถานะเองแล้ว จบตรงนี้",
+        "width": 210,
+        "height": 100,
+        "color": 3
+      }
+    },
+    {
+      "id": "333e80a9-66b8-e821-0c7e-773576964ca2",
+      "name": "Note: Kill Switch Off?",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        870,
+        430
+      ],
+      "parameters": {
+        "content": "🛑 ถ้าเปิดสวิตช์ฉุกเฉินไว้ จะไม่แตะ Google Ads เลย",
+        "width": 210,
+        "height": 100,
+        "color": 3
+      }
+    },
+    {
+      "id": "9ca562d8-54c3-bcf1-1dd4-fb03276e1d8c",
+      "name": "Note: Post Kill Switch Notice",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        1090,
+        730
+      ],
+      "parameters": {
+        "content": "💬 แจ้งในแชทว่าระบบปิดการแก้ไว้ชั่วคราว คำขอยังรออยู่",
+        "width": 210,
+        "height": 100,
+        "color": 3
+      }
+    },
+    {
+      "id": "a5279053-cc75-3e6f-2c9b-c43e4ae6318d",
+      "name": "Note: Claim Proposal",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        1090,
+        430
+      ],
+      "parameters": {
+        "content": "🔒 จองคำขอนี้ไว้ กันกดซ้ำหรือทำซ้ำ (ถ้าหมดอายุหรือมีคนจองแล้วจะหยุด)",
+        "width": 210,
+        "height": 100,
+        "color": 3
+      }
+    },
+    {
+      "id": "87b7342a-f75c-306b-a5a9-33c277f16449",
+      "name": "Note: Claim Refused",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        1310,
+        730
+      ],
+      "parameters": {
+        "content": "⏸️ จองไม่ได้ (หมดอายุ / ทำไปแล้ว / ยังไม่อนุมัติ) จึงไม่แตะ Google Ads",
+        "width": 210,
+        "height": 100,
+        "color": 3
+      }
+    },
+    {
+      "id": "1b84df57-d525-51a0-7a14-f0005d5421e6",
+      "name": "Note: Prepare Approved Change",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        1310,
+        430
+      ],
+      "parameters": {
+        "content": "📝 ดึงรายละเอียดจากการ์ด: จะแก้อะไร จากค่าไหนเป็นค่าไหน",
+        "width": 210,
+        "height": 100,
+        "color": 3
+      }
+    },
+    {
+      "id": "80b75064-1500-af43-0248-51081f8320e4",
+      "name": "Note: Build Read Request",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        1530,
+        430
+      ],
+      "parameters": {
+        "content": "📝 เตรียมคำถามเพื่ออ่านค่าปัจจุบันใน Google",
+        "width": 210,
+        "height": 100,
+        "color": 3
+      }
+    },
+    {
+      "id": "3b2a377c-4627-422f-a0a6-5864be8095fe",
+      "name": "Note: Read Current Value",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        1750,
+        430
+      ],
+      "parameters": {
+        "content": "📥 อ่านค่าตอนนี้จาก Google (อ่านอย่างเดียว)",
+        "width": 210,
+        "height": 100,
+        "color": 3
+      }
+    },
+    {
+      "id": "66a3a478-c4f5-c56f-982d-bf73f272b8ea",
+      "name": "Note: Check Current Value",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        1970,
+        430
+      ],
+      "parameters": {
+        "content": "🛡️ เทียบค่าตอนนี้กับตอนเสนอ ถ้าเปลี่ยนไปแล้วจะไม่ทำ และเตรียมคำสั่งที่จะส่งให้ Google",
+        "width": 210,
+        "height": 100,
+        "color": 3
+      }
+    },
+    {
+      "id": "09ad0598-6c08-3199-b9e4-e5b37e078aba",
+      "name": "Note: Value Still Matches?",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        2190,
+        430
+      ],
+      "parameters": {
+        "content": "🚦 ค่ายังตรงกับตอนเสนอไหม ถ้าไม่ตรง → ไม่ทำ แจ้งว่าค่าเปลี่ยนไปแล้ว",
+        "width": 210,
+        "height": 100,
+        "color": 3
+      }
+    },
+    {
+      "id": "3ea10100-66f4-2ba9-f283-8655294a4962",
+      "name": "Note: Simulate Google Write?",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        2410,
+        430
+      ],
+      "parameters": {
+        "content": "🧪 ถ้าอยู่โหมดจำลอง → ไม่ส่งคำสั่งแก้ไปที่ Google",
+        "width": 210,
+        "height": 100,
+        "color": 3
+      }
+    },
+    {
+      "id": "1ee37c19-85c7-f1d9-9e61-bf0bcc3931b1",
+      "name": "Note: Result: Simulated",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        2630,
+        90
+      ],
+      "parameters": {
+        "content": "🧪 บันทึกว่าจำลองสำเร็จ พร้อมเก็บคำสั่งที่จะส่งไว้ให้ดู (ไม่ได้แก้จริง)",
+        "width": 210,
+        "height": 100,
+        "color": 3
+      }
+    },
+    {
+      "id": "609099e0-53c5-dfa9-1183-b84616f319b6",
+      "name": "Note: Report Simulated",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        2850,
+        -160
+      ],
+      "parameters": {
+        "content": "📤 ส่งผลจำลองกลับเว็บ เว็บจะตอบในแชทว่า 🧪 จำลองสำเร็จ",
+        "width": 210,
+        "height": 100,
+        "color": 3
+      }
+    },
+    {
+      "id": "d7653bcb-3b63-a1fe-57e8-81a6a03bc88d",
+      "name": "Note: Mutate Google Ads",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        2630,
+        430
+      ],
+      "parameters": {
+        "content": "✏️ จุดเดียวที่แก้ Google Ads ได้ ทำงานหลังคนกดอนุมัติและผ่านทุกการตรวจแล้วเท่านั้น",
+        "width": 210,
+        "height": 100,
+        "color": 3
+      }
+    },
+    {
+      "id": "887fda7b-83df-f3b5-0535-df86b662e541",
+      "name": "Note: Read Back Value",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        2850,
+        270
+      ],
+      "parameters": {
+        "content": "📥 อ่านค่าจาก Google อีกครั้ง เพื่อยืนยันว่าแก้สำเร็จจริง",
+        "width": 210,
+        "height": 100,
+        "color": 3
+      }
+    },
+    {
+      "id": "1a190aca-9663-15a8-6a74-5385d61cb394",
+      "name": "Note: Result: Applied",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        3070,
+        20
+      ],
+      "parameters": {
+        "content": "✅ เทียบค่าที่อ่านกลับกับค่าที่ตั้งไว้ แล้วสรุปว่าสำเร็จหรือไม่",
+        "width": 210,
+        "height": 100,
+        "color": 3
+      }
+    },
+    {
+      "id": "8526b04a-dcff-891b-9972-abb217c7c3d3",
+      "name": "Note: Result: Failed",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        3290,
+        430
+      ],
+      "parameters": {
+        "content": "⚠️ Google ไม่รับคำสั่ง บันทึกว่าล้มเหลวพร้อมสาเหตุ",
+        "width": 210,
+        "height": 100,
+        "color": 3
+      }
+    },
+    {
+      "id": "a8555520-5399-10e6-8ca4-cec733cd5582",
+      "name": "Note: Result: Stale",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        3070,
+        590
+      ],
+      "parameters": {
+        "content": "⚠️ ค่าใน Google เปลี่ยนไปแล้วตั้งแต่ตอนเสนอ จึงไม่ได้แก้",
+        "width": 210,
+        "height": 100,
+        "color": 3
+      }
+    },
+    {
+      "id": "243a4f08-2ecd-0ad7-f395-613b164517a7",
+      "name": "Note: Report Result",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        3290,
+        180
+      ],
+      "parameters": {
+        "content": "📤 ส่งผล (สำเร็จ / ล้มเหลว / ไม่ได้แก้) กลับเว็บ เว็บจะตอบในแชทใต้การ์ดเดิม",
+        "width": 210,
+        "height": 100,
         "color": 3
       }
     }

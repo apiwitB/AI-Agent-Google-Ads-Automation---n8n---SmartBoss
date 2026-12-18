@@ -3,7 +3,7 @@
   "info": {
     "title": "Google Ads — ข้อมูลที่ดึงได้ (Connection Test)",
     "version": "v26",
-    "description": "ผลจาก workflow **Smartboss Ads - Connection Test (read-only)** ดึงเมื่อ 2026-12-11 ช่วงวันที่ `LAST_30_DAYS` บัญชี `8969288097`\n\n> ⚠️ บัญชี 896-928-8097 เป็น**บัญชีจริง** (CLAUDE.md) การดึงครั้งนี้อ่านอย่างเดียว ไม่มีการแก้ค่า\n\n- ทุก operation คือ `POST https://googleads.googleapis.com/v26/customers/{customerId}/googleAds:search` ต่างกันแค่ GAQL\n- credential ใน n8n: **Google Service Account API** (scope `https://www.googleapis.com/auth/adwords`)\n- เงินเป็น micros (÷ 1,000,000 = บาท) · int64 มาเป็น string · GAQL snake_case → JSON camelCase\n- ตารางในแต่ละ operation คำนวณจากผลจริง ไม่มีตัวเลขแต่งเพิ่ม"
+    "description": "ผลจาก workflow **Smartboss Ads - Connection Test (read-only)** ดึงเมื่อ 2026-12-11 ช่วงวันที่ `LAST_30_DAYS` บัญชี `1234567890`\n\n> ⚠️ บัญชี 123-456-7890 เป็น**บัญชีจริง** (CLAUDE.md) การดึงครั้งนี้อ่านอย่างเดียว ไม่มีการแก้ค่า\n\n- ทุก operation คือ `POST https://googleads.googleapis.com/v26/customers/{customerId}/googleAds:search` ต่างกันแค่ GAQL\n- credential ใน n8n: **Google Service Account API** (scope `https://www.googleapis.com/auth/adwords`)\n- เงินเป็น micros (÷ 1,000,000 = บาท) · int64 มาเป็น string · GAQL snake_case → JSON camelCase\n- ตารางในแต่ละ operation คำนวณจากผลจริง ไม่มีตัวเลขแต่งเพิ่ม"
   },
   "servers": [
     {
@@ -178,7 +178,7 @@
                   "results": [
                     {
                       "campaign": {
-                        "resourceName": "customers/8969288097/campaigns/23688056148",
+                        "resourceName": "customers/1234567890/campaigns/23688056148",
                         "status": "ENABLED",
                         "advertisingChannelType": "SEARCH",
                         "biddingStrategyType": "MAXIMIZE_CONVERSIONS",
@@ -193,13 +193,13 @@
                         "impressions": "60516"
                       },
                       "campaignBudget": {
-                        "resourceName": "customers/8969288097/campaignBudgets/15464838889",
+                        "resourceName": "customers/1234567890/campaignBudgets/15464838889",
                         "amountMicros": "740000000"
                       }
                     },
                     {
                       "campaign": {
-                        "resourceName": "customers/8969288097/campaigns/23701438072",
+                        "resourceName": "customers/1234567890/campaigns/23701438072",
                         "status": "ENABLED",
                         "advertisingChannelType": "SEARCH",
                         "biddingStrategyType": "MAXIMIZE_CONVERSIONS",
@@ -214,7 +214,7 @@
                         "impressions": "21228"
                       },
                       "campaignBudget": {
-                        "resourceName": "customers/8969288097/campaignBudgets/15467196625",
+                        "resourceName": "customers/1234567890/campaignBudgets/15467196625",
                         "amountMicros": "420000000"
                       }
                     }
@@ -372,12 +372,12 @@
                   "results": [
                     {
                       "campaign": {
-                        "resourceName": "customers/8969288097/campaigns/23079730971",
+                        "resourceName": "customers/1234567890/campaigns/23079730971",
                         "name": "FS-Agency-Search_Traffic",
                         "id": "23079730971"
                       },
                       "adGroup": {
-                        "resourceName": "customers/8969288097/adGroups/186136064829",
+                        "resourceName": "customers/1234567890/adGroups/186136064829",
                         "status": "ENABLED",
                         "type": "SEARCH_STANDARD",
                         "id": "186136064829",
@@ -393,12 +393,12 @@
                     },
                     {
                       "campaign": {
-                        "resourceName": "customers/8969288097/campaigns/23507865092",
+                        "resourceName": "customers/1234567890/campaigns/23507865092",
                         "name": "Leads-Search-poolvillas.co.th",
                         "id": "23507865092"
                       },
                       "adGroup": {
-                        "resourceName": "customers/8969288097/adGroups/189279353421",
+                        "resourceName": "customers/1234567890/adGroups/189279353421",
                         "status": "ENABLED",
                         "type": "SEARCH_STANDARD",
                         "id": "189279353421",
@@ -626,12 +626,12 @@
                   "results": [
                     {
                       "campaign": {
-                        "resourceName": "customers/8969288097/campaigns/23079730971",
+                        "resourceName": "customers/1234567890/campaigns/23079730971",
                         "name": "FS-Agency-Search_Traffic",
                         "id": "23079730971"
                       },
                       "adGroup": {
-                        "resourceName": "customers/8969288097/adGroups/186136064829",
+                        "resourceName": "customers/1234567890/adGroups/186136064829",
                         "id": "186136064829",
                         "name": "Ad group 1"
                       },
@@ -642,7 +642,7 @@
                         "impressions": "0"
                       },
                       "adGroupAd": {
-                        "resourceName": "customers/8969288097/adGroupAds/186136064829~777444443707",
+                        "resourceName": "customers/1234567890/adGroupAds/186136064829~777444443707",
                         "status": "PAUSED",
                         "ad": {
                           "type": "RESPONSIVE_SEARCH_AD",
@@ -700,7 +700,7 @@
                               }
                             ]
                           },
-                          "resourceName": "customers/8969288097/ads/777444443707",
+                          "resourceName": "customers/1234567890/ads/777444443707",
                           "id": "777444443707",
                           "finalUrls": [
                             "https://baanpoolvilla.com/shop/main/home/"
@@ -714,12 +714,12 @@
                     },
                     {
                       "campaign": {
-                        "resourceName": "customers/8969288097/campaigns/23507865092",
+                        "resourceName": "customers/1234567890/campaigns/23507865092",
                         "name": "Leads-Search-poolvillas.co.th",
                         "id": "23507865092"
                       },
                       "adGroup": {
-                        "resourceName": "customers/8969288097/adGroups/189279353421",
+                        "resourceName": "customers/1234567890/adGroups/189279353421",
                         "id": "189279353421",
                         "name": "Ad group 1"
                       },
@@ -730,7 +730,7 @@
                         "impressions": "0"
                       },
                       "adGroupAd": {
-                        "resourceName": "customers/8969288097/adGroupAds/189279353421~794788133413",
+                        "resourceName": "customers/1234567890/adGroupAds/189279353421~794788133413",
                         "status": "ENABLED",
                         "ad": {
                           "type": "RESPONSIVE_SEARCH_AD",
@@ -788,7 +788,7 @@
                               }
                             ]
                           },
-                          "resourceName": "customers/8969288097/ads/794788133413",
+                          "resourceName": "customers/1234567890/ads/794788133413",
                           "id": "794788133413",
                           "finalUrls": [
                             "https://www.poolvillas.co.th/"
@@ -973,11 +973,11 @@
                   "results": [
                     {
                       "campaign": {
-                        "resourceName": "customers/8969288097/campaigns/23079730971",
+                        "resourceName": "customers/1234567890/campaigns/23079730971",
                         "id": "23079730971"
                       },
                       "adGroup": {
-                        "resourceName": "customers/8969288097/adGroups/186136064829",
+                        "resourceName": "customers/1234567890/adGroups/186136064829",
                         "id": "186136064829"
                       },
                       "metrics": {
@@ -985,7 +985,7 @@
                         "impressions": "0"
                       },
                       "asset": {
-                        "resourceName": "customers/8969288097/assets/296234825018",
+                        "resourceName": "customers/1234567890/assets/296234825018",
                         "type": "TEXT",
                         "textAsset": {
                           "text": "พูลวิลล่าบางแสน-พัทยา"
@@ -993,18 +993,18 @@
                         "id": "296234825018"
                       },
                       "adGroupAdAssetView": {
-                        "resourceName": "customers/8969288097/adGroupAdAssetViews/186136064829~777444443707~296234825018~HEADLINE",
+                        "resourceName": "customers/1234567890/adGroupAdAssetViews/186136064829~777444443707~296234825018~HEADLINE",
                         "fieldType": "HEADLINE",
                         "enabled": true
                       }
                     },
                     {
                       "campaign": {
-                        "resourceName": "customers/8969288097/campaigns/23079730971",
+                        "resourceName": "customers/1234567890/campaigns/23079730971",
                         "id": "23079730971"
                       },
                       "adGroup": {
-                        "resourceName": "customers/8969288097/adGroups/186136064829",
+                        "resourceName": "customers/1234567890/adGroups/186136064829",
                         "id": "186136064829"
                       },
                       "metrics": {
@@ -1012,7 +1012,7 @@
                         "impressions": "0"
                       },
                       "asset": {
-                        "resourceName": "customers/8969288097/assets/296234825021",
+                        "resourceName": "customers/1234567890/assets/296234825021",
                         "type": "TEXT",
                         "textAsset": {
                           "text": "พูลวิลล่าใกล้ทะเล"
@@ -1020,7 +1020,7 @@
                         "id": "296234825021"
                       },
                       "adGroupAdAssetView": {
-                        "resourceName": "customers/8969288097/adGroupAdAssetViews/186136064829~777444443707~296234825021~HEADLINE",
+                        "resourceName": "customers/1234567890/adGroupAdAssetViews/186136064829~777444443707~296234825021~HEADLINE",
                         "fieldType": "HEADLINE",
                         "enabled": true
                       }
@@ -1190,36 +1190,36 @@
                   "results": [
                     {
                       "campaign": {
-                        "resourceName": "customers/8969288097/campaigns/23072720824",
+                        "resourceName": "customers/1234567890/campaigns/23072720824",
                         "name": "Campaign #1",
                         "id": "23072720824"
                       },
                       "asset": {
-                        "resourceName": "customers/8969288097/assets/294238644426",
+                        "resourceName": "customers/1234567890/assets/294238644426",
                         "type": "IMAGE",
                         "id": "294238644426",
                         "name": "Artboard 25 copy_1:1.png"
                       },
                       "campaignAsset": {
-                        "resourceName": "customers/8969288097/campaignAssets/23072720824~294238644426~LOGO",
+                        "resourceName": "customers/1234567890/campaignAssets/23072720824~294238644426~LOGO",
                         "fieldType": "LOGO",
                         "status": "ENABLED"
                       }
                     },
                     {
                       "campaign": {
-                        "resourceName": "customers/8969288097/campaigns/23474992442",
+                        "resourceName": "customers/1234567890/campaigns/23474992442",
                         "name": "Local store visits and promotions-Performance Max-3",
                         "id": "23474992442"
                       },
                       "asset": {
-                        "resourceName": "customers/8969288097/assets/294238644426",
+                        "resourceName": "customers/1234567890/assets/294238644426",
                         "type": "IMAGE",
                         "id": "294238644426",
                         "name": "Artboard 25 copy_1:1.png"
                       },
                       "campaignAsset": {
-                        "resourceName": "customers/8969288097/campaignAssets/23474992442~294238644426~LOGO",
+                        "resourceName": "customers/1234567890/campaignAssets/23474992442~294238644426~LOGO",
                         "fieldType": "LOGO",
                         "status": "ENABLED"
                       }
@@ -1404,12 +1404,12 @@
                   "results": [
                     {
                       "campaign": {
-                        "resourceName": "customers/8969288097/campaigns/23079730971",
+                        "resourceName": "customers/1234567890/campaigns/23079730971",
                         "name": "FS-Agency-Search_Traffic",
                         "id": "23079730971"
                       },
                       "adGroup": {
-                        "resourceName": "customers/8969288097/adGroups/186136064829",
+                        "resourceName": "customers/1234567890/adGroups/186136064829",
                         "id": "186136064829",
                         "name": "Ad group 1"
                       },
@@ -1420,7 +1420,7 @@
                         "impressions": "0"
                       },
                       "adGroupCriterion": {
-                        "resourceName": "customers/8969288097/adGroupCriteria/186136064829~296104633879",
+                        "resourceName": "customers/1234567890/adGroupCriteria/186136064829~296104633879",
                         "status": "ENABLED",
                         "keyword": {
                           "matchType": "PHRASE",
@@ -1430,17 +1430,17 @@
                         "effectiveCpcBidMicros": "10000"
                       },
                       "keywordView": {
-                        "resourceName": "customers/8969288097/keywordViews/186136064829~296104633879"
+                        "resourceName": "customers/1234567890/keywordViews/186136064829~296104633879"
                       }
                     },
                     {
                       "campaign": {
-                        "resourceName": "customers/8969288097/campaigns/23079730971",
+                        "resourceName": "customers/1234567890/campaigns/23079730971",
                         "name": "FS-Agency-Search_Traffic",
                         "id": "23079730971"
                       },
                       "adGroup": {
-                        "resourceName": "customers/8969288097/adGroups/186136064829",
+                        "resourceName": "customers/1234567890/adGroups/186136064829",
                         "id": "186136064829",
                         "name": "Ad group 1"
                       },
@@ -1451,7 +1451,7 @@
                         "impressions": "0"
                       },
                       "adGroupCriterion": {
-                        "resourceName": "customers/8969288097/adGroupCriteria/186136064829~301750969669",
+                        "resourceName": "customers/1234567890/adGroupCriteria/186136064829~301750969669",
                         "status": "ENABLED",
                         "keyword": {
                           "matchType": "EXACT",
@@ -1461,7 +1461,7 @@
                         "effectiveCpcBidMicros": "10000"
                       },
                       "keywordView": {
-                        "resourceName": "customers/8969288097/keywordViews/186136064829~301750969669"
+                        "resourceName": "customers/1234567890/keywordViews/186136064829~301750969669"
                       }
                     }
                   ],
@@ -1590,12 +1590,12 @@
                   "results": [
                     {
                       "campaign": {
-                        "resourceName": "customers/8969288097/campaigns/23688056148",
+                        "resourceName": "customers/1234567890/campaigns/23688056148",
                         "name": "BP_Search-Location",
                         "id": "23688056148"
                       },
                       "campaignCriterion": {
-                        "resourceName": "customers/8969288097/campaignCriteria/23688056148~284085108",
+                        "resourceName": "customers/1234567890/campaignCriteria/23688056148~284085108",
                         "keyword": {
                           "matchType": "PHRASE",
                           "text": "khao yai"
@@ -1605,12 +1605,12 @@
                     },
                     {
                       "campaign": {
-                        "resourceName": "customers/8969288097/campaigns/23688056148",
+                        "resourceName": "customers/1234567890/campaigns/23688056148",
                         "name": "BP_Search-Location",
                         "id": "23688056148"
                       },
                       "campaignCriterion": {
-                        "resourceName": "customers/8969288097/campaignCriteria/23688056148~3813450385",
+                        "resourceName": "customers/1234567890/campaignCriteria/23688056148~3813450385",
                         "keyword": {
                           "matchType": "PHRASE",
                           "text": "นครนายก"
@@ -1761,17 +1761,17 @@
                   "results": [
                     {
                       "campaign": {
-                        "resourceName": "customers/8969288097/campaigns/23688056148",
+                        "resourceName": "customers/1234567890/campaigns/23688056148",
                         "name": "BP_Search-Location",
                         "id": "23688056148"
                       },
                       "adGroup": {
-                        "resourceName": "customers/8969288097/adGroups/194247139906",
+                        "resourceName": "customers/1234567890/adGroups/194247139906",
                         "id": "194247139906",
                         "name": "บางแสน"
                       },
                       "adGroupCriterion": {
-                        "resourceName": "customers/8969288097/adGroupCriteria/194247139906~89384644",
+                        "resourceName": "customers/1234567890/adGroupCriteria/194247139906~89384644",
                         "keyword": {
                           "matchType": "BROAD",
                           "text": "ออกแบบ"
@@ -1781,17 +1781,17 @@
                     },
                     {
                       "campaign": {
-                        "resourceName": "customers/8969288097/campaigns/23688056148",
+                        "resourceName": "customers/1234567890/campaigns/23688056148",
                         "name": "BP_Search-Location",
                         "id": "23688056148"
                       },
                       "adGroup": {
-                        "resourceName": "customers/8969288097/adGroups/194247139906",
+                        "resourceName": "customers/1234567890/adGroups/194247139906",
                         "id": "194247139906",
                         "name": "บางแสน"
                       },
                       "adGroupCriterion": {
-                        "resourceName": "customers/8969288097/adGroupCriteria/194247139906~92508274",
+                        "resourceName": "customers/1234567890/adGroupCriteria/194247139906~92508274",
                         "keyword": {
                           "matchType": "BROAD",
                           "text": "โรงแรม"
@@ -1955,15 +1955,15 @@
                   "results": [
                     {
                       "campaign": {
-                        "resourceName": "customers/8969288097/campaigns/23701485994",
+                        "resourceName": "customers/1234567890/campaigns/23701485994",
                         "name": "BP_Search-Focus BPV"
                       },
                       "adGroup": {
-                        "resourceName": "customers/8969288097/adGroups/198618498670",
+                        "resourceName": "customers/1234567890/adGroups/198618498670",
                         "name": "Focus BPV Bangsaen"
                       },
                       "adGroupCriterion": {
-                        "resourceName": "customers/8969288097/adGroupCriteria/198618498670~10523301",
+                        "resourceName": "customers/1234567890/adGroupCriteria/198618498670~10523301",
                         "qualityInfo": {
                           "creativeQualityScore": "ABOVE_AVERAGE",
                           "postClickQualityScore": "AVERAGE",
@@ -1979,15 +1979,15 @@
                     },
                     {
                       "campaign": {
-                        "resourceName": "customers/8969288097/campaigns/23842679459",
+                        "resourceName": "customers/1234567890/campaigns/23842679459",
                         "name": "P_Leads-Search-Partner"
                       },
                       "adGroup": {
-                        "resourceName": "customers/8969288097/adGroups/197032257552",
+                        "resourceName": "customers/1234567890/adGroups/197032257552",
                         "name": "Partner_A"
                       },
                       "adGroupCriterion": {
-                        "resourceName": "customers/8969288097/adGroupCriteria/197032257552~74346631",
+                        "resourceName": "customers/1234567890/adGroupCriteria/197032257552~74346631",
                         "keyword": {
                           "matchType": "BROAD",
                           "text": "pool villa"
@@ -2116,24 +2116,24 @@
                   "results": [
                     {
                       "customer": {
-                        "resourceName": "customers/8969288097",
+                        "resourceName": "customers/1234567890",
                         "optimizationScore": 0.5763577,
                         "optimizationScoreWeight": 322.073271
                       },
                       "campaign": {
-                        "resourceName": "customers/8969288097/campaigns/23479675396",
+                        "resourceName": "customers/1234567890/campaigns/23479675396",
                         "name": "Local store visits and promotions-Performance Max-4",
                         "id": "23479675396"
                       }
                     },
                     {
                       "customer": {
-                        "resourceName": "customers/8969288097",
+                        "resourceName": "customers/1234567890",
                         "optimizationScore": 0.5763577,
                         "optimizationScoreWeight": 322.073271
                       },
                       "campaign": {
-                        "resourceName": "customers/8969288097/campaigns/23495366593",
+                        "resourceName": "customers/1234567890/campaigns/23495366593",
                         "name": "Leads-Performance Max-5",
                         "id": "23495366593"
                       }
@@ -2324,12 +2324,12 @@
                   "results": [
                     {
                       "campaign": {
-                        "resourceName": "customers/8969288097/campaigns/23688056148",
+                        "resourceName": "customers/1234567890/campaigns/23688056148",
                         "name": "BP_Search-Location",
                         "id": "23688056148"
                       },
                       "adGroup": {
-                        "resourceName": "customers/8969288097/adGroups/194771790397",
+                        "resourceName": "customers/1234567890/adGroups/194771790397",
                         "id": "194771790397",
                         "name": "พัทยา"
                       },
@@ -2340,7 +2340,7 @@
                         "impressions": "3463"
                       },
                       "searchTermView": {
-                        "resourceName": "customers/8969288097/searchTermViews/23688056148~194771790397~4Lie4Li54LilIOC4p-C4tOC4peC4peC5iOC4siDguJ7guLHguJfguKLguLI",
+                        "resourceName": "customers/1234567890/searchTermViews/23688056148~194771790397~4Lie4Li54LilIOC4p-C4tOC4peC4peC5iOC4siDguJ7guLHguJfguKLguLI",
                         "status": "ADDED",
                         "searchTerm": "พูล วิลล่า พัทยา"
                       },
@@ -2350,18 +2350,18 @@
                             "matchType": "EXACT",
                             "text": "พูลวิลล่า พัทยา"
                           },
-                          "adGroupCriterion": "customers/8969288097/adGroupCriteria/194771790397~370349213665"
+                          "adGroupCriterion": "customers/1234567890/adGroupCriteria/194771790397~370349213665"
                         }
                       }
                     },
                     {
                       "campaign": {
-                        "resourceName": "customers/8969288097/campaigns/23688056148",
+                        "resourceName": "customers/1234567890/campaigns/23688056148",
                         "name": "BP_Search-Location",
                         "id": "23688056148"
                       },
                       "adGroup": {
-                        "resourceName": "customers/8969288097/adGroups/194247139906",
+                        "resourceName": "customers/1234567890/adGroups/194247139906",
                         "id": "194247139906",
                         "name": "บางแสน"
                       },
@@ -2372,7 +2372,7 @@
                         "impressions": "6835"
                       },
                       "searchTermView": {
-                        "resourceName": "customers/8969288097/searchTermViews/23688056148~194247139906~4Lie4Li54LilIOC4p-C4tOC4peC4peC5iOC4siDguJrguLLguIcg4LmB4Liq4LiZ",
+                        "resourceName": "customers/1234567890/searchTermViews/23688056148~194247139906~4Lie4Li54LilIOC4p-C4tOC4peC4peC5iOC4siDguJrguLLguIcg4LmB4Liq4LiZ",
                         "status": "ADDED",
                         "searchTerm": "พูล วิลล่า บาง แสน"
                       },
@@ -2382,7 +2382,7 @@
                             "matchType": "EXACT",
                             "text": "พูลวิลล่า บางแสน"
                           },
-                          "adGroupCriterion": "customers/8969288097/adGroupCriteria/194247139906~632956043722"
+                          "adGroupCriterion": "customers/1234567890/adGroupCriteria/194247139906~632956043722"
                         }
                       }
                     }
@@ -2532,7 +2532,7 @@
                   "results": [
                     {
                       "campaign": {
-                        "resourceName": "customers/8969288097/campaigns/23688056148",
+                        "resourceName": "customers/1234567890/campaigns/23688056148",
                         "status": "ENABLED",
                         "name": "BP_Search-Location",
                         "id": "23688056148"
@@ -2550,7 +2550,7 @@
                     },
                     {
                       "campaign": {
-                        "resourceName": "customers/8969288097/campaigns/23701438072",
+                        "resourceName": "customers/1234567890/campaigns/23701438072",
                         "status": "ENABLED",
                         "name": "BP_Search-Category",
                         "id": "23701438072"
@@ -2596,7 +2596,7 @@
         "description": "10 หลัก ไม่มีขีด",
         "schema": {
           "type": "string",
-          "example": "8969288097"
+          "example": "1234567890"
         }
       },
       "LoginCustomerId": {

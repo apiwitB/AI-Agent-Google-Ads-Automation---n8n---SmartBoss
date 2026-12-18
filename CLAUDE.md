@@ -155,7 +155,7 @@ AGENTS.md        ชี้มาที่ CLAUDE.md
 - [ ] รอบการวิเคราะห์ และจำนวนการ์ดสูงสุดต่อวัน (กันสแปม)
 - [ ] Google Cloud project ได้ access level ระดับไหน (Test / Explorer / Basic) — developer token ถูกยกเลิกตั้งแต่ 2026-09-09 สิทธิ์ผูกกับ Cloud project แทน
 - [x] n8n เป็น self-hosted บนเครื่อง Windows ของบริษัท · OAuth redirect ใช้ `http://localhost:5678/rest/oauth2-credential/callback` เพราะ editor ไม่เปิดออกนอก (ยังไม่ได้ลอง)
-- [ ] `customer_id` / `allowed_customer_ids` ใน `Workflow Config` เว้นว่างไว้ (896-928-8097 เป็นบัญชีจริง) ต้องสร้าง test account แล้วใส่เลขตอนเทส
+- [ ] `customer_id` / `allowed_customer_ids` ใน `Workflow Config` เว้นว่างไว้ในไฟล์ (บัญชีที่ใช้ตอนนี้เป็นบัญชีจริงของลูกค้า เลขอยู่ใน Workflow Config ของ n8n เท่านั้น ห้ามเขียนเลขบัญชีลงไฟล์ใน repo เพราะ repo เป็น public) ต้องสร้าง test account แล้วใส่เลขตอนเทส
 - [ ] จะเดโมรายงานยังไง เพราะ test account ไม่มีตัวเลข metrics (mock data หรือขอ Explorer อ่านบัญชีจริง)
 
 ## 11. Definition of Done ของเดโม

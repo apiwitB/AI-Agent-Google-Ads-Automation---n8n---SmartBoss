@@ -7,7 +7,7 @@
 const fs = require('fs');
 const path = require('path');
 const assert = require('node:assert/strict');
-const { checkProposals } = require('./code/w3-proposals.js');
+const { checkProposals, buildAiInput: buildAiInputFn, fitGroup, groupThemes } = require('./code/w3-proposals.js');
 
 const W = f => JSON.parse(fs.readFileSync(path.join(__dirname, 'workflows', f), 'utf8'));
 const w3 = W('w3-weekly-ai.json'), w4 = W('w4-execute.json'), w5 = W('w5-error.json'), w1 = W('w1-sync.json'), all = W('w-all-in-one.json');
@@ -60,12 +60,14 @@ async function runCode(wf, nodeName, { runs = {}, input = [], runIndex = 0 } = {
     const rows = [], kws = [], terms = [], ags = [], adRows = [];
     for (let n = 30; n >= 0; n--) {
       for (const c of camps) rows.push({ campaign_id: c.campaign_id, name: c.name, status: 'ENABLED', channel_type: 'SEARCH', bidding_strategy_type: 'MANUAL_CPC', budget_resource: c.budget_resource, budget_reference_count: c.budget_reference_count, daily_budget_micros: c.budget * 1e6, date: day(n), impressions: c.cost * 9, clicks: Math.round(c.cost / 6), cost: c.cost, conversions: c.conv });
-      kws.push({ criterion_id: '7001', ad_group_id: '501', campaign_id: '101', text: 'พูลวิลล่า ฟรี', match_type: 'BROAD', status: 'ENABLED', date: day(n), impressions: 300, clicks: 10, cost: 120, conversions: 0 });
+      kws.push({ criterion_id: '7001', ad_group_id: '501', campaign_id: '101', text: 'พูลวิลล่า ฟรี', match_type: 'BROAD', status: 'ENABLED', cpc_bid_micros: 5000000, date: day(n), impressions: 300, clicks: 10, cost: 120, conversions: 0 });
       // กลุ่มโฆษณา 2 กลุ่มในแคมเปญ 101 · โฆษณา 2 ชิ้นในกลุ่ม 501 (ชิ้น 8002 ใช้เงินแต่ไม่ได้ลูกค้า)
       ags.push({ ad_group_id: '501', campaign_id: '101', name: 'พัทยา', status: 'ENABLED', date: day(n), impressions: 2000, clicks: 100, cost: 600, conversions: 3 });
       ags.push({ ad_group_id: '502', campaign_id: '101', name: 'กลุ่มทดลอง', status: 'ENABLED', date: day(n), impressions: 900, clicks: 50, cost: 300, conversions: 1 });
       adRows.push({ ad_id: '8001', ad_group_id: '501', campaign_id: '101', name: 'พูลวิลล่าพัทยา | จองตรงถูกกว่า', ad_type: 'RESPONSIVE_SEARCH_AD', status: 'ENABLED', date: day(n), impressions: 1500, clicks: 80, cost: 450, conversions: 3 });
       adRows.push({ ad_id: '8002', ad_group_id: '501', campaign_id: '101', name: 'บ้านพักพัทยา | ราคาพิเศษ', ad_type: 'RESPONSIVE_SEARCH_AD', status: 'ENABLED', date: day(n), impressions: 500, clicks: 20, cost: 150, conversions: 0 });
+      // คำค้นที่ได้ลูกค้าดี (CPA ฿30 ถูกกว่าแคมเปญ) และยังไม่เป็นคีย์เวิร์ด → เสนอเพิ่มเป็นคีย์เวิร์ดได้
+      terms.push({ search_term: 'พูลวิลล่า พัทยา ติดทะเล', ad_group_id: '501', campaign_id: '101', date: day(n), impressions: 80, clicks: 6, cost: 30, conversions: 1 });
       terms.push({ search_term: 'พูลวิลล่า ราคาถูก ฟรี', ad_group_id: '501', campaign_id: '101', date: day(n), impressions: 100, clicks: 2, cost: 40, conversions: 0 });
     }
     await api('POST', '/accounts', { accounts: [{ customer_id: CID, name: 'Test', currency_code: 'THB' }] });
@@ -120,12 +122,16 @@ async function runCode(wf, nodeName, { runs = {}, input = [], runIndex = 0 } = {
       { index: 3, pass: true, score: 70, comment_th: 'สมเหตุสมผล' }, { index: 4, pass: true, score: 40, comment_th: 'ผลกระทบไม่ชัด' }, { index: 5, pass: true, score: 90, comment_th: 'ok' }
     ];
 
-    await step('W3 Collect Review: มีข้อไม่ผ่าน → ส่งกลับแก้จนครบ max_revisions', async () => {
+    await step('W3 Collect Review: มีข้อไม่ผ่าน → ส่งกลับแก้จนครบ max_revisions · ครบแล้วยังไม่ผ่าน → แจ้งเตือน', async () => {
       const runs = { 'AI Optimizer': [[{ output: { proposals } }], [{ output: { proposals } }], [{ output: { proposals } }]], 'Workflow Config': [[cfg]] };
       const [r0] = await runCode(w3, 'Collect Review', { runs, input: [{ output: { reviews } }], runIndex: 0 });
-      assert.equal(r0.round, 0); assert.equal(r0.revise, true); assert.deepEqual(r0.failed.map(f => f.index), [6]);
+      assert.equal(r0.round, 0); assert.equal(r0.revise, true); assert.equal(r0.max_revisions_reached, false); assert.deepEqual(r0.failed.map(f => f.index), [6]);
       const [r2] = await runCode(w3, 'Collect Review', { runs, input: [{ output: { reviews } }], runIndex: 2 });
-      assert.equal(r2.revise, false);
+      assert.equal(r2.revise, false); assert.equal(r2.max_revisions_reached, true); assert.equal(r2.max_revisions, 2);
+      const [chkMax] = await runCode(w3, 'Check Proposals', { runs: { 'Workflow Config': [[cfg]], 'Build AI Input': [[input]], 'Build Optimizer Input': [[{ analyst_summary: 's' }]] }, input: [r2] });
+      assert.equal(chkMax.max_revisions_reached, true); assert.equal(chkMax.reviewer_failed.length, 1);
+      const [sumMax] = await runCode(w3, 'Build Summary', { input: [chkMax], runs: { 'Build AI Input': [[input]], 'Get Report': [[report]] } });
+      assert.match(sumMax.body, /แก้ครบ 2 รอบแล้วยังไม่ผ่าน Reviewer 1 ข้อ/);
       await assert.rejects(runCode(w3, 'Collect Review', { runs, input: [{ output: 'ไม่ใช่ JSON' }] }), /schema/);
     });
     await step('W3 Prepare Revision: ส่ง feedback ของข้อที่ไม่ผ่าน', async () => {
@@ -184,8 +190,9 @@ async function runCode(wf, nodeName, { runs = {}, input = [], runIndex = 0 } = {
       assert.equal(by('pause_ad').validate.collection, 'adGroupAds'); assert.equal(by('pause_ad').validate.operations[0].update.resourceName, `customers/${CID}/adGroupAds/501~8002`);
       assert.equal(by('pause_ad').target_id, '8002'); assert.equal(by('pause_ad').level, 'ad'); assert.ok(by('pause_ad').references.some(x => x.source === 'ad.cost'));
       assert.equal(by('pause_ad_group').validate.collection, 'adGroups'); assert.equal(by('pause_ad_group').ad_group_name, 'กลุ่มทดลอง');
-      assert.equal(by('pause_campaign').validate.collection, 'campaigns'); assert.equal(by('pause_campaign').risk, 'high'); assert.ok(by('pause_campaign').score_penalties.some(x => /ทั้งแคมเปญ/.test(x)));
-      assert.match(r.rejected[0].reason, /ไม่พบโฆษณา 9999/);
+      // AI เสนอหยุดทั้งแคมเปญไม่ได้แล้ว (ตกลง 2026-12-18)
+      assert.ok(!by('pause_campaign')); assert.ok(r.rejected.some(x => x.type === 'pause_campaign' && /ไม่อยู่ในรายการที่อนุญาต/.test(x.reason)));
+      assert.ok(r.rejected.some(x => /ไม่พบโฆษณา 9999/.test(x.reason)));
       // W4: หยุดโฆษณา → อ่านค่าจริง → คำสั่ง adGroupAds (validate_only) · เหลือชิ้นเดียว → ไม่ยิง
       const w4cfg = w4.nodes.find(n => n.name === 'Workflow Config').parameters.assignments.assignments.reduce((o, a) => ({ ...o, [a.name]: a.value }), {});
       const item = { source: 'human', proposal_id: 'p1', customer_id: CID, campaign_id: '101', ad_group_id: '501', criterion_id: '8002', change_type: 'pause_ad' };
@@ -200,6 +207,89 @@ async function runCode(wf, nodeName, { runs = {}, input = [], runIndex = 0 } = {
       const [rc] = await runCode(w4, 'Build Read Request', { input: [{ ...item, change_type: 'pause_campaign', campaign_id: '102' }] });
       const [pc] = await runCode(w4, 'Check Current Value', { runs: { 'Workflow Config': [[w4cfg]], 'Build Read Request': [[rc]] }, input: [{ results: [{ campaign: { status: 'ENABLED' } }] }] });
       assert.equal(pc.matches, true, pc.stale_error); assert.equal(pc.mutate.collection, 'campaigns');
+    });
+    await step('เพิ่มคีย์เวิร์ดจากคำค้น + ปรับ bid (Manual CPC) → การ์ดและคำสั่งถูก · W4 เพิ่มเฉพาะคำที่ยังไม่มี', async () => {
+      assert.ok(input.ai_input.converting_terms.some(t => t.search_term === 'พูลวิลล่า พัทยา ติดทะเล'));
+      assert.ok(!input.ai_input.converting_terms.some(t => t.search_term === 'พูลวิลล่า ราคาถูก ฟรี'), 'คำที่ไม่ได้ลูกค้าไม่อยู่ในรายการ');
+      assert.equal(input.ai_input.keywords.find(k => k.criterion_id === '7001').cpc_bid, 5);
+      const r = checkProposals(input, [
+        P({ type: 'add_keywords', campaign_id: '101', ad_group_id: '501', keywords: ['พูลวิลล่า พัทยา ติดทะเล', 'คำที่แต่งเอง'], reason_th: 'คำค้นนี้ได้ลูกค้าคุ้มกว่าแคมเปญ', references: [{ source: 'new_keywords.cpa' }, { source: 'campaign.cpa' }] }),
+        P({ type: 'set_keyword_bid', campaign_id: '101', ad_group_id: '501', criterion_id: '7001', proposed_bid: 4, reason_th: 'ลด bid เพราะยังไม่ได้ลูกค้า', references: [{ source: 'keyword.cpc_bid' }, { source: 'keyword.cost' }] }),
+        P({ type: 'set_keyword_bid', campaign_id: '101', ad_group_id: '501', criterion_id: '7001', proposed_bid: 9, reason_th: 'เพิ่ม bid แรงเกินเพดาน' }),
+        P({ type: 'add_keywords', campaign_id: '101', ad_group_id: '501', keywords: ['พูลวิลล่า ราคาถูก ฟรี'], reason_th: 'คำที่ไม่ได้ลูกค้าเลย' })
+      ], [0, 1, 2, 3].map(i => ({ index: i, pass: true, score: 90 })));
+      const all = r.cards.concat(r.discarded), add = all.find(c => c.type === 'add_keywords'), bid = all.find(c => c.type === 'set_keyword_bid');
+      assert.deepEqual(add.proposed.keywords, [{ text: 'พูลวิลล่า พัทยา ติดทะเล', match_type: 'PHRASE' }]); assert.deepEqual(add.dropped_keywords, ['คำที่แต่งเอง']);
+      assert.equal(add.validate.operations[0].create.adGroup, `customers/${CID}/adGroups/501`); assert.equal(add.validate.operations[0].create.keyword.matchType, 'PHRASE'); assert.equal(add.level, 'keyword');
+      assert.ok(add.references.some(x => x.source === 'new_keywords.cpa' && x.value === 30));
+      const posted = await api('POST', '/proposals', (({ validate, ...card }) => card)(add));
+      assert.equal(posted.status, 200, JSON.stringify(posted.body));
+      // 401 บอกว่าผิดตรงไหน (ไม่โชว์ token)
+      const e401 = async h => (await fetch(base + '/report', { headers: h }).then(x => x.json())).error;
+      assert.match(await e401({}), /ไม่มี header Authorization/);
+      assert.match(await e401({ authorization: 'sbads_test' }), /ขึ้นต้นด้วย "Bearer "/);
+      assert.match(await e401({ authorization: 'Bearer wrong' }), /token ไม่ตรง/);
+      assert.ok(!(await e401({ authorization: 'Bearer wrong' })).includes('sbads_test'));
+      assert.deepEqual(bid.before, { cpc_bid: 5 }); assert.deepEqual(bid.proposed, { cpc_bid: 4 }); assert.equal(bid.validate.operations[0].update.cpcBidMicros, '4000000');
+      assert.ok(r.rejected.some(x => x.type === 'set_keyword_bid' && /เกินเพดาน/.test(x.reason)));
+      assert.ok(r.rejected.some(x => x.type === 'add_keywords' && /ไม่ตรงกับคำค้นที่ได้ลูกค้า/.test(x.reason)));
+      // แคมเปญที่ Google ประมูลให้เอง → ปรับ bid ไม่ได้
+      const auto = JSON.parse(JSON.stringify(input)); auto.ai_input.campaigns.find(c => c.campaign_id === '101').bidding = 'MAXIMIZE_CONVERSIONS';
+      assert.match(checkProposals(auto, [P({ type: 'set_keyword_bid', campaign_id: '101', ad_group_id: '501', criterion_id: '7001', proposed_bid: 4, reason_th: 'ลด bid ในแคมเปญอัตโนมัติ' })], [{ index: 0, pass: true, score: 90 }]).rejected[0].reason, /Manual CPC/);
+      // W4: เพิ่มเฉพาะคำที่ยังไม่มีในกลุ่ม · มีครบแล้ว = stale
+      const w4cfg = w4.nodes.find(n => n.name === 'Workflow Config').parameters.assignments.assignments.reduce((o, a) => ({ ...o, [a.name]: a.value }), {});
+      const item = { source: 'human', proposal_id: 'p2', customer_id: CID, campaign_id: '101', ad_group_id: '501', change_type: 'add_keywords', negatives: [{ text: 'พูลวิลล่า พัทยา ติดทะเล', match_type: 'PHRASE' }, { text: 'พูลวิลล่า ฟรี', match_type: 'PHRASE' }] };
+      const [rq] = await runCode(w4, 'Build Read Request', { input: [item] });
+      assert.match(rq.read_query, /ad_group.id = 501/);
+      const have = { results: [{ adGroupCriterion: { keyword: { text: 'พูลวิลล่า ฟรี', matchType: 'PHRASE' } } }] };
+      const runs = { 'Workflow Config': [[w4cfg]], 'Build Read Request': [[rq]] };
+      const [ok] = await runCode(w4, 'Check Current Value', { runs, input: [have] });
+      assert.equal(ok.matches, true); assert.equal(ok.mutate.collection, 'adGroupCriteria'); assert.equal(ok.mutate.body.operations.length, 1);
+      assert.equal(ok.mutate.body.operations[0].create.keyword.text, 'พูลวิลล่า พัทยา ติดทะเล'); assert.equal(ok.mutate.body.validateOnly, true);
+      const [dup] = await runCode(w4, 'Check Current Value', { runs, input: [{ results: [...have.results, { adGroupCriterion: { keyword: { text: 'พูลวิลล่า พัทยา ติดทะเล', matchType: 'PHRASE' } } }] }] });
+      assert.equal(dup.matches, false); assert.match(dup.stale_error, /มีอยู่แล้ว/);
+    });
+    await step('ธีมกลุ่มโฆษณา: คำค้นสถานที่ไปกลุ่ม Location ของที่นั้น ไม่ไปกลุ่ม ราคาถูก · ไม่มีกลุ่มรองรับ → ไม่เสนอ (บทสรุป) · มีเป็นคีย์เวิร์ดแล้ว → ไม่เสนอ', async () => {
+      const rep = {
+        account: { customer_id: '1234567890' },
+        campaigns: [{ campaign_id: '11', name: 'BP_Search-Location', cost: 1000, conversions: 20, cpa: 50, status: 'ENABLED' }, { campaign_id: '12', name: 'BP_Search-Category', cost: 1000, conversions: 20, cpa: 50, status: 'ENABLED' }],
+        ad_groups: [{ ad_group_id: '21', campaign_id: '11', name: 'บางแสน' }, { ad_group_id: '22', campaign_id: '11', name: 'พัทยา' }, { ad_group_id: '23', campaign_id: '12', name: 'ราคาถูก' }, { ad_group_id: '24', campaign_id: '12', name: 'ราคาถูก_ENG' }],
+        keywords: [
+          ...['พูลวิลล่า บางแสน', 'บ้านพัก บางแสน', 'ที่พัก บางแสน'].map((text, i) => ({ criterion_id: '31' + i, ad_group_id: '21', campaign_id: '11', text, match_type: 'PHRASE', status: 'ENABLED' })),
+          ...['พูลวิลล่า พัทยา', 'pattaya pool villa', 'ที่พัก พัทยา'].map((text, i) => ({ criterion_id: '32' + i, ad_group_id: '22', campaign_id: '11', text, match_type: 'PHRASE', status: 'ENABLED' })),
+          ...['พูลวิลล่า ราคาถูก', 'บ้านพัก ราคาถูก', 'ที่พัก ราคาถูก'].map((text, i) => ({ criterion_id: '33' + i, ad_group_id: '23', campaign_id: '12', text, match_type: 'BROAD', status: 'ENABLED' })),
+          { criterion_id: '340', ad_group_id: '24', campaign_id: '12', text: 'cheap pool villa', match_type: 'BROAD', status: 'ENABLED' }
+        ],
+        // ทุกคำค้นเกิดในกลุ่ม ราคาถูก (BROAD จับได้) — เคสจริงการ์ด ADS-2569-0006
+        search_terms: ['พูล วิลล่า บาง แสน', 'พูล วิลล่า บาง แสน อ่าง ศิลา', 'พูล วิลล่า ชลบุรี', 'พูลวิลล่า ราคาถูก บางแสน', 'ที่พัก พัทยา', 'cheap pool villa pattaya'].map(search_term => ({ search_term, campaign_id: '12', ad_group_id: '23', cost: 60, clicks: 20, conversions: 3, cpa: 20 }))
+      };
+      const th = groupThemes(rep);
+      assert.deepEqual(th.find(g => g.name === 'ราคาถูก').intent, ['ราคาถูก']);
+      assert.ok(th.find(g => g.name === 'พัทยา').intent.includes('pattaya'), 'ชื่ออังกฤษของสถานที่นับเป็นธีมของกลุ่ม Location');
+      const fit = t => fitGroup(t, th)?.name || null;
+      assert.equal(fit('พูล วิลล่า บาง แสน'), 'บางแสน', 'เว้นวรรคต่างกันก็ตรง');
+      assert.equal(fit('pool villa bangsaen'), 'บางแสน');
+      assert.equal(fit('พูลวิลล่า ราคาถูก บางแสน'), 'ราคาถูก', 'มีคำเจตนา → กลุ่ม Category');
+      assert.equal(fit('cheap pool villa pattaya'), 'ราคาถูก_ENG', 'คำอังกฤษ → กลุ่ม _ENG');
+      assert.equal(fit('พูล วิลล่า ชลบุรี'), null);
+      const inp = buildAiInputFn(rep, null, {});
+      const ct = new Map(inp.ai_input.converting_terms.map(t => [t.search_term, t.ad_group_name]));
+      assert.equal(ct.get('พูล วิลล่า บาง แสน อ่าง ศิลา'), 'บางแสน');
+      assert.ok(!ct.has('พูล วิลล่า บาง แสน'), 'ตรงกับคีย์เวิร์ด "พูลวิลล่า บางแสน" ที่มีอยู่แล้ว (ไม่สนเว้นวรรค) → ไม่เสนอ');
+      assert.ok(!ct.has('ที่พัก พัทยา'), 'เป็นคีย์เวิร์ดอยู่แล้ว (กลุ่มไหนก็ตาม) → ไม่เสนอ');
+      assert.deepEqual(inp.ai_input.unplaced_terms.map(t => t.search_term), ['พูล วิลล่า ชลบุรี']);
+      // AI เสนอผิดกลุ่ม (แบบการ์ดเดิม) → ตีกลับพร้อมบอกกลุ่มที่ถูก · คำไม่มีกลุ่มรองรับ → ตีกลับ · กลุ่มถูก → ได้การ์ด
+      const r = checkProposals(inp, [
+        P({ type: 'add_keywords', campaign_id: '12', ad_group_id: '23', keywords: ['พูล วิลล่า บาง แสน อ่าง ศิลา'], reason_th: 'คำค้นได้ลูกค้าคุ้ม', references: [{ source: 'new_keywords.cpa' }, { source: 'campaign.cpa' }] }),
+        P({ type: 'add_keywords', campaign_id: '12', ad_group_id: '23', keywords: ['พูล วิลล่า ชลบุรี'], reason_th: 'คำค้นได้ลูกค้าคุ้ม', references: [{ source: 'new_keywords.cpa' }, { source: 'campaign.cpa' }] }),
+        P({ type: 'add_keywords', campaign_id: '11', ad_group_id: '21', keywords: ['พูล วิลล่า บาง แสน อ่าง ศิลา'], reason_th: 'คำค้นได้ลูกค้าคุ้ม', references: [{ source: 'new_keywords.cpa' }, { source: 'campaign.cpa' }] })
+      ], [0, 1, 2].map(i => ({ index: i, pass: true, score: 90 })));
+      assert.match(r.rejected.find(x => x.index === 0)?.reason || r.rejected[0].reason, /ควรอยู่กลุ่ม "บางแสน"/);
+      assert.ok(r.rejected.some(x => /ยังไม่มีกลุ่มที่ธีมตรง/.test(x.reason)));
+      const ok = r.cards.concat(r.discarded).find(c => c.type === 'add_keywords');
+      assert.equal(ok?.ad_group_id, '21'); assert.equal(ok.campaign_id, '11');
+      // บทสรุปรายสัปดาห์บอกคำที่ไม่มีกลุ่มรองรับ
+      assert.match(w3.nodes.find(n => n.name === 'Build Summary').parameters.jsCode, /ยังไม่มีกลุ่มโฆษณาที่ธีมตรง/);
     });
     await step('checkProposals: ตัวเลขแต่งขึ้น / คีย์เวิร์ดไม่มีจริง / Reviewer ไม่ผ่าน → ตีกลับ', async () => {
       const r = checkProposals(input, [

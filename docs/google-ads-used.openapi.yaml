@@ -123,7 +123,7 @@ paths:
                 value:
                   operations:
                     - updateMask: status
-                      update: { resourceName: "customers/8969288097/campaigns/2214", status: PAUSED }
+                      update: { resourceName: "customers/1234567890/campaigns/2214", status: PAUSED }
       responses:
         "200": { $ref: "#/components/responses/MutateOk" }
         default: { $ref: "#/components/responses/GoogleError" }
@@ -148,7 +148,7 @@ paths:
                 value:
                   operations:
                     - updateMask: amountMicros
-                      update: { resourceName: "customers/8969288097/campaignBudgets/9001", amountMicros: "600000000" }
+                      update: { resourceName: "customers/1234567890/campaignBudgets/9001", amountMicros: "600000000" }
       responses:
         "200": { $ref: "#/components/responses/MutateOk" }
         default: { $ref: "#/components/responses/GoogleError" }
@@ -209,7 +209,7 @@ paths:
                 value:
                   operations:
                     - create:
-                        campaign: "customers/8969288097/campaigns/2214"
+                        campaign: "customers/1234567890/campaigns/2214"
                         negative: true
                         keyword: { text: ฟรี, matchType: PHRASE }
       responses:

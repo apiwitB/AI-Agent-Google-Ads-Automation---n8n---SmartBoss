@@ -269,7 +269,7 @@ paths:
               budget:
                 summary: ปรับงบรายวัน
                 value:
-                  customer_id: "8969288097"
+                  customer_id: "1234567890"
                   type: set_campaign_budget
                   campaign_id: "2214"
                   campaign_name: Pattaya Pool Villa
@@ -497,7 +497,7 @@ webhooks:
                   event: proposal.approved
                   org_id: org-1
                   sent_at: "2026-11-17T06:00:00Z"
-                  data: { id: prop-1, code: ADS-2569-0001, type: add_negative_keywords, customer_id: "896-928-8097" }
+                  data: { id: prop-1, code: ADS-2569-0001, type: add_negative_keywords, customer_id: "123-456-7890" }
               message:
                 value:
                   event: bot.message
@@ -551,7 +551,7 @@ components:
       type: object
       required: [customer_id]
       properties:
-        customer_id: { type: string, example: "896-928-8097" }
+        customer_id: { type: string, example: "123-456-7890" }
         name: { type: string }
         currency_code: { type: string, example: THB }
         time_zone: { type: string, example: Asia/Bangkok }

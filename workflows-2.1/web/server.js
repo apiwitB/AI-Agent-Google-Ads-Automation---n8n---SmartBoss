@@ -95,7 +95,7 @@ function defaultSettings() {
   return {
     compare: defaultCompare(),
     kpi: { ctr_min: 0.03, cpa_warn_ratio: 1.3, budget_lost_is_max: 0.10, rank_lost_is_max: 0.20, wasted_min_clicks: 10, wasted_min_cost: 300 },
-    goal: { target_cpa: 0, target_roas: 0, business_context: '' },
+    goal: { target_cpa: 50, target_roas: 0, business_context: '' }, // CPA เป้าหมาย ฿50 (ตกลง 2026-12-18) แก้ได้ที่หน้าตั้งค่า
     rules: [
       { id: 'budget_lost', label: 'เสีย impression share เพราะงบเกินเกณฑ์', enabled: true },
       { id: 'cpa_over_target', label: 'CPA สูงกว่าเป้า (ต้องตั้ง goal.target_cpa)', enabled: true },
@@ -104,7 +104,7 @@ function defaultSettings() {
       { id: 'low_ctr', label: 'CTR ต่ำกว่าเกณฑ์', enabled: true }
     ],
     policy: {
-      allowed_types: ['add_negative_keywords', 'pause_keyword', 'enable_keyword', 'pause_ad_group', 'enable_ad_group', 'pause_ad', 'pause_campaign', 'set_campaign_budget', 'set_keyword_bid'],
+      allowed_types: ['add_negative_keywords', 'pause_keyword', 'enable_keyword', 'pause_ad_group', 'enable_ad_group', 'pause_ad', 'pause_campaign', 'add_keywords', 'set_campaign_budget', 'set_keyword_bid'],
       allow_meta: true, allow_tiktok: true,
       max_change_pct: 30, proposal_expiry_hours: 24, self_approve: true
     }
@@ -332,14 +332,17 @@ async function buildReport(q) {
   const kw = (await rowsIn('keyword_daily', customerId, from, to)).filter(r => (!F.ad_group_id || r.ad_group_id === F.ad_group_id) && (!F.campaign_id || (r.campaign_id || agCampAll[r.ad_group_id]) === F.campaign_id));
   const keywordsAll = [...groupBy(kw, r => r.criterion_id + '|' + r.ad_group_id)].map(([, rs]) => {
     const last = rs[rs.length - 1]; const m = sumMetrics(rs);
-    return { criterion_id: last.criterion_id, ad_group_id: last.ad_group_id, ad_group_name: agInfo[last.ad_group_id]?.name || null, campaign_id: last.campaign_id || agCampAll[last.ad_group_id] || null, text: last.text, match_type: last.match_type, status: last.status || null, ...m, ...kpiStatus(m, s) };
+    const ex = pj(last.extra) || {};
+    return { criterion_id: last.criterion_id, ad_group_id: last.ad_group_id, ad_group_name: agInfo[last.ad_group_id]?.name || null, campaign_id: last.campaign_id || agCampAll[last.ad_group_id] || null, text: last.text, match_type: last.match_type, status: last.status || null, cpc_bid: ex.cpc_bid_micros !== undefined && ex.cpc_bid_micros !== null ? round(num(ex.cpc_bid_micros) / 1e6) : null, ...m, ...kpiStatus(m, s) };
   }).sort((a, b) => b.cost - a.cost);
   const keywords = keywordsAll.filter(x => rowFilter(F, ['text', 'criterion_id', 'ad_group_name'])(x) && (!F.match_type || String(x.match_type || '').toUpperCase() === F.match_type));
 
   const adRows = (await rowsIn('ad_daily', customerId, from, to)).filter(r => (!F.ad_group_id || r.ad_group_id === F.ad_group_id) && (!F.campaign_id || (r.campaign_id || agCampAll[r.ad_group_id]) === F.campaign_id));
   const adsAll = [...groupBy(adRows, r => r.ad_id + '|' + r.ad_group_id)].map(([, rs]) => {
     const last = rs[rs.length - 1]; const m = sumMetrics(rs);
-    return { ad_id: last.ad_id, ad_group_id: last.ad_group_id, ad_group_name: agInfo[last.ad_group_id]?.name || null, campaign_id: last.campaign_id || agCampAll[last.ad_group_id] || null, name: last.name, ad_type: last.ad_type, status: last.status || null, final_url: last.final_url || null, ...m, ...kpiStatus(m, s) };
+    const ex = pj(last.extra) || {};
+    return { ad_id: last.ad_id, ad_group_id: last.ad_group_id, ad_group_name: agInfo[last.ad_group_id]?.name || null, campaign_id: last.campaign_id || agCampAll[last.ad_group_id] || null, name: last.name, ad_type: last.ad_type, status: last.status || null, final_url: last.final_url || null,
+      headlines: Array.isArray(ex.headlines) ? ex.headlines : null, descriptions: Array.isArray(ex.descriptions) ? ex.descriptions : null, ad_strength: ex.ad_strength || null, ...m, ...kpiStatus(m, s) };
   }).sort((a, b) => b.cost - a.cost);
   const ads = adsAll.filter(rowFilter(F, ['name', 'ad_id', 'ad_group_name']));
 
@@ -422,7 +425,7 @@ function defaultCompare() {
   return {
     windows: [7, 14, 30],
     alert_window: 7,                // ใช้ช่วงไหนตัดสินว่าผิดปกติ
-    notify: 'every',                // every = แจ้งทุกครั้งที่มีข้อมูลใหม่ (mock) · important = แจ้งเฉพาะเมื่อมีเรื่องสำคัญ (Smartboss จริง) · off
+    notify: 'important',                // every = แจ้งทุกครั้งที่มีข้อมูลใหม่ (mock) · important = แจ้งเฉพาะเมื่อมีเรื่องสำคัญ (Smartboss จริง) · off
     min_cost: 100,                  // ยอดต่ำกว่านี้ไม่เตือน (กันเตือนจากตัวเลขเล็ก)
     cost_up_pct: 50, cost_down_pct: 50, conv_drop_pct: 50, cpa_up_pct: 40, ctr_down_pct: 30,
     min_baseline_conv: 1, min_impressions: 200
@@ -625,6 +628,12 @@ function validateProposal(b) {
   if (!b.reason) return 'ต้องส่ง reason';
   if (social) { const e = validateSocial(b, social); if (e) return e; }
   switch (b.type) {
+    case 'add_keywords': {
+      const kws = b.proposed?.keywords;
+      if (!b.ad_group_id) return 'ต้องส่ง ad_group_id (กลุ่มที่จะเพิ่มคีย์เวิร์ด)';
+      if (!Array.isArray(kws) || kws.length < 1 || kws.length > 20) return 'proposed.keywords ต้องมี 1–20 คำ';
+      break;
+    }
     case 'add_negative_keywords': {
       const kws = b.proposed?.keywords;
       if (!b.ad_group_id && !b.campaign_id) return 'ต้องส่ง ad_group_id หรือ campaign_id';
@@ -712,7 +721,8 @@ async function proposalContext(id) {
     const rows = (await rowsIn('keyword_daily', cid, from, chartTo)).filter(r => r.ad_group_id === String(prop.ad_group_id) && r.criterion_id === String(prop.target_id));
     keyword_daily = [...groupBy(rows, r => r.date)].sort(([a], [b]) => a.localeCompare(b)).map(([d, rs]) => ({ date: d, ...sumMetrics(rs) }));
     const inPeriod = rows.filter(r => r.date <= to);
-    keyword = { text: rows[rows.length - 1]?.text || prop.target_name || null, match_type: rows[rows.length - 1]?.match_type || null, ...sumMetrics(inPeriod), days_with_data: new Set(inPeriod.map(r => r.date)).size };
+    const kex = pj(rows[rows.length - 1]?.extra) || {};
+    keyword = { text: rows[rows.length - 1]?.text || prop.target_name || null, match_type: rows[rows.length - 1]?.match_type || null, cpc_bid: kex.cpc_bid_micros != null ? round(num(kex.cpc_bid_micros) / 1e6) : null, ...sumMetrics(inPeriod), days_with_data: new Set(inPeriod.map(r => r.date)).size };
   }
   // คำขอระดับกลุ่มโฆษณา/โฆษณา: รายวันของกลุ่ม + โฆษณาในกลุ่ม · ระดับโฆษณา: รายวันของโฆษณาชิ้นนั้น
   let ad = null, ad_daily = [], ad_group_daily = [], ad_group_ads = [];
@@ -727,9 +737,9 @@ async function proposalContext(id) {
       ad_daily = [...groupBy(rows, r => r.date)].sort(([a], [b]) => a.localeCompare(b)).map(([d, rs]) => ({ date: d, ...sumMetrics(rs) }));
     }
   }
-  if (prop.type === 'add_negative_keywords') {
+  if (prop.type === 'add_negative_keywords' || prop.type === 'add_keywords') {
     const want = new Set(((prop.approved || prop.proposed)?.keywords || []).map(k => String(typeof k === 'string' ? k : k.text).toLowerCase()));
-    const rows = (await rowsIn('search_term_daily', cid, from, to)).filter(r => want.has(String(r.search_term).toLowerCase()) && (!prop.campaign_id || !r.campaign_id || r.campaign_id === String(prop.campaign_id)));
+    const rows = (await rowsIn('search_term_daily', cid, from, to)).filter(r => want.has(String(r.search_term).toLowerCase()) && (!prop.campaign_id || !r.campaign_id || r.campaign_id === String(prop.campaign_id)) && (prop.type !== 'add_keywords' || r.ad_group_id === String(prop.ad_group_id)));
     search_terms = [...groupBy(rows, r => r.search_term)].map(([t, rs]) => ({ search_term: t, ...sumMetrics(rs) })).sort((a, b) => b.cost - a.cost);
   }
   // ดึงอย่างน้อย 10 อันดับแรกตามค่าใช้จ่าย และขยายอัตโนมัติให้ถึงรายการเป้าหมายของคำขอนี้ (ถ้าอยู่เกินอันดับ 10)
@@ -834,6 +844,7 @@ function describe(p) {
     case 'enable_ad_group': return `เปิดกลุ่มโฆษณา ${p.ad_group_name || p.ad_group_id}`;
     case 'pause_campaign': return `หยุดแคมเปญ ${p.campaign_name || p.campaign_id}`;
     case 'pause_ad': return `หยุดโฆษณา "${p.target_name || p.target_id}"`;
+    case 'add_keywords': return `เพิ่มคีย์เวิร์ด ${(v.keywords || []).length} คำ (${(v.keywords || [])[0]?.match_type || 'PHRASE'}) กลุ่ม ${p.ad_group_name || p.ad_group_id}: ${(v.keywords || []).map(k => typeof k === 'string' ? k : k.text).slice(0, 5).join(', ')}`;
     default: return `${p.type} ${p.campaign_name || p.adset_name || ''}`.trim();
   }
 }
@@ -892,8 +903,20 @@ async function logRequest(e) {
   if (++logCount % 200 === 0) await S('DELETE FROM api_log WHERE id <= (SELECT MAX(id) FROM api_log) - ?').run(API_LOG_KEEP);
 }
 
+// บอกว่า header ผิดตรงไหน (ไม่โชว์ token) ให้แก้ credential ใน n8n ได้ถูกจุด
+function authProblem(auth) {
+  const hint = ' · n8n: credential Header Auth "Smartboss Ads API" Name = Authorization, Value = Bearer <token จากหน้าตั้งค่า (SMARTBOSS_API_TOKEN)>';
+  if (!auth) return 'ไม่มี header Authorization (node ยังไม่ได้เลือก credential หรือ Name ไม่ใช่ Authorization)' + hint;
+  if (!/^Bearer /.test(auth)) return 'Authorization ต้องขึ้นต้นด้วย "Bearer " (มีเว้นวรรค) แล้วตามด้วย token' + hint;
+  const tok = auth.slice(7);
+  if (tok !== tok.trim()) return 'token มีช่องว่างหรือขึ้นบรรทัดใหม่ติดมา ลบออก' + hint;
+  const secret = process.env.SMARTBOSS_WEBHOOK_SECRET;
+  if (secret && safeEq(tok, secret)) return 'ใส่ SMARTBOSS_WEBHOOK_SECRET มาแทน token: secret ใช้ตอนเว็บส่งไป n8n (env ของ n8n) ไม่ใช่ใน credential' + hint;
+  return `token ไม่ตรงกับของเว็บนี้ (ได้มา ${tok.length} ตัวอักษร ของจริงยาว ${config.api_token.length}) อาจคัดจากเว็บเครื่องอื่น` + hint;
+}
 async function handleApi(req, url, rawBody) {
-  if ((req.headers.authorization || '') !== 'Bearer ' + config.api_token) return fail(401, 'token ไม่ถูกต้อง (ใช้ Authorization: Bearer sbads_… จากหน้าตั้งค่าของ mock)');
+  const auth = String(req.headers.authorization || '');
+  if (auth !== 'Bearer ' + config.api_token) return fail(401, authProblem(auth));
   const conn = connection();
   conn.last_seen = nowIso(); conn.ip = req.socket.remoteAddress;
   const p = url.pathname.slice(PREFIX.length) || '/';
@@ -1000,7 +1023,7 @@ function approvedFrom(p, input) {
   const approved = JSON.parse(JSON.stringify(proposed));
   for (const [k, v] of Object.entries(input)) {
     if (!(k in proposed)) return { error: `แก้ ${k} ไม่ได้ (ไม่มีในคำขอเดิม)` };
-    if (k === 'keywords' && p.type === 'add_negative_keywords') {
+    if (k === 'keywords' && (p.type === 'add_negative_keywords' || p.type === 'add_keywords')) {
       if (!Array.isArray(v) || !v.length) return { error: 'ต้องเหลือคำเชิงลบอย่างน้อย 1 คำ' };
       const byKey = new Map((proposed.keywords || []).map(x => [kwKey(x), x]));
       const keep = [];
@@ -1048,6 +1071,16 @@ async function handleUi(req, url, rawBody) {
     });
   }
   if (M === 'GET' && p === '/report') return { status: 200, body: await buildReport(q) };
+  // ยอดรวมรายวันแบบเบา (สำหรับกราฟแนวโน้ม) · กรองแคมเปญ/กลุ่มได้ · ไม่คำนวณคีย์เวิร์ด/คำค้น
+  if (M === 'GET' && p === '/daily') {
+    const cid = cleanId(q.customer_id || ''), from = String(q.from || ''), to = String(q.to || '');
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(from) || !/^\d{4}-\d{2}-\d{2}$/.test(to)) return fail(400, 'ต้องส่ง from และ to เป็น YYYY-MM-DD');
+    const rows = q.ad_group_id ? (await rowsIn('ad_group_daily', cid, from, to)).filter(r => r.ad_group_id === String(q.ad_group_id))
+      : (await rowsIn('campaign_daily', cid, from, to)).filter(r => !q.campaign_id || r.campaign_id === String(q.campaign_id));
+    const daily = [...groupBy(rows, r => r.date)].sort(([a], [b]) => a.localeCompare(b)).map(([date, rs]) => ({ date, ...sumMetrics(rs) }));
+    const all = await S('SELECT MIN(date) AS first, MAX(date) AS last FROM campaign_daily' + (cid ? ' WHERE customer_id = ?' : '')).get(...(cid ? [cid] : []));
+    return ok({ from, to, daily, first: all?.first || null, last: all?.last || null });
+  }
   if (M === 'GET' && p === '/compare') return { status: 200, body: await buildCompare(q) };
   if (M === 'GET' && p === '/social') return ok({ meta: await socialReport('meta', q), tiktok: await socialReport('tiktok', q) });
   if (M === 'GET' && p === '/analyses') return listAnalyses(q);

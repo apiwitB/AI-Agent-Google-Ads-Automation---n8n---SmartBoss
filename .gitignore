@@ -48,3 +48,6 @@ yarn-error.log*
 Thumbs.db
 Desktop.ini
 .idea/
+
+# รายงานข้อมูลโฆษณาจริงของลูกค้า (repo เป็น public) เก็บไว้ในเครื่องเท่านั้น
+/docs/google-ads-data-report.html

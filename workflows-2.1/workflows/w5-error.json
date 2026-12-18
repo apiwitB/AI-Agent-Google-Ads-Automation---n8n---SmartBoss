@@ -148,6 +148,102 @@
         "height": 280,
         "color": 2
       }
+    },
+    {
+      "id": "38d460ec-d9e4-03e4-d9ea-5aa13b4751af",
+      "name": "Note: Error Trigger",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        -10,
+        430
+      ],
+      "parameters": {
+        "content": "🚨 ทำงานเองเมื่อ workflow อื่นล้มเหลว",
+        "width": 210,
+        "height": 100,
+        "color": 2
+      }
+    },
+    {
+      "id": "688688b4-e288-2d21-6dbd-9a7e153b4cbc",
+      "name": "Note: Workflow Config",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        210,
+        430
+      ],
+      "parameters": {
+        "content": "⚙️ ตั้งค่า: ที่อยู่เว็บที่จะส่งการแจ้งเตือนไป",
+        "width": 210,
+        "height": 100,
+        "color": 4
+      }
+    },
+    {
+      "id": "362750f7-4ee7-c981-2fad-0ce298a2a486",
+      "name": "Note: Format Error",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        430,
+        430
+      ],
+      "parameters": {
+        "content": "📝 สรุปว่างานไหนล้ม ที่ขั้นไหน เพราะอะไร",
+        "width": 210,
+        "height": 100,
+        "color": 2
+      }
+    },
+    {
+      "id": "355ef03f-9b3b-c6ef-2e92-25cb29187475",
+      "name": "Note: Sync Workflow?",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        650,
+        430
+      ],
+      "parameters": {
+        "content": "🚦 ถ้าเป็นงานดึงข้อมูลที่ล้ม → บอกเว็บว่าการดึงรอบนี้ล้ม ถ้าเป็นงานอื่น → แจ้งในแชท",
+        "width": 210,
+        "height": 100,
+        "color": 2
+      }
+    },
+    {
+      "id": "ed934cd4-9e42-6572-3698-2f700557d153",
+      "name": "Note: Mark Sync Failed",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        870,
+        310
+      ],
+      "parameters": {
+        "content": "📤 บอกเว็บว่าการดึงข้อมูลรอบนี้ล้ม (เว็บจะแจ้ง ⚠️ ในแชทเอง)",
+        "width": 210,
+        "height": 100,
+        "color": 2
+      }
+    },
+    {
+      "id": "77e5ca06-44ec-b7a4-bf7b-4df48eb25eb2",
+      "name": "Note: Post Error In Chat",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        870,
+        550
+      ],
+      "parameters": {
+        "content": "💬 แจ้งในแชทว่างานไหนล้มและเพราะอะไร",
+        "width": 210,
+        "height": 100,
+        "color": 2
+      }
     }
   ],
   "connections": {

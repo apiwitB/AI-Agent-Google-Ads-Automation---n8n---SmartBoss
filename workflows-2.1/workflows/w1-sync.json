@@ -75,6 +75,12 @@
             },
             {
               "id": "cfg5",
+              "name": "history_days",
+              "value": 180,
+              "type": "number"
+            },
+            {
+              "id": "cfg6",
               "name": "enable_sync",
               "value": true,
               "type": "boolean"
@@ -95,7 +101,7 @@
         300
       ],
       "parameters": {
-        "jsCode": "// ช่วงวันที่ (เวลาไทย นับถึงเมื่อวาน) · หน้าเปรียบเทียบต้องมีข้อมูลย้อนหลังอย่างน้อย 31 วัน\nconst cfg = $('Workflow Config').first().json;\nconst customer_id = String(cfg.customer_id || '').replace(/-/g, '');\nif (!/^\\d{10}$/.test(customer_id)) throw new Error('ใส่ customer_id 10 หลักใน Workflow Config ก่อน');\nconst days = Math.max(31, Number(cfg.sync_days) || 35);\nconst today = $now.setZone('Asia/Bangkok').startOf('day');\nreturn [{ json: { customer_id, login_customer_id: String(cfg.login_customer_id || '').replace(/-/g, ''), sync_from: today.minus({ days }).toFormat('yyyy-MM-dd'), sync_to: today.minus({ days: 1 }).toFormat('yyyy-MM-dd'), started_at: $now.toISO() } }];"
+        "jsCode": "// ช่วงวันที่ (เวลาไทย นับถึงเมื่อวาน) · หน้าเปรียบเทียบต้องมีข้อมูลย้อนหลังอย่างน้อย 31 วัน\nconst cfg = $('Workflow Config').first().json;\nconst customer_id = String(cfg.customer_id || '').replace(/-/g, '');\nif (!/^\\d{10}$/.test(customer_id)) throw new Error('ใส่ customer_id 10 หลักใน Workflow Config ก่อน');\nconst days = Math.max(31, Number(cfg.sync_days) || 35);\nconst today = $now.setZone('Asia/Bangkok').startOf('day');\nconst hdays = Math.max(days, Number(cfg.history_days) || 180);\nreturn [{ json: { customer_id, login_customer_id: String(cfg.login_customer_id || '').replace(/-/g, ''), history_from: today.minus({ days: hdays }).toFormat('yyyy-MM-dd'), sync_from: today.minus({ days }).toFormat('yyyy-MM-dd'), sync_to: today.minus({ days: 1 }).toFormat('yyyy-MM-dd'), started_at: $now.toISO() } }];"
       }
     },
     {
@@ -162,13 +168,18 @@
         "jsonHeaders": "={{ JSON.stringify($('Run Context').first().json.login_customer_id ? { 'login-customer-id': $('Run Context').first().json.login_customer_id } : {}) }}",
         "sendBody": true,
         "specifyBody": "json",
-        "jsonBody": "={{ JSON.stringify({ query: \"SELECT customer.id, customer.descriptive_name, customer.currency_code, customer.time_zone FROM customer\".replace('{FROM}', $('Run Context').first().json.sync_from).replace('{TO}', $('Run Context').first().json.sync_to) }) }}",
+        "jsonBody": "={{ JSON.stringify({ query: \"SELECT customer.id, customer.descriptive_name, customer.currency_code, customer.time_zone FROM customer\".replace('{HFROM}', $('Run Context').first().json.history_from).replace('{FROM}', $('Run Context').first().json.sync_from).replace('{TO}', $('Run Context').first().json.sync_to) }) }}",
         "options": {}
       },
       "alwaysOutputData": true,
       "retryOnFail": true,
       "maxTries": 3,
-      "waitBetweenTries": 3000
+      "waitBetweenTries": 3000,
+      "credentials": {
+        "googleApi": {
+          "name": "Google Service Account account"
+        }
+      }
     },
     {
       "id": "0757fab1-b8ce-92a9-34fa-8e3946d4d7d6",
@@ -227,14 +238,19 @@
         "jsonHeaders": "={{ JSON.stringify($('Run Context').first().json.login_customer_id ? { 'login-customer-id': $('Run Context').first().json.login_customer_id } : {}) }}",
         "sendBody": true,
         "specifyBody": "json",
-        "jsonBody": "={{ JSON.stringify({ query: \"SELECT campaign.id, campaign.name, campaign.status, campaign.advertising_channel_type, campaign.primary_status, campaign.bidding_strategy_type, campaign.campaign_budget, campaign_budget.amount_micros, campaign_budget.reference_count, campaign_budget.explicitly_shared, segments.date, metrics.impressions, metrics.clicks, metrics.cost_micros, metrics.conversions, metrics.conversions_value, metrics.search_impression_share, metrics.search_budget_lost_impression_share, metrics.search_rank_lost_impression_share, metrics.top_impression_percentage, metrics.absolute_top_impression_percentage FROM campaign WHERE segments.date BETWEEN '{FROM}' AND '{TO}'\".replace('{FROM}', $('Run Context').first().json.sync_from).replace('{TO}', $('Run Context').first().json.sync_to) }) }}",
+        "jsonBody": "={{ JSON.stringify({ query: \"SELECT campaign.id, campaign.name, campaign.status, campaign.advertising_channel_type, campaign.primary_status, campaign.bidding_strategy_type, campaign.campaign_budget, campaign_budget.amount_micros, campaign_budget.reference_count, campaign_budget.explicitly_shared, segments.date, metrics.impressions, metrics.clicks, metrics.cost_micros, metrics.conversions, metrics.conversions_value, metrics.search_impression_share, metrics.search_budget_lost_impression_share, metrics.search_rank_lost_impression_share, metrics.top_impression_percentage, metrics.absolute_top_impression_percentage FROM campaign WHERE segments.date BETWEEN '{HFROM}' AND '{TO}'\".replace('{HFROM}', $('Run Context').first().json.history_from).replace('{FROM}', $('Run Context').first().json.sync_from).replace('{TO}', $('Run Context').first().json.sync_to) }) }}",
         "options": {}
       },
       "alwaysOutputData": true,
       "retryOnFail": true,
       "maxTries": 3,
       "waitBetweenTries": 3000,
-      "executeOnce": true
+      "executeOnce": true,
+      "credentials": {
+        "googleApi": {
+          "name": "Google Service Account account"
+        }
+      }
     },
     {
       "id": "7a2584d1-6fb8-7f76-6c67-86e74aebb26c",
@@ -293,14 +309,19 @@
         "jsonHeaders": "={{ JSON.stringify($('Run Context').first().json.login_customer_id ? { 'login-customer-id': $('Run Context').first().json.login_customer_id } : {}) }}",
         "sendBody": true,
         "specifyBody": "json",
-        "jsonBody": "={{ JSON.stringify({ query: \"SELECT ad_group.id, ad_group.name, ad_group.status, campaign.id, segments.date, metrics.impressions, metrics.clicks, metrics.cost_micros, metrics.conversions, metrics.conversions_value, metrics.top_impression_percentage, metrics.absolute_top_impression_percentage FROM ad_group WHERE segments.date BETWEEN '{FROM}' AND '{TO}'\".replace('{FROM}', $('Run Context').first().json.sync_from).replace('{TO}', $('Run Context').first().json.sync_to) }) }}",
+        "jsonBody": "={{ JSON.stringify({ query: \"SELECT ad_group.id, ad_group.name, ad_group.status, campaign.id, segments.date, metrics.impressions, metrics.clicks, metrics.cost_micros, metrics.conversions, metrics.conversions_value, metrics.top_impression_percentage, metrics.absolute_top_impression_percentage FROM ad_group WHERE segments.date BETWEEN '{FROM}' AND '{TO}'\".replace('{HFROM}', $('Run Context').first().json.history_from).replace('{FROM}', $('Run Context').first().json.sync_from).replace('{TO}', $('Run Context').first().json.sync_to) }) }}",
         "options": {}
       },
       "alwaysOutputData": true,
       "retryOnFail": true,
       "maxTries": 3,
       "waitBetweenTries": 3000,
-      "executeOnce": true
+      "executeOnce": true,
+      "credentials": {
+        "googleApi": {
+          "name": "Google Service Account account"
+        }
+      }
     },
     {
       "id": "1e22439b-fd92-6908-00cd-a69373eb2de1",
@@ -359,14 +380,19 @@
         "jsonHeaders": "={{ JSON.stringify($('Run Context').first().json.login_customer_id ? { 'login-customer-id': $('Run Context').first().json.login_customer_id } : {}) }}",
         "sendBody": true,
         "specifyBody": "json",
-        "jsonBody": "={{ JSON.stringify({ query: \"SELECT ad_group_criterion.criterion_id, ad_group_criterion.keyword.text, ad_group_criterion.keyword.match_type, ad_group_criterion.status, ad_group.id, campaign.id, segments.date, metrics.impressions, metrics.clicks, metrics.cost_micros, metrics.conversions, metrics.conversions_value FROM keyword_view WHERE segments.date BETWEEN '{FROM}' AND '{TO}' AND metrics.impressions > 0\".replace('{FROM}', $('Run Context').first().json.sync_from).replace('{TO}', $('Run Context').first().json.sync_to) }) }}",
+        "jsonBody": "={{ JSON.stringify({ query: \"SELECT ad_group_criterion.criterion_id, ad_group_criterion.keyword.text, ad_group_criterion.keyword.match_type, ad_group_criterion.status, ad_group_criterion.effective_cpc_bid_micros, ad_group.id, campaign.id, segments.date, metrics.impressions, metrics.clicks, metrics.cost_micros, metrics.conversions, metrics.conversions_value FROM keyword_view WHERE segments.date BETWEEN '{FROM}' AND '{TO}' AND metrics.impressions > 0\".replace('{HFROM}', $('Run Context').first().json.history_from).replace('{FROM}', $('Run Context').first().json.sync_from).replace('{TO}', $('Run Context').first().json.sync_to) }) }}",
         "options": {}
       },
       "alwaysOutputData": true,
       "retryOnFail": true,
       "maxTries": 3,
       "waitBetweenTries": 3000,
-      "executeOnce": true
+      "executeOnce": true,
+      "credentials": {
+        "googleApi": {
+          "name": "Google Service Account account"
+        }
+      }
     },
     {
       "id": "c2c8a061-7822-4b95-6fa7-57247c528ef6",
@@ -378,7 +404,7 @@
         120
       ],
       "parameters": {
-        "jsCode": "const cid = $('Run Context').first().json.customer_id;\nconst res = $input.all().flatMap(i => Array.isArray(i.json.results) ? i.json.results : []);\nconst n = v => (v === undefined || v === null ? 0 : Number(v));\nconst nn = v => (v === undefined || v === null ? null : Number(v));\nconst s = v => (v === undefined || v === null ? null : String(v));\nconst rows = res.map(r => ({\n    criterion_id: s(r.adGroupCriterion?.criterionId), ad_group_id: s(r.adGroup?.id), campaign_id: s(r.campaign?.id),\n    text: s(r.adGroupCriterion?.keyword?.text), match_type: s(r.adGroupCriterion?.keyword?.matchType), status: s(r.adGroupCriterion?.status), date: r.segments?.date,\n    impressions: n(r.metrics?.impressions), clicks: n(r.metrics?.clicks), cost_micros: n(r.metrics?.costMicros),\n    conversions: n(r.metrics?.conversions), conversions_value: n(r.metrics?.conversionsValue)\n  }));\n// ส่งครั้งละไม่เกิน 5,000 แถว (ข้อจำกัดของ API)\nconst out = [];\nfor (let i = 0; i < rows.length; i += 5000) out.push({ json: { customer_id: cid, rows: rows.slice(i, i + 5000) } });\nreturn out.length ? out : [{ json: { customer_id: cid, rows: [] } }];"
+        "jsCode": "const cid = $('Run Context').first().json.customer_id;\nconst res = $input.all().flatMap(i => Array.isArray(i.json.results) ? i.json.results : []);\nconst n = v => (v === undefined || v === null ? 0 : Number(v));\nconst nn = v => (v === undefined || v === null ? null : Number(v));\nconst s = v => (v === undefined || v === null ? null : String(v));\nconst rows = res.map(r => ({\n    criterion_id: s(r.adGroupCriterion?.criterionId), ad_group_id: s(r.adGroup?.id), campaign_id: s(r.campaign?.id),\n    text: s(r.adGroupCriterion?.keyword?.text), match_type: s(r.adGroupCriterion?.keyword?.matchType), status: s(r.adGroupCriterion?.status), cpc_bid_micros: nn(r.adGroupCriterion?.effectiveCpcBidMicros), date: r.segments?.date,\n    impressions: n(r.metrics?.impressions), clicks: n(r.metrics?.clicks), cost_micros: n(r.metrics?.costMicros),\n    conversions: n(r.metrics?.conversions), conversions_value: n(r.metrics?.conversionsValue)\n  }));\n// ส่งครั้งละไม่เกิน 5,000 แถว (ข้อจำกัดของ API)\nconst out = [];\nfor (let i = 0; i < rows.length; i += 5000) out.push({ json: { customer_id: cid, rows: rows.slice(i, i + 5000) } });\nreturn out.length ? out : [{ json: { customer_id: cid, rows: [] } }];"
       }
     },
     {
@@ -425,14 +451,19 @@
         "jsonHeaders": "={{ JSON.stringify($('Run Context').first().json.login_customer_id ? { 'login-customer-id': $('Run Context').first().json.login_customer_id } : {}) }}",
         "sendBody": true,
         "specifyBody": "json",
-        "jsonBody": "={{ JSON.stringify({ query: \"SELECT search_term_view.search_term, ad_group.id, campaign.id, segments.date, metrics.impressions, metrics.clicks, metrics.cost_micros, metrics.conversions, metrics.conversions_value FROM search_term_view WHERE segments.date BETWEEN '{FROM}' AND '{TO}' AND metrics.impressions > 0\".replace('{FROM}', $('Run Context').first().json.sync_from).replace('{TO}', $('Run Context').first().json.sync_to) }) }}",
+        "jsonBody": "={{ JSON.stringify({ query: \"SELECT search_term_view.search_term, ad_group.id, campaign.id, segments.date, metrics.impressions, metrics.clicks, metrics.cost_micros, metrics.conversions, metrics.conversions_value FROM search_term_view WHERE segments.date BETWEEN '{FROM}' AND '{TO}' AND metrics.impressions > 0\".replace('{HFROM}', $('Run Context').first().json.history_from).replace('{FROM}', $('Run Context').first().json.sync_from).replace('{TO}', $('Run Context').first().json.sync_to) }) }}",
         "options": {}
       },
       "alwaysOutputData": true,
       "retryOnFail": true,
       "maxTries": 3,
       "waitBetweenTries": 3000,
-      "executeOnce": true
+      "executeOnce": true,
+      "credentials": {
+        "googleApi": {
+          "name": "Google Service Account account"
+        }
+      }
     },
     {
       "id": "e5b3fe35-d17b-69da-045c-3abdb4575983",
@@ -491,14 +522,19 @@
         "jsonHeaders": "={{ JSON.stringify($('Run Context').first().json.login_customer_id ? { 'login-customer-id': $('Run Context').first().json.login_customer_id } : {}) }}",
         "sendBody": true,
         "specifyBody": "json",
-        "jsonBody": "={{ JSON.stringify({ query: \"SELECT ad_group_ad.ad.id, ad_group_ad.ad.name, ad_group_ad.ad.type, ad_group_ad.ad.final_urls, ad_group_ad.ad.responsive_search_ad.headlines, ad_group_ad.status, ad_group.id, campaign.id, segments.date, metrics.impressions, metrics.clicks, metrics.cost_micros, metrics.conversions, metrics.conversions_value FROM ad_group_ad WHERE segments.date BETWEEN '{FROM}' AND '{TO}' AND metrics.impressions > 0\".replace('{FROM}', $('Run Context').first().json.sync_from).replace('{TO}', $('Run Context').first().json.sync_to) }) }}",
+        "jsonBody": "={{ JSON.stringify({ query: \"SELECT ad_group_ad.ad.id, ad_group_ad.ad.name, ad_group_ad.ad.type, ad_group_ad.ad.final_urls, ad_group_ad.ad.responsive_search_ad.headlines, ad_group_ad.ad.responsive_search_ad.descriptions, ad_group_ad.ad_strength, ad_group_ad.status, ad_group.id, campaign.id, segments.date, metrics.impressions, metrics.clicks, metrics.cost_micros, metrics.conversions, metrics.conversions_value FROM ad_group_ad WHERE segments.date BETWEEN '{FROM}' AND '{TO}' AND metrics.impressions > 0\".replace('{HFROM}', $('Run Context').first().json.history_from).replace('{FROM}', $('Run Context').first().json.sync_from).replace('{TO}', $('Run Context').first().json.sync_to) }) }}",
         "options": {}
       },
       "alwaysOutputData": true,
       "retryOnFail": true,
       "maxTries": 3,
       "waitBetweenTries": 3000,
-      "executeOnce": true
+      "executeOnce": true,
+      "credentials": {
+        "googleApi": {
+          "name": "Google Service Account account"
+        }
+      }
     },
     {
       "id": "db68b0c8-01ac-150c-4d01-50919b38ff37",
@@ -510,7 +546,7 @@
         120
       ],
       "parameters": {
-        "jsCode": "const cid = $('Run Context').first().json.customer_id;\nconst res = $input.all().flatMap(i => Array.isArray(i.json.results) ? i.json.results : []);\nconst n = v => (v === undefined || v === null ? 0 : Number(v));\nconst nn = v => (v === undefined || v === null ? null : Number(v));\nconst s = v => (v === undefined || v === null ? null : String(v));\nconst rows = res.map(r => ({\n    ad_id: s(r.adGroupAd?.ad?.id), ad_group_id: s(r.adGroup?.id), campaign_id: s(r.campaign?.id),\n    name: s(r.adGroupAd?.ad?.name) || (r.adGroupAd?.ad?.responsiveSearchAd?.headlines || []).slice(0, 2).map(h => h.text).join(' | ') || null,\n    ad_type: s(r.adGroupAd?.ad?.type), status: s(r.adGroupAd?.status), final_url: s((r.adGroupAd?.ad?.finalUrls || [])[0]), date: r.segments?.date,\n    impressions: n(r.metrics?.impressions), clicks: n(r.metrics?.clicks), cost_micros: n(r.metrics?.costMicros),\n    conversions: n(r.metrics?.conversions), conversions_value: n(r.metrics?.conversionsValue)\n  }));\n// ส่งครั้งละไม่เกิน 5,000 แถว (ข้อจำกัดของ API)\nconst out = [];\nfor (let i = 0; i < rows.length; i += 5000) out.push({ json: { customer_id: cid, rows: rows.slice(i, i + 5000) } });\nreturn out.length ? out : [{ json: { customer_id: cid, rows: [] } }];"
+        "jsCode": "const cid = $('Run Context').first().json.customer_id;\nconst res = $input.all().flatMap(i => Array.isArray(i.json.results) ? i.json.results : []);\nconst n = v => (v === undefined || v === null ? 0 : Number(v));\nconst nn = v => (v === undefined || v === null ? null : Number(v));\nconst s = v => (v === undefined || v === null ? null : String(v));\nconst rows = res.map(r => ({\n    ad_id: s(r.adGroupAd?.ad?.id), ad_group_id: s(r.adGroup?.id), campaign_id: s(r.campaign?.id),\n    name: s(r.adGroupAd?.ad?.name) || (r.adGroupAd?.ad?.responsiveSearchAd?.headlines || []).slice(0, 2).map(h => h.text).join(' | ') || null,\n    // ข้อความโฆษณาครบทุกอัน (Responsive Search Ad: headline ≤ 15, description ≤ 4) + คะแนนคุณภาพโฆษณาจาก Google · เก็บใน extra\n    headlines: (r.adGroupAd?.ad?.responsiveSearchAd?.headlines || []).map(h => h.text).filter(Boolean),\n    descriptions: (r.adGroupAd?.ad?.responsiveSearchAd?.descriptions || []).map(d => d.text).filter(Boolean),\n    ad_strength: s(r.adGroupAd?.adStrength),\n    ad_type: s(r.adGroupAd?.ad?.type), status: s(r.adGroupAd?.status), final_url: s((r.adGroupAd?.ad?.finalUrls || [])[0]), date: r.segments?.date,\n    impressions: n(r.metrics?.impressions), clicks: n(r.metrics?.clicks), cost_micros: n(r.metrics?.costMicros),\n    conversions: n(r.metrics?.conversions), conversions_value: n(r.metrics?.conversionsValue)\n  }));\n// ส่งครั้งละไม่เกิน 5,000 แถว (ข้อจำกัดของ API)\nconst out = [];\nfor (let i = 0; i < rows.length; i += 5000) out.push({ json: { customer_id: cid, rows: rows.slice(i, i + 5000) } });\nreturn out.length ? out : [{ json: { customer_id: cid, rows: [] } }];"
       }
     },
     {
@@ -587,7 +623,7 @@
         -120
       ],
       "parameters": {
-        "content": "## ⚙️ ตั้งค่า W1 Sync\n- **customer_id** เลขบัญชี 10 หลัก (ห้ามว่าง) · **login_customer_id** ใส่เมื่อเข้าผ่าน MCC\n- **smartboss_base_url** = `http://smartboss-web:8080` (เว็บ workflows 2.1)\n- **sync_days** ย้อนหลังที่ดึง (ขั้นต่ำ 31 เพราะหน้าเปรียบเทียบใช้ 30 วัน + วันล่าสุด) · ดึงซ้ำได้ (upsert)\n- **enable_sync** = false เพื่อหยุดงานนี้ (อย่าใช้ปิด node แทน)",
+        "content": "## ⚙️ ตั้งค่า W1 Sync\n- **customer_id** เลขบัญชี 10 หลัก (ห้ามว่าง) · **login_customer_id** ใส่เมื่อเข้าผ่าน MCC\n- **smartboss_base_url** = `http://smartboss-web:8080` (เว็บ workflows 2.1 · n8n ที่ออกเน็ตต้องเป็น URL จริง เช่น Render)\n- **sync_days** ย้อนหลังที่ดึง (ขั้นต่ำ 31 เพราะหน้าเปรียบเทียบใช้ 30 วัน + วันล่าสุด) · ดึงซ้ำได้ (upsert)\n- **enable_sync** = false เพื่อหยุดงานนี้ (อย่าใช้ปิด node แทน)",
         "width": 680,
         "height": 260,
         "color": 4
@@ -606,6 +642,422 @@
         "content": "## 🟦 W1 Sync: อ่าน Google Ads อย่างเดียว → เว็บ workflows 2.1 (Postgres) · ไม่มี AI · ไม่มี mutate\naccounts → campaigns → ad-groups → keywords → search-terms → ads (โฆษณา) → **/ingest/complete** · พอเรียก complete เว็บจะเทียบวันล่าสุดกับค่าเฉลี่ย 7/14/30 วัน แล้วโพสต์แจ้งเตือนเข้าแชทเอง (ไม่ต้องมี workflow เปรียบเทียบแยก)\nถ้า Google ตอบ error workflow หยุดตรงนั้น → W5 Error ตั้ง sync failed และแจ้งแชท · credential: Google (googleApi) + Smartboss Ads API (Header Auth)",
         "width": 4420,
         "height": 220,
+        "color": 5
+      }
+    },
+    {
+      "id": "659c85e5-56ce-ed61-0695-2c8722587c8e",
+      "name": "Note: Manual Run",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        -10,
+        80
+      ],
+      "parameters": {
+        "content": "▶️ กดเพื่อดึงข้อมูลโฆษณาตอนนี้เลย ไม่ต้องรอ 6 โมงเช้า",
+        "width": 210,
+        "height": 100,
+        "color": 5
+      }
+    },
+    {
+      "id": "37225f63-ca13-937a-8273-250532240c4b",
+      "name": "Note: Daily 06:00",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        -10,
+        530
+      ],
+      "parameters": {
+        "content": "⏰ ตั้งเวลาให้ดึงข้อมูลโฆษณาอัตโนมัติทุกวันตอน 6 โมงเช้า",
+        "width": 210,
+        "height": 100,
+        "color": 5
+      }
+    },
+    {
+      "id": "3a1d09b4-8d9f-2cff-edbd-a9396b31fe64",
+      "name": "Note: Workflow Config",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        210,
+        430
+      ],
+      "parameters": {
+        "content": "⚙️ ตั้งค่า: บัญชีโฆษณาที่จะดึง, ย้อนหลังกี่วัน (sync_days 35 · ยอดแคมเปญ history_days 180), ที่อยู่เว็บ · เปิด/ปิดงานนี้ได้ที่ enable_sync",
+        "width": 210,
+        "height": 100,
+        "color": 4
+      }
+    },
+    {
+      "id": "46060cb6-5186-911f-6928-2133453f30d3",
+      "name": "Note: Run Context",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        430,
+        430
+      ],
+      "parameters": {
+        "content": "📅 คำนวณช่วงวันที่จะดึง (ย้อนหลังถึงเมื่อวาน) และเช็คว่าใส่เลขบัญชีแล้ว",
+        "width": 210,
+        "height": 100,
+        "color": 5
+      }
+    },
+    {
+      "id": "ea959b53-a6a0-3762-82c6-dd7f10afdcf9",
+      "name": "Note: Sync Enabled?",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        650,
+        430
+      ],
+      "parameters": {
+        "content": "🚦 ถ้าปิดงานนี้ไว้ (enable_sync = false) จะหยุดตรงนี้ ไม่ดึงอะไร",
+        "width": 210,
+        "height": 100,
+        "color": 5
+      }
+    },
+    {
+      "id": "f1cba60a-2b3b-b7bf-c3e9-908be867b2ca",
+      "name": "Note: Sync Disabled",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        870,
+        630
+      ],
+      "parameters": {
+        "content": "⏸️ งานถูกปิดไว้ จบตรงนี้ ไม่ได้ดึงข้อมูล",
+        "width": 210,
+        "height": 100,
+        "color": 5
+      }
+    },
+    {
+      "id": "eb45552e-429e-3b89-d024-10ee27a407db",
+      "name": "Note: Fetch Account",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        870,
+        250
+      ],
+      "parameters": {
+        "content": "📥 ถาม Google ว่าบัญชีนี้ชื่ออะไร ใช้สกุลเงินอะไร (อ่านอย่างเดียว)",
+        "width": 210,
+        "height": 100,
+        "color": 5
+      }
+    },
+    {
+      "id": "355136b0-7488-6d4a-e43d-a66d7f4e7056",
+      "name": "Note: Map Account",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        1090,
+        250
+      ],
+      "parameters": {
+        "content": "🧹 จัดข้อมูลบัญชีให้อยู่ในรูปแบบที่เว็บเข้าใจ",
+        "width": 210,
+        "height": 100,
+        "color": 5
+      }
+    },
+    {
+      "id": "a708a82e-878b-f723-be58-8fed9232ee65",
+      "name": "Note: Send Account",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        1310,
+        250
+      ],
+      "parameters": {
+        "content": "📤 ส่งข้อมูลบัญชีไปเก็บที่เว็บ",
+        "width": 210,
+        "height": 100,
+        "color": 5
+      }
+    },
+    {
+      "id": "e19eae93-86c9-ac99-f048-7eea32441a1b",
+      "name": "Note: Fetch Campaign Daily",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        1530,
+        250
+      ],
+      "parameters": {
+        "content": "📥 ดึงยอดรายวันของทุกแคมเปญจาก Google ย้อนหลัง 180 วัน (ไว้ดูแนวโน้มไตรมาส): เงินที่ใช้ คลิก ลูกค้า งบรายวัน (อ่านอย่างเดียว)",
+        "width": 210,
+        "height": 100,
+        "color": 5
+      }
+    },
+    {
+      "id": "d017236e-58ba-1301-2887-0d5221dce6a7",
+      "name": "Note: Map Campaign Rows",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        1750,
+        250
+      ],
+      "parameters": {
+        "content": "🧹 แปลงตัวเลขจาก Google ให้อ่านง่าย (เช่น แปลงหน่วยเงินเป็นบาท)",
+        "width": 210,
+        "height": 100,
+        "color": 5
+      }
+    },
+    {
+      "id": "44fdbaaa-1a64-56b2-9d45-7575f2d57d4e",
+      "name": "Note: Send Campaign Rows",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        1970,
+        250
+      ],
+      "parameters": {
+        "content": "📤 ส่งยอดรายวันของแคมเปญไปเก็บที่เว็บ",
+        "width": 210,
+        "height": 100,
+        "color": 5
+      }
+    },
+    {
+      "id": "b07800d0-9671-adb5-02ea-e2466abe9d1f",
+      "name": "Note: Fetch Ad Group Daily",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        2190,
+        250
+      ],
+      "parameters": {
+        "content": "📥 ดึงยอดรายวันของทุกกลุ่มโฆษณา (อ่านอย่างเดียว)",
+        "width": 210,
+        "height": 100,
+        "color": 5
+      }
+    },
+    {
+      "id": "49c7a4fe-0971-4b4f-0e7f-1883c7351086",
+      "name": "Note: Map Ad Group Rows",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        2410,
+        250
+      ],
+      "parameters": {
+        "content": "🧹 จัดข้อมูลกลุ่มโฆษณาให้อยู่ในรูปแบบที่เว็บเข้าใจ",
+        "width": 210,
+        "height": 100,
+        "color": 5
+      }
+    },
+    {
+      "id": "13035992-703f-90f1-50de-21ace2828f4c",
+      "name": "Note: Send Ad Group Rows",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        2630,
+        250
+      ],
+      "parameters": {
+        "content": "📤 ส่งยอดรายวันของกลุ่มโฆษณาไปเก็บที่เว็บ",
+        "width": 210,
+        "height": 100,
+        "color": 5
+      }
+    },
+    {
+      "id": "7efe52e6-976e-d63c-d7ba-48893af2e2a2",
+      "name": "Note: Fetch Keyword Daily",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        2850,
+        250
+      ],
+      "parameters": {
+        "content": "📥 ดึงยอดรายวันของทุกคีย์เวิร์ด รวมราคาประมูลต่อคลิก (อ่านอย่างเดียว)",
+        "width": 210,
+        "height": 100,
+        "color": 5
+      }
+    },
+    {
+      "id": "7b4b2906-8a9c-d82a-6a11-2b0840f62496",
+      "name": "Note: Map Keyword Rows",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        3070,
+        250
+      ],
+      "parameters": {
+        "content": "🧹 จัดข้อมูลคีย์เวิร์ดให้อยู่ในรูปแบบที่เว็บเข้าใจ",
+        "width": 210,
+        "height": 100,
+        "color": 5
+      }
+    },
+    {
+      "id": "7965665e-8650-9ce4-fac8-c6c3cfe1dfee",
+      "name": "Note: Send Keyword Rows",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        3290,
+        250
+      ],
+      "parameters": {
+        "content": "📤 ส่งยอดรายวันของคีย์เวิร์ดไปเก็บที่เว็บ",
+        "width": 210,
+        "height": 100,
+        "color": 5
+      }
+    },
+    {
+      "id": "0bfa8688-bfa6-0fc0-2cb8-5438af0efe95",
+      "name": "Note: Fetch Search Terms Daily",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        3510,
+        250
+      ],
+      "parameters": {
+        "content": "📥 ดึงคำที่คนพิมพ์ค้นจริงก่อนเห็นโฆษณา พร้อมยอดรายวัน (อ่านอย่างเดียว)",
+        "width": 210,
+        "height": 100,
+        "color": 5
+      }
+    },
+    {
+      "id": "04ee5a9e-2f6a-0758-6ab1-514f7eadad4b",
+      "name": "Note: Map Search Term Rows",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        3730,
+        250
+      ],
+      "parameters": {
+        "content": "🧹 จัดข้อมูลคำค้นให้อยู่ในรูปแบบที่เว็บเข้าใจ",
+        "width": 210,
+        "height": 100,
+        "color": 5
+      }
+    },
+    {
+      "id": "9d86278b-7b37-d983-c8fa-6ae4c7c22266",
+      "name": "Note: Send Search Term Rows",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        3950,
+        250
+      ],
+      "parameters": {
+        "content": "📤 ส่งข้อมูลคำค้นไปเก็บที่เว็บ (ส่งเป็นชุดละ 5,000 แถว)",
+        "width": 210,
+        "height": 100,
+        "color": 5
+      }
+    },
+    {
+      "id": "23aca35e-9dd4-e1cd-a5a8-6ebc09f04c4c",
+      "name": "Note: Fetch Ad Daily",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        4170,
+        250
+      ],
+      "parameters": {
+        "content": "📥 ดึงยอดรายวันของโฆษณาแต่ละชิ้น พร้อมข้อความโฆษณาครบ (หัวข้อ + คำอธิบาย), คะแนนคุณภาพ และหน้าปลายทาง (อ่านอย่างเดียว)",
+        "width": 210,
+        "height": 100,
+        "color": 5
+      }
+    },
+    {
+      "id": "6d279feb-80d3-f9dd-1b59-a00c6716c41b",
+      "name": "Note: Map Ad Rows",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        4390,
+        250
+      ],
+      "parameters": {
+        "content": "🧹 จัดข้อมูลโฆษณาให้อยู่ในรูปแบบที่เว็บเข้าใจ",
+        "width": 210,
+        "height": 100,
+        "color": 5
+      }
+    },
+    {
+      "id": "4151f4e7-415f-4eed-0f21-518b46b72a9f",
+      "name": "Note: Send Ad Rows",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        4610,
+        250
+      ],
+      "parameters": {
+        "content": "📤 ส่งยอดรายวันของโฆษณาไปเก็บที่เว็บ",
+        "width": 210,
+        "height": 100,
+        "color": 5
+      }
+    },
+    {
+      "id": "6558b7b4-8c0e-125a-d978-e38934636c4c",
+      "name": "Note: Summarize Sync",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        4830,
+        250
+      ],
+      "parameters": {
+        "content": "🧮 นับว่ารอบนี้ส่งข้อมูลไปกี่แถว ใช้เวลาเท่าไร",
+        "width": 210,
+        "height": 100,
+        "color": 5
+      }
+    },
+    {
+      "id": "16b2da01-b15b-676e-f355-bd8a8a958192",
+      "name": "Note: Complete Sync",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        5050,
+        250
+      ],
+      "parameters": {
+        "content": "✅ บอกเว็บว่าดึงข้อมูลครบแล้ว → เว็บจะเทียบกับค่าเฉลี่ย 7/14/30 วัน และแจ้งในแชทถ้ามีเรื่องผิดปกติ",
+        "width": 210,
+        "height": 100,
         "color": 5
       }
     }

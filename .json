@@ -1,0 +1,77 @@
+{
+  "compare": {
+    "windows": [
+      7,
+      14,
+      30
+    ],
+    "alert_window": 7,
+    "notify": "every",
+    "min_cost": 100,
+    "cost_up_pct": 50,
+    "cost_down_pct": 50,
+    "conv_drop_pct": 50,
+    "cpa_up_pct": 40,
+    "ctr_down_pct": 30,
+    "min_baseline_conv": 1,
+    "min_impressions": 200
+  },
+  "kpi": {
+    "ctr_min": 0.03,
+    "cpa_warn_ratio": 1.3,
+    "budget_lost_is_max": 0.1,
+    "rank_lost_is_max": 0.2,
+    "wasted_min_clicks": 10,
+    "wasted_min_cost": 300
+  },
+  "goal": {
+    "target_cpa": 0,
+    "target_roas": 0,
+    "business_context": ""
+  },
+  "rules": [
+    {
+      "id": "budget_lost",
+      "label": "เสีย impression share เพราะงบเกินเกณฑ์",
+      "enabled": true
+    },
+    {
+      "id": "cpa_over_target",
+      "label": "CPA สูงกว่าเป้า (ต้องตั้ง goal.target_cpa)",
+      "enabled": true
+    },
+    {
+      "id": "keyword_no_conv",
+      "label": "คีย์เวิร์ดใช้เงินแต่ไม่มี conversion",
+      "enabled": true
+    },
+    {
+      "id": "wasted_search_terms",
+      "label": "คำค้นหาใช้เงินแต่ไม่มี conversion",
+      "enabled": true
+    },
+    {
+      "id": "low_ctr",
+      "label": "CTR ต่ำกว่าเกณฑ์",
+      "enabled": true
+    }
+  ],
+  "policy": {
+    "allowed_types": [
+      "add_negative_keywords",
+      "pause_keyword",
+      "enable_keyword",
+      "pause_ad_group",
+      "enable_ad_group",
+      "pause_ad",
+      "pause_campaign",
+      "set_campaign_budget",
+      "set_keyword_bid"
+    ],
+    "allow_meta": true,
+    "allow_tiktok": true,
+    "max_change_pct": 30,
+    "proposal_expiry_hours": 24,
+    "self_approve": true
+  }
+}

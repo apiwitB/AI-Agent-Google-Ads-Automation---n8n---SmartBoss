@@ -90,7 +90,7 @@ ingress:
 | `kill_switch` | **เริ่ม `true`** ปิดเป็น `false` ตอนพร้อมยิงจริง |
 | `enable_*` | เปิดเฉพาะงานที่ทดสอบอยู่ |
 
-> ⚠️ **896-928-8097 (baanpoolvilla.com) เป็นบัญชีจริง** ห้ามใส่ใน `customer_id` / `allowed_customer_ids` จนกว่าจะได้รับอนุญาต (กฎเหล็กข้อ 9) ช่วงทดสอบให้สร้าง test account ตามข้อ 8 ของรุ่นพี่
+> ⚠️ **123-456-7890 (baanpoolvilla.com) เป็นบัญชีจริง** ห้ามใส่ใน `customer_id` / `allowed_customer_ids` จนกว่าจะได้รับอนุญาต (กฎเหล็กข้อ 9) ช่วงทดสอบให้สร้าง test account ตามข้อ 8 ของรุ่นพี่
 
 ## 6. ฝั่ง Smartboss
 

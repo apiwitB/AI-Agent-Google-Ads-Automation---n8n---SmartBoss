@@ -45,9 +45,13 @@
    - `SMARTBOSS_WEBHOOK_SECRET=<ค่าเดียวกับใน Render>`
    - `NODE_FUNCTION_ALLOW_BUILTIN=crypto` (W4 ใช้ตรวจลายเซ็น)
 2. Credential **Smartboss Ads API** (Header Auth): Name `Authorization` · Value `Bearer <token จากข้อ 2.6>`
+   - **Google** (ต้องสร้างใหม่ใน n8n ตัวนี้ credential ไม่ย้ายตามไฟล์ workflow): ชนิด **Google Service Account API** ตั้งชื่อ `Google Service Account account` → ใส่ Service Account Email + Private Key ของ service account ที่ได้รับสิทธิ์ในบัญชี Google Ads → **เปิด "Set up for use in HTTP Request node"** และใส่ Scope `https://www.googleapis.com/auth/adwords`
+   - **OpenAI** ตั้งชื่อ `OpenAI account`
+   - ตั้งชื่อตามนี้แล้ว import ไฟล์จะผูกให้เอง ถ้าชื่อไม่ตรงต้องเลือก credential เองที่ทุก node ของ Google (10 node: `Fetch *`, `Validate With Google`, `Read Current Value`, `Mutate Google Ads`, `Read Back Value`) · ถ้าไม่ผูกจะได้ error `Request is missing required authentication credential`
 3. ใน workflow ตั้ง `smartboss_base_url` = URL ของ Render **ไม่มี / ท้าย** เช่น `https://smartboss-ads-web.onrender.com`
    - ไฟล์รวม: **Sync Config**, **AI Config**, **Execute Config** · W5: **Workflow Config**
-   - หรือแก้ใน `workflows-2.1/build.js` (ค้น `smartboss-web:8080`) แล้ว `node workflows-2.1/build.js` และ import ใหม่
+   - หรือสร้างไฟล์ใหม่ที่ใส่ URL ไว้แล้ว แล้ว import ทับ: `$env:SMARTBOSS_BASE_URL = "https://smartboss-ads-web.onrender.com"; node workflows-2.1/build.js` (ไม่ตั้ง = `http://smartboss-web:8080` ใช้ได้เฉพาะ n8n ในเครื่องเดียวกับ Docker ของเว็บ)
+   - ถ้าได้ error `getaddrinfo ENOTFOUND smartboss-web` แปลว่ายังใช้ค่าเริ่มต้นอยู่
 4. **Publish** workflow ที่มี W4 (webhook `smartboss-ads-2-1`) เพราะเว็บเรียก production URL `https://n8n.poolvillapattayaparty.com/webhook/smartboss-ads-2-1`
 5. ตั้ง W5 เป็น Error Workflow ของไฟล์รวม
 6. ทดสอบ: กด `Manual Run (Sync)` → หน้าเว็บบน Render ต้องมีข้อมูลและโพสต์ผลเปรียบเทียบเข้าแชท → หน้า Log ของเว็บต้องเห็น request จาก n8n ได้ 200
@@ -118,7 +122,7 @@ docker run --rm -v "${PWD}:/w" postgres:17-alpine psql "<External Database URL �
 - ปุ่มอนุมัติ → n8n: ลงลายเซ็น HMAC-SHA256 ด้วย `SMARTBOSS_WEBHOOK_SECRET` และ W4 ตรวจก่อนทำงาน
 - ฐานข้อมูล: ไม่เปิดให้ต่อจากนอก Render
 - **ข้อควรระวัง n8n:** URL `https://n8n.poolvillapattayaparty.com/home/workflows` แปลว่าหน้า editor ของ n8n เปิดออกเน็ตด้วย ซึ่งต่างจากแผนใน CLAUDE.md (เปิดแค่ `/webhook/` ผ่าน Cloudflare Tunnel) ควรกันหน้า editor ไว้ (เช่น Cloudflare Access) และเปิด 2FA ของบัญชี n8n
-- โหมดจำลอง (`google_write_mode = simulate`) ยังเป็นค่าเริ่มต้น และบัญชี 896-928-8097 เป็นบัญชีจริง (กฎเหล็กข้อ 9)
+- โหมดจำลอง (`google_write_mode = simulate`) ยังเป็นค่าเริ่มต้น และบัญชีที่ใช้เป็นบัญชีจริง (กฎเหล็กข้อ 9)
 
 ## 8. แก้ปัญหา
 

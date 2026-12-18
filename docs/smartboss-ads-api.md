@@ -54,14 +54,14 @@ POST/api/agent/ads/heartbeat
 POST/api/agent/ads/accountsGET = รายชื่อบัญชี
 
 ```
-{ "accounts": [{ "customer_id": "896-928-8097", "name": "baanpoolvilla.com", "currency_code": "THB", "time_zone": "Asia/Bangkok" }] }
+{ "accounts": [{ "customer_id": "123-456-7890", "name": "baanpoolvilla.com", "currency_code": "THB", "time_zone": "Asia/Bangkok" }] }
 ```
 
 POST/api/agent/ads/ingest/campaigns
 
 ```
 {
-  "customer_id": "8969288097",
+  "customer_id": "1234567890",
   "rows": [{
     "campaign_id": "2214", "name": "Pattaya Pool Villa", "status": "ENABLED", "channel_type": "SEARCH",
     "daily_budget_micros": 1500000000, "date": "2026-11-16",
@@ -101,7 +101,7 @@ POST/api/agent/ads/ingest/complete
 จบรอบ · `status`: success | retried | failed (+ error) · สำเร็จแล้ว "ข้อมูลล่าสุดจาก n8n" บนทุกหน้าเปลี่ยน
 
 ```
-{ "customer_id": "8969288097", "from": "2026-10-18", "to": "2026-11-16", "status": "success", "rows_upserted": 28059, "duration_ms": 16236 }
+{ "customer_id": "1234567890", "from": "2026-10-18", "to": "2026-11-16", "status": "success", "rows_upserted": 28059, "duration_ms": 16236 }
 ```
 
 ## 3. ข้อมูลให้ AI อ่าน
@@ -140,7 +140,7 @@ POST/api/agent/ads/summaries
 
 ```
 {
-  "customer_id": "8969288097", "period_from": "2026-11-10", "period_to": "2026-11-16",
+  "customer_id": "1234567890", "period_from": "2026-11-10", "period_to": "2026-11-16",
   "title": "สรุป 7 วัน", "body": "ข้อความยาวได้ ขึ้นบรรทัดใหม่ได้",
   "highlights": [{ "label": "CPA", "value": "฿58", "tone": "good" }],
   "notify": true,
@@ -170,7 +170,7 @@ POST/api/agent/ads/proposals
 
 ```
 {
-  "customer_id": "8969288097",
+  "customer_id": "1234567890",
   "type": "set_campaign_budget",
   "campaign_id": "2214", "campaign_name": "Pattaya Pool Villa",
   "before": { "amount": 1500 },

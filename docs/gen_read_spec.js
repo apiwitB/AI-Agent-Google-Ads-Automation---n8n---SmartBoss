@@ -308,7 +308,7 @@ const spec = {
     description: [
       `ผลจาก workflow **Smartboss Ads - Connection Test (read-only)** ดึงเมื่อ 2026-12-11 ช่วงวันที่ \`${RANGE}\` บัญชี \`${customer}\``,
       '',
-      customer === '8969288097' ? '> ⚠️ บัญชี 896-928-8097 เป็น**บัญชีจริง** (CLAUDE.md) การดึงครั้งนี้อ่านอย่างเดียว ไม่มีการแก้ค่า' : '',
+      customer === '1234567890' ? '> ⚠️ บัญชี 123-456-7890 เป็น**บัญชีจริง** (CLAUDE.md) การดึงครั้งนี้อ่านอย่างเดียว ไม่มีการแก้ค่า' : '',
       '',
       '- ทุก operation คือ `POST https://googleads.googleapis.com/v26/customers/{customerId}/googleAds:search` ต่างกันแค่ GAQL',
       '- credential ใน n8n: **Google Service Account API** (scope `https://www.googleapis.com/auth/adwords`)',

@@ -38,7 +38,7 @@
 
 ## Workflow n8n (โฟลเดอร์ `workflows/`)
 
-แบบ v8: 1 workflow = 1 งาน = 1 trigger ไม่มี router และไม่มี workflow ที่เรียกตัวเอง สร้างด้วย `node workflows-2.1/build.js` (ห้ามแก้ JSON ตรงๆ ให้แก้ `build.js`, `code/`, `prompts/` แล้ว build ใหม่)
+แบบ v8: 1 workflow = 1 งาน = 1 trigger ไม่มี router และไม่มี workflow ที่เรียกตัวเอง สร้างด้วย `node workflows-2.1/build.js` (ห้ามแก้ JSON ตรงๆ ให้แก้ `build.js`, `code/`, `prompts/` แล้ว build ใหม่) · **ทุก node มี sticky note คำอธิบายภาษาคนวางข้างๆ บนผัง** (สีตามกุญแจ: เขียว=ตั้งค่า น้ำเงิน=ดึงข้อมูล ม่วง=AI แดง=แก้ Google ส้ม=แจ้งข้อผิดพลาด) แก้ข้อความที่ `code/node-notes.js` (เพิ่ม node ใหม่ต้องเพิ่มคำอธิบาย ไม่งั้น build ไม่ผ่าน)
 
 | ไฟล์ | workflow | trigger | AI | เขียน Google Ads |
 | --- | --- | --- | --- | --- |
@@ -54,7 +54,7 @@
   - คะแนน = คะแนน Reviewer − 30 (คลิก < `min_clicks`) − 20 (เปลี่ยน > 20%) → **≥ 80 การ์ด ⭐ แนะนำ** · 50–79 การ์ดปกติ · < 50 ไม่ส่ง (อยู่ในบทสรุป) · **ทุกการ์ดต้องกดอนุมัติ** ไม่มีการปรับเอง
   - ข้อมูลที่ AI ได้: ยอดรวม 30 วันต่อแคมเปญ/คีย์เวิร์ด/คำค้น + ค่าเฉลี่ยต่อวัน 7 วันล่าสุดต่อแคมเปญ (`last_7d_avg_per_day`) + ทั้งบัญชีเทียบ 30 วันก่อนหน้า + วันล่าสุดเทียบค่าเฉลี่ย 7/14/30 วัน
   - ข้อเสนอแต่ละข้อมี **แผน** (`plan_th`), **เหตุผล** (`reason_th`), **อ้างอิง** (`references`: AI เลือกแค่แหล่ง เช่น `campaign.cpa`, `account.cpa` แล้วโค้ดเติมค่าจริงจากข้อมูล รายการแหล่งอยู่ที่ `REF_SOURCES` ใน `code/w3-proposals.js`) และ **สิ่งที่ต้องติดตาม** (`follow_up_th`) · การ์ดในเว็บ/แชทแสดงครบทั้ง 4 ส่วน · ตัวเลขในข้อความต้องอยู่ในข้อมูลของแคมเปญนั้น ทั้งบัญชี หรือแนวโน้ม
-  - ชนิดที่ AI เสนอได้ (ทุกระดับ): แคมเปญ `set_campaign_budget`, `pause_campaign` · กลุ่มโฆษณา `pause_ad_group` · คีย์เวิร์ด `pause_keyword`, `add_negative_keywords` · โฆษณา `pause_ad` · โค้ดกันหยุดจนไม่เหลือ (แคมเปญสุดท้าย / กลุ่มสุดท้ายในแคมเปญ / โฆษณาชิ้นสุดท้ายในกลุ่ม) และหยุดแคมเปญติดความเสี่ยงสูง หัก 20 คะแนน · W1 ดึงข้อมูลโฆษณา (`ad_group_ad` → `/ingest/ads`) ด้วย · โมเดล `gpt-6.1-sol` · prompt ใน `prompts/`
+  - ชนิดที่ AI เสนอได้: แคมเปญ `set_campaign_budget` · กลุ่มโฆษณา `pause_ad_group` · คีย์เวิร์ด `pause_keyword`, `add_negative_keywords`, **`add_keywords`** (คำค้นที่ได้ลูกค้าดี → คีย์เวิร์ด PHRASE), **`set_keyword_bid`** (เฉพาะ Manual CPC) · โฆษณา `pause_ad` · `pause_campaign` ปิดไว้ (ตกลง 2026-12-18) · โค้ดกันหยุดจนไม่เหลือ · W1 ดึงข้อมูลโฆษณาและ bid คีย์เวิร์ดด้วย · โมเดล `gpt-6.1-sol` · prompt ใน `prompts/`
 - **W4 Execute**: ตรวจลายเซ็น HMAC → `kill_switch` → `/claim` → อ่านค่าจริง → เทียบ before (ไม่ตรง = stale) → **Mutate Google Ads** → อ่านกลับ → `/result` (เก็บคำสั่งที่ยิงไว้ด้วย) · โค้ดส่วนนี้คัดจาก v7 ที่ทดสอบแล้ว
   - `execute_mode = validate_only` (ค่าเริ่มต้น) Google แค่ตรวจ ไม่แก้จริง · `live` แก้จริงเฉพาะบัญชีใน `allowed_customer_ids`
 - **W5 Error**: W1 ล้ม → `/ingest/complete` status failed (เว็บโพสต์ ⚠️ เอง) · W3/W4 ล้ม → โพสต์ข้อความเข้าแชท
@@ -86,8 +86,8 @@
 1. n8n → Workflows → Import from File ทีละไฟล์ (w5 ก่อน)
 2. ผูก credential:
    - **Smartboss Ads API** (Header Auth: `Authorization` = `Bearer <token จากหน้าตั้งค่าเว็บ 2.1>`) ทุก node ที่เรียกเว็บ
-   - **Google** (`googleApi` แบบเดียวกับ Step 1) ที่ node `Fetch *`, `Validate With Google`, `Read Current Value`, `Mutate Google Ads`, `Read Back Value`
-   - **OpenAI** ที่ `OpenAI Model (Analyst / Optimizer / Reviewer)` ใน W3
+   - **Google**: ชนิด Google Service Account API ชื่อ `Google Service Account account` (เปิด "Set up for use in HTTP Request node" + scope `https://www.googleapis.com/auth/adwords`) · ชื่อตรงแล้ว import จะผูกให้ทั้ง 10 node เอง ไม่ตรงต้องเลือกเองที่ `Fetch *`, `Validate With Google`, `Read Current Value`, `Mutate Google Ads`, `Read Back Value`
+   - **OpenAI** ชื่อ `OpenAI account` ที่ `OpenAI Model (Analyst / Optimizer / Reviewer)`
 3. ใส่ `customer_id` (+ `login_customer_id` ถ้าผ่าน MCC) ใน `Workflow Config` ของ W1 และ W3 · ช่วงเดโมใช้ **test account** เท่านั้น
 4. ตั้ง **W5** เป็น Error Workflow ใน Settings ของ W1, W3, W4
 5. เว็บ 2.1 ตั้ง Webhook URL เป็น `http://n8n:5678/webhook/smartboss-ads-2-1` แล้ว (ถ้า W4 ยังไม่ publish ให้ใช้ `/webhook-test/...` ชั่วคราว)

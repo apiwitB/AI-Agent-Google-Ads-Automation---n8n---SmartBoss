@@ -385,3 +385,47 @@ svg.chart .avg { stroke-width: 2; stroke-dasharray: 6 4; vector-effect: non-scal
 tfoot th, tfoot td { font-weight: 700; border-block-start: 2px solid var(--line); background: var(--surface-2); }
 .lvl { font-size: 11.5px; font-weight: 600; padding: 1px 8px; border-radius: 6px; color: var(--brand); background: color-mix(in srgb, var(--brand) 12%, transparent); }
 .verify td .up, .verify td .down { white-space: nowrap; }
+.prop-card .kw.add li { background: var(--good-bg); color: var(--good); }
+
+/* ---------- ภาพรวม + แนวโน้ม ---------- */
+.ov-status { display: flex; flex-wrap: wrap; gap: 6px 16px; font-size: 13px; color: var(--muted); margin: 0 0 12px; }
+.ov-kpis { grid-template-columns: repeat(auto-fit, minmax(min(100%, 190px), 1fr)); margin-block-end: 16px; }
+.ov-two { display: grid; gap: 16px; grid-template-columns: repeat(auto-fit, minmax(min(100%, 420px), 1fr)); align-items: start; }
+.ov-two > .panel { margin: 0 0 16px; }
+.ov-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
+.ov-list li { line-height: 1.55; }
+.ov-list a { text-decoration: none; font-weight: 600; }
+.ov-list a:hover { text-decoration: underline; }
+.ov-ai { white-space: pre-wrap; line-height: 1.65; max-block-size: 18em; overflow: auto; }
+.trend-grid { display: grid; gap: 12px; grid-template-columns: repeat(auto-fit, minmax(min(100%, 260px), 1fr)); }
+.trend-card { border: 1px solid var(--line); border-radius: var(--radius); padding: 12px 14px; background: var(--surface); }
+.trend-card header { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; flex-wrap: wrap; }
+.trend-card h3 { font-size: 14px; margin: 0; }
+.trend-num { margin: 6px 0 8px; } .trend-num b { font-size: 22px; }
+.trend-word { font-size: 13px; font-weight: 700; white-space: nowrap; }
+.trend-word.up { color: var(--good); } .trend-word.down { color: var(--bad); } .trend-word.flat { color: var(--muted); }
+.tr-svg { inline-size: 100%; block-size: 150px; display: block; }
+.tr-bar { fill: color-mix(in srgb, var(--chart-cost) 85%, transparent); }
+.tr-dot { fill: color-mix(in srgb, var(--chart-cost) 55%, transparent); }
+.tr-avg { fill: none; stroke: var(--brand); stroke-width: 2.5; vector-effect: non-scaling-stroke; stroke-linejoin: round; }
+.tr-goal { stroke: var(--good); stroke-width: 1.5; stroke-dasharray: 6 4; vector-effect: non-scaling-stroke; }
+.trend-panel > h2 { display: inline-block; margin-inline-end: 12px; }
+.trend-panel > .trend-seg { vertical-align: middle; margin-block-end: 6px; }
+.tr-bar.prev { fill: color-mix(in srgb, var(--muted) 28%, transparent); }
+.tr-split { stroke: var(--line); stroke-width: 1; stroke-dasharray: 3 3; vector-effect: non-scaling-stroke; }
+.ad-copy { min-inline-size: 16em; max-inline-size: 34em; }
+.ad-copy > summary { cursor: pointer; font-weight: 600; }
+.ad-copy > summary::marker { color: var(--brand); }
+.ad-copy[open] > summary { margin-block-end: 6px; }
+.ad-copy .lbl { margin: 8px 0 2px; font-size: 12px; }
+.ad-lines { margin: 0; padding-inline-start: 1.6em; font-weight: 400; white-space: normal; line-height: 1.5; }
+.ad-lines.desc li + li { margin-block-start: 4px; }
+/* กล่องตัวเลขเวลาชี้กราฟ */
+.hover-chart { position: relative; cursor: crosshair; border-radius: 6px; touch-action: pan-y; }
+.hover-chart:focus-visible { outline: 2px solid var(--brand); outline-offset: 3px; }
+.hc-line { position: absolute; inset-block: 0 20px; background: color-mix(in srgb, var(--brand) 14%, transparent); border-inline: 1px solid color-mix(in srgb, var(--brand) 50%, transparent); pointer-events: none; }
+.hc-tip { position: absolute; inset-block-start: 4px; z-index: 3; min-inline-size: 170px; padding: 8px 10px; border-radius: 8px; background: var(--surface); border: 1px solid var(--line); box-shadow: 0 6px 20px rgb(0 0 0 / .35); font-size: 12.5px; pointer-events: none; white-space: nowrap; }
+.hc-tip p { margin: 0; }
+.hc-t { font-weight: 700; margin-block-end: 4px !important; }
+.hc-r { display: flex; justify-content: space-between; gap: 14px; line-height: 1.6; }
+.hc-r.muted { color: var(--muted); }

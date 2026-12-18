@@ -76,7 +76,7 @@
 | 6 | ทดสอบ end-to-end กับ test account: ดึงข้อมูล → AI เสนอ → กดอนุมัติในกลุ่ม → ค่าใน Google เปลี่ยน → บอทตอบผล | เรา + SmartBoss | ข้อ 1–5 |
 | 7 | ติดตั้ง n8n บนเครื่อง Windows ของบริษัท + Cloudflare Tunnel เฉพาะ `/webhook/` แล้วเลิกใช้ ngrok และเครื่องเดโม (ngrok ใช้ชั่วคราวช่วงพัฒนาเพื่อต่อ n8n MCP เท่านั้น) | เรา | เครื่อง + โดเมน Cloudflare · ขั้นตอนใน `docs/production-setup-checklist.md` |
 
-**ข้อควรรู้:** บัญชี 896-928-8097 (baanpoolvilla.com) เป็นบัญชีจริง เดิมเราตั้งเลขนี้ไว้ใน `Workflow Config` โดยเข้าใจว่าเป็น test account วันที่ 20 พ.ย. ลบออกแล้ว ตอนนี้ `allowed_customer_ids` ว่าง = node `Account Allowed?` บล็อกทุกใบ ไม่ยิง Google Ads
+**ข้อควรรู้:** บัญชี 123-456-7890 (baanpoolvilla.com) เป็นบัญชีจริง เดิมเราตั้งเลขนี้ไว้ใน `Workflow Config` โดยเข้าใจว่าเป็น test account วันที่ 20 พ.ย. ลบออกแล้ว ตอนนี้ `allowed_customer_ids` ว่าง = node `Account Allowed?` บล็อกทุกใบ ไม่ยิง Google Ads
 
 ## แก้แล้วตามเอกสาร (20 พ.ย. 2569)
 

@@ -14,14 +14,23 @@ const ROOT = path.join(HERE, '..');
 const OUT_DIR = path.join(HERE, 'workflows');
 const AI_MODEL = 'gpt-6.1-sol'; // ห้ามตั้ง temperature: รุ่นนี้รับแค่ค่าเริ่มต้น
 const WEBHOOK_PATH = 'smartboss-ads-2-1';
+// URL ของเว็บที่ n8n เรียก: ค่าเริ่มต้นใช้ได้เฉพาะ n8n ในเครื่องที่อยู่ Docker network เดียวกัน
+// n8n ที่ออกเน็ต (เช่น n8n.poolvillapattayaparty.com) ต้องใช้ URL จริงของเว็บ เช่น Render:
+//   $env:SMARTBOSS_BASE_URL = 'https://smartboss-ads-web.onrender.com'; node workflows-2.1/build.js
+const BASE_URL = String(process.env.SMARTBOSS_BASE_URL || 'http://smartboss-web:8080').replace(/\/+$/, '');
+if (!/^https?:\/\/[^/\s]+$/.test(BASE_URL)) throw new Error('SMARTBOSS_BASE_URL ต้องเป็น http(s)://โดเมน ไม่มี path เช่น https://smartboss-ads-web.onrender.com');
 const v7 = JSON.parse(fs.readFileSync(path.join(ROOT, 'workflows', 'smartboss-ads-agent-v7.json'), 'utf8'));
 const fromV7 = name => { const n = v7.nodes.find(x => x.name === name); if (!n) throw new Error('v7 ไม่มี node ' + name); return JSON.parse(JSON.stringify(n.parameters)); };
 const moduleCode = file => fs.readFileSync(path.join(HERE, 'code', file), 'utf8').replace(/^if \(typeof module[^\n]*\n?/m, '');
+const NODE_NOTES = require('./code/node-notes.js'); // คำอธิบายภาษาคนของทุก node
 const prompt = file => fs.readFileSync(path.join(HERE, 'prompts', file), 'utf8').trim();
 
 const CFG = "$('Workflow Config').first().json";
 const SB = { authentication: 'genericCredentialType', genericAuthType: 'httpHeaderAuth' };
 const SB_CRED = { credentials: { httpHeaderAuth: { name: 'Smartboss Ads API' } } };
+// อ้าง credential ด้วยชื่อ: ถ้า n8n มี credential ชื่อนี้ (ชนิดตรงกัน) จะผูกให้ตอน import ไม่งั้นต้องเลือกเองทุก node
+// ไม่ผูก = n8n ยิงไป Google โดยไม่มี token → 'Request is missing required authentication credential'
+const GOOGLE_CRED_NAME = 'Google Service Account account', OPENAI_CRED_NAME = 'OpenAI account';
 const IF = (id, left, op = 'true') => ({ conditions: { options: { caseSensitive: true, leftValue: '', typeValidation: 'loose', version: 2 }, conditions: [{ id, leftValue: left, rightValue: true, operator: { type: 'boolean', operation: op, singleValue: true } }], combinator: 'and' }, options: {} });
 const config = list => ({ assignments: { assignments: list.map(([name, value, type], i) => ({ id: 'cfg' + i, name, value, type })) }, includeOtherFields: true, options: {} });
 const ADS_HEADERS = `={{ JSON.stringify(${CFG}.login_customer_id ? { 'login-customer-id': String(${CFG}.login_customer_id).replace(/-/g, '') } : {}) }}`;
@@ -31,7 +40,11 @@ function workflow(seed, name) {
   const id = n => crypto.createHash('md5').update(seed + ':' + n).digest('hex').replace(/^(.{8})(.{4})(.{4})(.{4})(.{12}).*/, '$1-$2-$3-$4-$5');
   const W = {
     id,
-    node(n, type, typeVersion, position, parameters, extra = {}) { nodes.push({ id: id(n), name: n, type, typeVersion, position, parameters, ...extra }); return n; },
+    node(n, type, typeVersion, position, parameters, extra = {}) {
+      if (!extra.credentials && parameters && parameters.nodeCredentialType === 'googleApi') extra = { ...extra, credentials: { googleApi: { name: GOOGLE_CRED_NAME } } };
+      if (!extra.credentials && type === '@n8n/n8n-nodes-langchain.lmChatOpenAi') extra = { ...extra, credentials: { openAiApi: { name: OPENAI_CRED_NAME } } };
+      nodes.push({ id: id(n), name: n, type, typeVersion, position, parameters, ...extra }); return n;
+    },
     link(from, to, output = 0, type = 'main') {
       const c = connections[from] = connections[from] || {};
       c[type] = c[type] || [];
@@ -44,6 +57,39 @@ function workflow(seed, name) {
       return W.node(n, 'n8n-nodes-base.httpRequest', 4.4, pos, { method, url: `={{ ${CFG}.smartboss_base_url }}/api/agent/ads/${urlPath}`, ...SB, ...(body ? { sendBody: true, specifyBody: 'json', jsonBody: body } : {}), options: {} }, { ...SB_CRED, ...extra });
     },
     done(file) {
+      // คำอธิบายภาษาคนของทุก node: วางเป็น sticky note ใต้ node บนผัง (ตามสีกุญแจ: เขียว=ตั้งค่า น้ำเงิน=ดึงข้อมูล ม่วง=AI แดง=แก้ Google ส้ม=แจ้งข้อผิดพลาด)
+      // คำอธิบายเทคนิคเดิมของ node (ถ้ามี) ยังอยู่ในช่อง Notes ของ node เหมือนเดิม
+      const wk = seed.replace(/^wf21-/, '');
+      const missing = [];
+      const ZONE_COLOR = { w1: 5, w3: 6, w4: 3, w5: 2 };
+      const noteFor = n => {
+        if (/Config$/.test(n.name)) return 4;
+        if (/AI|OpenAI|Analyst|Optimizer|Reviewer|Schema|Model/.test(n.name)) return 6;
+        return ZONE_COLOR[wk] || 5;
+      };
+      const stickies = [];
+      // หาที่วาง sticky ที่ไม่ทับ node หรือ sticky อื่น: ลองใต้ → บน → ขวา → ซ้าย (ไม่นับ sticky พื้นหลังโซน)
+      const hits = (x, y, w, h, a) => a.x < x + w && x < a.x + a.w && a.y < y + h && y < a.y + a.h;
+      const spotFor = (node, all, placed) => {
+        const obstacles = [...all.filter(m => !m.type.includes('stickyNote')), ...all.filter(m => m.type.includes('stickyNote') && m.name.startsWith('Note ') && !m.name.startsWith('Note: ')).map(m => ({ position: m.position, parameters: m.parameters }))]
+          .map(m => ({ x: m.position[0], y: m.position[1], w: m.type?.includes('stickyNote') ? m.parameters.width : 180, h: m.type?.includes('stickyNote') ? m.parameters.height : 100 }));
+        for (const p of placed) obstacles.push({ x: p.position[0], y: p.position[1], w: p.parameters.width, h: p.parameters.height });
+        const cand = [[0, 130], [0, -120], [220, 0], [-220, 0], [220, 130], [-220, 130], [220, -120], [-220, -120], [0, 250], [0, -240], [440, 0], [-440, 0]];
+        for (const [dx, dy] of cand) {
+          const x = node.position[0] - 10 + dx, y = node.position[1] + dy;
+          if (!obstacles.some(o => hits(x, y, 210, 100, o))) return [x, y];
+        }
+        return [node.position[0] - 10, node.position[1] + 130];
+      };
+      for (const n of nodes) {
+        if (n.type.includes('stickyNote')) continue;
+        const plain = NODE_NOTES[wk + ':' + n.name] || NODE_NOTES[n.name];
+        if (!plain) { missing.push(n.name); continue; }
+        stickies.push({ id: id('note:' + n.name), name: 'Note: ' + n.name, type: 'n8n-nodes-base.stickyNote', typeVersion: 1,
+          position: spotFor(n, nodes, stickies), parameters: { content: plain, width: 210, height: 100, color: noteFor(n) } });
+      }
+      nodes.push(...stickies);
+      if (missing.length) throw new Error(name + ': node ยังไม่มีคำอธิบายใน code/node-notes.js → ' + missing.join(', '));
       const wf = { name, nodes, connections, active: false, settings: { executionOrder: 'v1', timezone: 'Asia/Bangkok' }, pinData: {}, meta: { templateCredsSetupCompleted: false }, tags: [] };
       fs.writeFileSync(path.join(OUT_DIR, file), JSON.stringify(wf, null, 2) + '\n');
       return wf;
@@ -64,11 +110,13 @@ const built = {};
   W.node('Manual Run', 'n8n-nodes-base.manualTrigger', 1, [0, 200], {});
   W.node('Daily 06:00', 'n8n-nodes-base.scheduleTrigger', 1.2, [0, 400], { rule: { interval: [{ triggerAtHour: 6 }] } });
   W.node('Workflow Config', 'n8n-nodes-base.set', 3.4, [220, 300], config([
-    ['smartboss_base_url', 'http://smartboss-web:8080', 'string'],
+    ['smartboss_base_url', BASE_URL, 'string'],
     ['customer_id', '', 'string'],
     ['login_customer_id', '', 'string'],
     ['ads_api_version', 'v26', 'string'],
     ['sync_days', 35, 'number'],
+    // ยอดรายวันระดับแคมเปญดึงย้อนยาวกว่า (เบามาก ~3 แถวต่อวัน) ให้กราฟแนวโน้มดูไตรมาสเทียบไตรมาสก่อนได้
+    ['history_days', 180, 'number'],
     ['enable_sync', true, 'boolean']
   ]));
   W.node('Run Context', 'n8n-nodes-base.code', 2, [440, 300], { jsCode: `// ช่วงวันที่ (เวลาไทย นับถึงเมื่อวาน) · หน้าเปรียบเทียบต้องมีข้อมูลย้อนหลังอย่างน้อย 31 วัน
@@ -77,7 +125,8 @@ const customer_id = String(cfg.customer_id || '').replace(/-/g, '');
 if (!/^\\d{10}$/.test(customer_id)) throw new Error('ใส่ customer_id 10 หลักใน Workflow Config ก่อน');
 const days = Math.max(31, Number(cfg.sync_days) || 35);
 const today = $now.setZone('Asia/Bangkok').startOf('day');
-return [{ json: { customer_id, login_customer_id: String(cfg.login_customer_id || '').replace(/-/g, ''), sync_from: today.minus({ days }).toFormat('yyyy-MM-dd'), sync_to: today.minus({ days: 1 }).toFormat('yyyy-MM-dd'), started_at: $now.toISO() } }];` });
+const hdays = Math.max(days, Number(cfg.history_days) || 180);
+return [{ json: { customer_id, login_customer_id: String(cfg.login_customer_id || '').replace(/-/g, ''), history_from: today.minus({ days: hdays }).toFormat('yyyy-MM-dd'), sync_from: today.minus({ days }).toFormat('yyyy-MM-dd'), sync_to: today.minus({ days: 1 }).toFormat('yyyy-MM-dd'), started_at: $now.toISO() } }];` });
   W.node('Sync Enabled?', 'n8n-nodes-base.if', 2.2, [660, 300], IF('en', `={{ ${CFG}.enable_sync }}`));
   W.node('Sync Disabled', 'n8n-nodes-base.noOp', 1, [880, 500], {});
   W.link('Manual Run', 'Workflow Config'); W.link('Daily 06:00', 'Workflow Config');
@@ -90,7 +139,7 @@ return [{ json: { customer_id, login_customer_id: String(cfg.login_customer_id |
     authentication: 'predefinedCredentialType', nodeCredentialType: 'googleApi',
     sendHeaders: true, specifyHeaders: 'json', jsonHeaders: `={{ JSON.stringify(${CTX}.login_customer_id ? { 'login-customer-id': ${CTX}.login_customer_id } : {}) }}`,
     sendBody: true, specifyBody: 'json',
-    jsonBody: `={{ JSON.stringify({ query: ${JSON.stringify(query.replace(/\s+/g, ' ').trim())}.replace('{FROM}', ${CTX}.sync_from).replace('{TO}', ${CTX}.sync_to) }) }}`, options: {}
+    jsonBody: `={{ JSON.stringify({ query: ${JSON.stringify(query.replace(/\s+/g, ' ').trim())}.replace('{HFROM}', ${CTX}.history_from).replace('{FROM}', ${CTX}.sync_from).replace('{TO}', ${CTX}.sync_to) }) }}`, options: {}
   }, { alwaysOutputData: true, retryOnFail: true, maxTries: 3, waitBetweenTries: 3000, ...(once ? { executeOnce: true } : {}) });
   const HEAD = `const cid = ${CTX}.customer_id;
 const res = $input.all().flatMap(i => Array.isArray(i.json.results) ? i.json.results : []);
@@ -116,7 +165,7 @@ return [{ json: { accounts: [{ customer_id: String(r.customer.id), name: r.custo
     segments.date, metrics.impressions, metrics.clicks, metrics.cost_micros, metrics.conversions, metrics.conversions_value,
     metrics.search_impression_share, metrics.search_budget_lost_impression_share, metrics.search_rank_lost_impression_share,
     metrics.top_impression_percentage, metrics.absolute_top_impression_percentage
-    FROM campaign WHERE segments.date BETWEEN '{FROM}' AND '{TO}'`, true);
+    FROM campaign WHERE segments.date BETWEEN '{HFROM}' AND '{TO}'`, true);
   mapper('Map Campaign Rows', [1760, Y], `{
     campaign_id: s(r.campaign?.id), name: s(r.campaign?.name), status: s(r.campaign?.status), channel_type: s(r.campaign?.advertisingChannelType),
     primary_status: s(r.campaign?.primaryStatus), bidding_strategy_type: s(r.campaign?.biddingStrategyType),
@@ -138,12 +187,12 @@ return [{ json: { accounts: [{ customer_id: String(r.customer.id), name: r.custo
     top_impr_pct: nn(r.metrics?.topImpressionPercentage), abs_top_impr_pct: nn(r.metrics?.absoluteTopImpressionPercentage)
   }`);
   send('Send Ad Group Rows', [2640, Y], 'ingest/ad-groups');
-  gaql('Fetch Keyword Daily', [2860, Y], `SELECT ad_group_criterion.criterion_id, ad_group_criterion.keyword.text, ad_group_criterion.keyword.match_type, ad_group_criterion.status,
+  gaql('Fetch Keyword Daily', [2860, Y], `SELECT ad_group_criterion.criterion_id, ad_group_criterion.keyword.text, ad_group_criterion.keyword.match_type, ad_group_criterion.status, ad_group_criterion.effective_cpc_bid_micros,
     ad_group.id, campaign.id, segments.date, metrics.impressions, metrics.clicks, metrics.cost_micros, metrics.conversions, metrics.conversions_value
     FROM keyword_view WHERE segments.date BETWEEN '{FROM}' AND '{TO}' AND metrics.impressions > 0`, true);
   mapper('Map Keyword Rows', [3080, Y], `{
     criterion_id: s(r.adGroupCriterion?.criterionId), ad_group_id: s(r.adGroup?.id), campaign_id: s(r.campaign?.id),
-    text: s(r.adGroupCriterion?.keyword?.text), match_type: s(r.adGroupCriterion?.keyword?.matchType), status: s(r.adGroupCriterion?.status), date: r.segments?.date,
+    text: s(r.adGroupCriterion?.keyword?.text), match_type: s(r.adGroupCriterion?.keyword?.matchType), status: s(r.adGroupCriterion?.status), cpc_bid_micros: nn(r.adGroupCriterion?.effectiveCpcBidMicros), date: r.segments?.date,
     ${M}
   }`);
   send('Send Keyword Rows', [3300, Y], 'ingest/keywords');
@@ -156,13 +205,17 @@ return [{ json: { accounts: [{ customer_id: String(r.customer.id), name: r.custo
   }`);
   send('Send Search Term Rows', [3960, Y], 'ingest/search-terms');
   // โฆษณาแต่ละชิ้น (ระดับ ad) ให้ W3 เสนอหยุดโฆษณาที่ไม่ได้ผลได้ · ชื่อ = หัวข้อ 2 อันแรกของ Responsive Search Ad
-  gaql('Fetch Ad Daily', [4180, Y], `SELECT ad_group_ad.ad.id, ad_group_ad.ad.name, ad_group_ad.ad.type, ad_group_ad.ad.final_urls, ad_group_ad.ad.responsive_search_ad.headlines,
+  gaql('Fetch Ad Daily', [4180, Y], `SELECT ad_group_ad.ad.id, ad_group_ad.ad.name, ad_group_ad.ad.type, ad_group_ad.ad.final_urls, ad_group_ad.ad.responsive_search_ad.headlines, ad_group_ad.ad.responsive_search_ad.descriptions, ad_group_ad.ad_strength,
     ad_group_ad.status, ad_group.id, campaign.id, segments.date,
     metrics.impressions, metrics.clicks, metrics.cost_micros, metrics.conversions, metrics.conversions_value
     FROM ad_group_ad WHERE segments.date BETWEEN '{FROM}' AND '{TO}' AND metrics.impressions > 0`, true);
   mapper('Map Ad Rows', [4400, Y], `{
     ad_id: s(r.adGroupAd?.ad?.id), ad_group_id: s(r.adGroup?.id), campaign_id: s(r.campaign?.id),
     name: s(r.adGroupAd?.ad?.name) || (r.adGroupAd?.ad?.responsiveSearchAd?.headlines || []).slice(0, 2).map(h => h.text).join(' | ') || null,
+    // ข้อความโฆษณาครบทุกอัน (Responsive Search Ad: headline ≤ 15, description ≤ 4) + คะแนนคุณภาพโฆษณาจาก Google · เก็บใน extra
+    headlines: (r.adGroupAd?.ad?.responsiveSearchAd?.headlines || []).map(h => h.text).filter(Boolean),
+    descriptions: (r.adGroupAd?.ad?.responsiveSearchAd?.descriptions || []).map(d => d.text).filter(Boolean),
+    ad_strength: s(r.adGroupAd?.adStrength),
     ad_type: s(r.adGroupAd?.ad?.type), status: s(r.adGroupAd?.status), final_url: s((r.adGroupAd?.ad?.finalUrls || [])[0]), date: r.segments?.date,
     ${M}
   }`);
@@ -178,7 +231,7 @@ return [{ json: { platform: 'google', customer_id: ctx.customer_id, from: ctx.sy
 
   W.sticky('Note Config', [-40, -120], 680, 260, 4, `## ⚙️ ตั้งค่า W1 Sync
 - **customer_id** เลขบัญชี 10 หลัก (ห้ามว่าง) · **login_customer_id** ใส่เมื่อเข้าผ่าน MCC
-- **smartboss_base_url** = \`http://smartboss-web:8080\` (เว็บ workflows 2.1)
+- **smartboss_base_url** = \`${BASE_URL}\` (เว็บ workflows 2.1 · n8n ที่ออกเน็ตต้องเป็น URL จริง เช่น Render)
 - **sync_days** ย้อนหลังที่ดึง (ขั้นต่ำ 31 เพราะหน้าเปรียบเทียบใช้ 30 วัน + วันล่าสุด) · ดึงซ้ำได้ (upsert)
 - **enable_sync** = false เพื่อหยุดงานนี้ (อย่าใช้ปิด node แทน)`);
   W.sticky('Note Sync Row', [860, -120], 4420, 220, 5, `## 🟦 W1 Sync: อ่าน Google Ads อย่างเดียว → เว็บ workflows 2.1 (Postgres) · ไม่มี AI · ไม่มี mutate
@@ -195,7 +248,7 @@ accounts → campaigns → ad-groups → keywords → search-terms → ads (โ�
   const code = moduleCode('w3-proposals.js');
   const HEAD = '// โค้ดสร้างจาก workflows-2.1/code/w3-proposals.js ด้วย workflows-2.1/build.js ห้ามแก้ตรงนี้ ให้แก้ที่ไฟล์ต้นทางแล้ว build ใหม่\n';
   const ANALYST_SCHEMA = { type: 'object', properties: { summary_th: { type: 'string' }, findings: { type: 'array', items: { type: 'object', properties: { issue_th: { type: 'string' }, campaign_id: { type: 'string' }, evidence: { type: 'array', items: { type: 'object', properties: { metric: { type: 'string' }, value: { type: ['number', 'string'] } }, required: ['metric', 'value'] } } }, required: ['issue_th', 'campaign_id', 'evidence'] } } }, required: ['summary_th', 'findings'] };
-  const OPT_SCHEMA = { type: 'object', properties: { proposals: { type: 'array', items: { type: 'object', properties: { type: { type: 'string', enum: require('./code/w3-proposals.js').ALLOWED_TYPES }, campaign_id: { type: 'string' }, ad_group_id: { type: 'string' }, criterion_id: { type: 'string' }, ad_id: { type: 'string' }, keywords: { type: 'array', items: { type: 'string' } }, proposed_amount: { type: 'number' }, plan_th: { type: 'string' }, reason_th: { type: 'string' }, references: { type: 'array', minItems: 1, items: { type: 'object', properties: { source: { type: 'string', enum: Object.keys(require('./code/w3-proposals.js').REF_SOURCES) } }, required: ['source'] } }, follow_up_th: { type: 'string' } }, required: ['type', 'campaign_id', 'plan_th', 'reason_th', 'references'] } } }, required: ['proposals'] };
+  const OPT_SCHEMA = { type: 'object', properties: { proposals: { type: 'array', items: { type: 'object', properties: { type: { type: 'string', enum: require('./code/w3-proposals.js').ALLOWED_TYPES }, campaign_id: { type: 'string' }, ad_group_id: { type: 'string' }, criterion_id: { type: 'string' }, ad_id: { type: 'string' }, keywords: { type: 'array', items: { type: 'string' } }, proposed_amount: { type: 'number' }, proposed_bid: { type: 'number' }, plan_th: { type: 'string' }, reason_th: { type: 'string' }, references: { type: 'array', minItems: 1, items: { type: 'object', properties: { source: { type: 'string', enum: Object.keys(require('./code/w3-proposals.js').REF_SOURCES) } }, required: ['source'] } }, follow_up_th: { type: 'string' } }, required: ['type', 'campaign_id', 'plan_th', 'reason_th', 'references'] } } }, required: ['proposals'] };
   const REVIEW_SCHEMA = { type: 'object', properties: { reviews: { type: 'array', items: { type: 'object', properties: { index: { type: 'integer' }, pass: { type: 'boolean' }, score: { type: 'integer', minimum: 0, maximum: 100 }, comment_th: { type: 'string' } }, required: ['index', 'pass', 'score', 'comment_th'] } } }, required: ['reviews'] };
   const ai = (n, pos, text, schema, label) => {
     W.node(n, '@n8n/n8n-nodes-langchain.chainLlm', 1.9, pos, { promptType: 'define', text, hasOutputParser: true, batching: {} }, { retryOnFail: true, maxTries: 2, waitBetweenTries: 3000 });
@@ -207,7 +260,7 @@ accounts → campaigns → ad-groups → keywords → search-terms → ads (โ�
   W.node('Manual Run', 'n8n-nodes-base.manualTrigger', 1, [0, 200], {});
   W.node('Weekly Monday 08:00', 'n8n-nodes-base.scheduleTrigger', 1.2, [0, 400], { rule: { interval: [{ field: 'weeks', weeksInterval: 1, triggerAtDay: [1], triggerAtHour: 8 }] } });
   W.node('Workflow Config', 'n8n-nodes-base.set', 3.4, [220, Y], config([
-    ['smartboss_base_url', 'http://smartboss-web:8080', 'string'],
+    ['smartboss_base_url', BASE_URL, 'string'],
     ['customer_id', '', 'string'],
     ['login_customer_id', '', 'string'],
     ['ads_api_version', 'v26', 'string'],
@@ -256,7 +309,7 @@ const rev = $input.first().json.output;
 if (!opt || !Array.isArray(opt.proposals) || !rev || !Array.isArray(rev.reviews)) throw new Error('AI Optimizer / Reviewer ตอบไม่ตรง schema (กฎเหล็กข้อ 5: ทิ้งรอบนี้)');
 const failed = opt.proposals.map((p, i) => ({ index: i, proposal: p, review: rev.reviews.find(r => Number(r.index) === i) || null })).filter(x => !x.review || x.review.pass !== true);
 const max = Number(${CFG}.max_revisions ?? 2);
-return [{ json: { round, proposals: opt.proposals, reviews: rev.reviews, failed, revise: failed.length > 0 && round < max } }];` });
+return [{ json: { round, max_revisions: max, proposals: opt.proposals, reviews: rev.reviews, failed, revise: failed.length > 0 && round < max, max_revisions_reached: failed.length > 0 && round >= max } }];` });
   W.node('Revise?', 'n8n-nodes-base.if', 2.2, [2720, Y], IF('rv', '={{ $json.revise }}'));
   W.node('Prepare Revision', 'n8n-nodes-base.code', 2, [2720, Y - 260], { jsCode: `// ส่งข้อที่ Reviewer ไม่ผ่านกลับไปให้ Optimizer แก้ (หรือตัดทิ้ง)
 const c = $input.first().json;
@@ -267,7 +320,8 @@ return [{ json: { ai_input: b.ai_input, findings: b.findings, analyst_summary: b
 const cfg = ${CFG};
 const c = $input.first().json;
 const r = checkProposals($('Build AI Input').first().json, c.proposals, c.reviews, { star_score: cfg.star_score, min_score: cfg.min_score, max_change_pct: cfg.max_change_pct, min_clicks: cfg.min_clicks, max_cards: cfg.max_cards });
-return [{ json: { ...r, rounds: c.round + 1, analyst_summary: $('Build Optimizer Input').first().json.analyst_summary } }];` });
+const reviewer_failed = (c.failed || []).map(f => ({ index: f.index, type: f.proposal?.type || null, campaign_id: f.proposal?.campaign_id || null, comment: f.review ? f.review.comment_th : 'Reviewer ไม่ได้ตรวจข้อนี้' }));
+return [{ json: { ...r, rounds: c.round + 1, max_revisions: c.max_revisions ?? Number(cfg.max_revisions ?? 2), max_revisions_reached: !!c.max_revisions_reached, reviewer_failed, analyst_summary: $('Build Optimizer Input').first().json.analyst_summary } }];` });
   W.chain('Enough Data?', 'AI Analyst', 'Build Optimizer Input', 'AI Optimizer', 'AI Reviewer', 'Collect Review', 'Revise?');
   W.link('Revise?', 'Prepare Revision', 0); W.link('Prepare Revision', 'AI Optimizer');
   W.link('Revise?', 'Check Proposals', 1);
@@ -299,7 +353,7 @@ return { json: { type: card.type, campaign_name: card.campaign_name, target_name
   W.link('Simulate Validate', 'Create Approval Card');
   W.link('Validate With Google', 'Create Approval Card', 0); W.link('Validate With Google', 'Note Google Rejected', 1);
 
-  // สรุป (แถวล่าง)
+  // สรุป + แจ้งเตือนเมื่อแก้ครบ max_revisions แล้วยังไม่ผ่าน (แถวล่าง)
   const S2 = Y + 260;
   W.node('Build Summary', 'n8n-nodes-base.code', 2, [3160, S2], { jsCode: `// บทสรุปรายสัปดาห์: ส่งการ์ดกี่ใบ, ไม่ส่ง (คะแนนต่ำ), ถูกตีกลับ (ผิดกฎ / Google ไม่ผ่าน)
 const r = $input.first().json;
@@ -307,7 +361,11 @@ const ran = n => { try { return $(n).isExecuted ? $(n).all().map(i => i.json) : 
 const created = ran('Create Approval Card').filter(x => x.ok);
 const simulated = ran('Simulate Validate').length;
 const google = ran('Note Google Rejected');
+const unplaced = ($('Build AI Input').first().json.ai_input?.unplaced_terms) || [];
 const line = c => \`• \${c.type} \${c.campaign_name || ''}\${c.target_name ? ' / ' + c.target_name : ''} (คะแนน \${c.score})\`;
+const maxWarn = r.max_revisions_reached
+  ? \`⚠️ แก้ครบ \${r.max_revisions} รอบแล้วยังไม่ผ่าน Reviewer \${(r.reviewer_failed || []).length} ข้อ (หยุดส่งกลับแก้ต่อ)\\n\` + (r.reviewer_failed || []).map(f => \`• \${f.type || '?'} (\${f.campaign_id || '-'}): \${f.comment}\`).join('\\n')
+  : null;
 const body = [
   r.analyst_summary ? 'ภาพรวม: ' + r.analyst_summary : null,
   \`ส่งการ์ดขออนุมัติ \${created.length} ใบ (⭐ \${r.cards.filter(c => c.tier === 'star').length})\`,
@@ -315,14 +373,20 @@ const body = [
   r.discarded.length ? \`ไม่ส่ง (คะแนนต่ำ/เกินจำนวน) \${r.discarded.length} ข้อ\\n\` + r.discarded.map(line).join('\\n') : null,
   r.rejected.length ? \`ตีกลับเพราะผิดกฎ \${r.rejected.length} ข้อ\\n\` + r.rejected.map(x => \`• \${x.type || '?'}: \${x.reason}\`).join('\\n') : null,
   google.length ? \`Google ตรวจคำสั่งไม่ผ่าน \${google.length} ข้อ\\n\` + google.map(g => \`• \${g.type} \${g.campaign_name || ''}: \${g.error}\`).join('\\n') : null,
-  \`AI ทำ \${r.rounds} รอบ (รวมรอบแก้)\`
+  unplaced.length ? \`คำค้นที่ได้ลูกค้าดีแต่ยังไม่มีกลุ่มโฆษณาที่ธีมตรง \${unplaced.length} คำ (ระบบไม่เสนอ ควรพิจารณาสร้างกลุ่มใหม่)\\n\` + unplaced.map(t => \`• \${t.search_term} · ลูกค้า \${t.conversions} ราย · ตกรายละ ฿\${t.cpa}\`).join('\\n') : null,
+  maxWarn,
+  \`AI ทำ \${r.rounds} รอบ (รวมรอบแก้\${r.max_revisions_reached ? ' · ครบเพดานแล้ว' : ''})\`
 ].filter(Boolean).join('\\n\\n');
 const cid = $('Build AI Input').first().json.customer_id;
 const p = $('Get Report').first().json.period || {};
 return [{ json: { customer_id: cid, period_from: p.from, period_to: p.to, title: '🤖 สรุป AI รายสัปดาห์', body, notify: true, highlights: r.cards.map(c => c.reason).slice(0, 5) } }];` });
   W.sb('Post Weekly Summary', [3380, S2], 'POST', 'summaries', '={{ JSON.stringify($json) }}');
+  W.node('Max Revisions Reached?', 'n8n-nodes-base.if', 2.2, [3160, S2 + 240], IF('mr', '={{ !!$json.max_revisions_reached }}'));
+  W.sb('Post Max Revisions Alert', [3380, S2 + 240], 'POST', 'messages', "={{ JSON.stringify({ text: ('⚠️ AI แก้ข้อเสนอครบ ' + $json.max_revisions + ' รอบแล้ว แต่ยังไม่ผ่าน Reviewer ' + ($json.reviewer_failed || []).length + ' ข้อ (หยุดส่งกลับแก้ต่อ)\\n' + ($json.reviewer_failed || []).map(f => '• ' + (f.type || '?') + ' (' + (f.campaign_id || '-') + '): ' + f.comment).join('\\n')).slice(0, 3900) }) }}");
   W.link('Check Proposals', 'Build Summary');
   W.link('Build Summary', 'Post Weekly Summary');
+  W.link('Check Proposals', 'Max Revisions Reached?');
+  W.link('Max Revisions Reached?', 'Post Max Revisions Alert', 0);
 
   W.sticky('Note Config', [-40, -60], 660, 300, 4, `## ⚙️ ตั้งค่า W3 Weekly AI
 - **customer_id** / **login_customer_id** เหมือน W1
@@ -356,7 +420,7 @@ return [{ json: { customer_id: cid, period_from: p.from, period_to: p.to, title:
   W.node('Smartboss Webhook', 'n8n-nodes-base.webhook', 2.1, [0, Y], { httpMethod: 'POST', path: WEBHOOK_PATH, options: { rawBody: true } }, { webhookId: W.id('webhook') });
   W.node('Verify Signature', 'n8n-nodes-base.code', 2, [220, Y], fromV7('Verify Signature'), { notes: 'HMAC-SHA256 บน "<timestamp>.<raw body>" ด้วย $env.SMARTBOSS_WEBHOOK_SECRET · เก่าเกิน 5 นาทีไม่รับ' });
   W.node('Workflow Config', 'n8n-nodes-base.set', 3.4, [440, Y], config([
-    ['smartboss_base_url', 'http://smartboss-web:8080', 'string'],
+    ['smartboss_base_url', BASE_URL, 'string'],
     ['login_customer_id', '', 'string'],
     ['ads_api_version', 'v26', 'string'],
     ['kill_switch', false, 'boolean'],
@@ -387,6 +451,9 @@ return [{ json: { customer_id: cid, period_from: p.from, period_to: p.to, title:
     ["} else if (type === 'add_negative_keywords') {", `} else if (type === 'pause_ad_group') {
   if (!isId(j.ad_group_id)) throw new Error('ad_group_id ไม่ถูกต้อง');
   read_query = "SELECT campaign.id, ad_group.id, ad_group.status FROM ad_group WHERE campaign.id = " + j.campaign_id + " AND ad_group.status != 'REMOVED'";
+} else if (type === 'add_keywords') {
+  if (!isId(j.ad_group_id)) throw new Error('ad_group_id ไม่ถูกต้อง');
+  read_query = "SELECT ad_group.id, ad_group_criterion.criterion_id, ad_group_criterion.keyword.text, ad_group_criterion.keyword.match_type, ad_group_criterion.status FROM ad_group_criterion WHERE ad_group.id = " + j.ad_group_id + " AND ad_group_criterion.type = 'KEYWORD' AND ad_group_criterion.negative = FALSE AND ad_group_criterion.status != 'REMOVED'";
 } else if (type === 'pause_ad') {
   if (!isId(j.ad_group_id) || !isId(j.criterion_id)) throw new Error('ad_group_id / ad id ไม่ถูกต้อง');
   read_query = "SELECT ad_group.id, ad_group_ad.ad.id, ad_group_ad.status FROM ad_group_ad WHERE ad_group.id = " + j.ad_group_id + " AND ad_group_ad.status != 'REMOVED'";
@@ -409,6 +476,28 @@ return [{ json: { customer_id: cid, period_from: p.from, period_to: p.to, title:
   if (matches) mutate = { collection: 'adGroups', body: { operations: [{ update: { resourceName: resource_name, status: 'PAUSED' }, updateMask: 'status' }], validateOnly: !LIVE } };
   read_back_query = 'SELECT ad_group.id, ad_group.status FROM ad_group WHERE ad_group.id = ' + req.ad_group_id;
   out.expected_status = 'PAUSED';
+} else if (type === 'add_keywords') {
+  // เพิ่มคีย์เวิร์ดใหม่ (ค่าเริ่มต้น PHRASE) เฉพาะคำที่ยังไม่มีในกลุ่ม · มีครบแล้ว = stale ไม่ยิง
+  const MT = ['EXACT', 'PHRASE', 'BROAD'];
+  const want = [], seen = new Set();
+  for (const k of (req.negatives || [])) {
+    const text = String(typeof k === 'string' ? k : (k.text ?? '')).trim();
+    const mt0 = String((typeof k === 'object' && k.match_type) || 'PHRASE').toUpperCase();
+    const mt = MT.includes(mt0) ? mt0 : 'PHRASE';
+    const key = text.toLowerCase() + '|' + mt;
+    if (!text || seen.has(key)) continue;
+    seen.add(key); want.push({ text, matchType: mt });
+  }
+  const have = new Set(rows.map((r) => String(r.adGroupCriterion?.keyword?.text ?? '').toLowerCase() + '|' + String(r.adGroupCriterion?.keyword?.matchType ?? '').toUpperCase()));
+  const toAdd = want.filter((x) => !have.has(x.text.toLowerCase() + '|' + x.matchType));
+  matches = toAdd.length > 0; ops_count = toAdd.length;
+  if (!matches) stale_error = want.length ? 'คีย์เวิร์ดทั้งหมดมีอยู่แล้วในกลุ่มโฆษณานี้' : 'ไม่มีคีย์เวิร์ดให้เพิ่ม';
+  if (matches) {
+    mutate = { collection: 'adGroupCriteria', body: { operations: toAdd.map((x) => ({ create: { adGroup: 'customers/' + cid + '/adGroups/' + req.ad_group_id, status: 'ENABLED', keyword: { text: x.text, matchType: x.matchType } } })), validateOnly: !LIVE } };
+    out.after_value = 'เพิ่มคีย์เวิร์ด ' + toAdd.length + ' คำ';
+    out.negatives = toAdd.map((x) => ({ text: x.text, match_type: x.matchType }));
+  }
+  read_back_query = "SELECT ad_group.id, ad_group_criterion.criterion_id, ad_group_criterion.keyword.text, ad_group_criterion.keyword.match_type FROM ad_group_criterion WHERE ad_group.id = " + req.ad_group_id + " AND ad_group_criterion.type = 'KEYWORD' AND ad_group_criterion.negative = FALSE AND ad_group_criterion.keyword.text IN (" + want.map((x) => "'" + esc(x.text) + "'").join(',') + ')';
 } else if (type === 'pause_ad') {
   // ต้องเหลือโฆษณาอื่นที่เปิดอยู่ในกลุ่ม
   const row = rows.find((r) => String(r.adGroupAd?.ad?.id) === String(req.criterion_id));
@@ -436,7 +525,12 @@ return { json: { proposal_id: c.proposal_id, status: 'simulated', error: null, r
   W.node('Mutate Google Ads', 'n8n-nodes-base.httpRequest', 4.4, [2640, Y], mut, { onError: 'continueErrorOutput', notes: 'node เดียวในชุด 2.1 ที่เขียน Google Ads ได้ (กฎเหล็กข้อ 2)' });
   const back = fromV7('Read Back Value'); back.jsonHeaders = ADS_HEADERS;
   W.node('Read Back Value', 'n8n-nodes-base.httpRequest', 4.4, [2860, Y - 160], back, { retryOnFail: true, maxTries: 3, waitBetweenTries: 2000 });
-  const applied = patchCode(fromV7('Result: Applied'), [["['Apply Change']", "['Mutate Google Ads']"], ["} else if (type === 'add_negative_keywords') {", `} else if (type === 'pause_ad_group' || type === 'pause_ad') {
+  const applied = patchCode(fromV7('Result: Applied'), [["['Apply Change']", "['Mutate Google Ads']"], ["} else if (type === 'add_negative_keywords') {", `} else if (type === 'add_keywords') {
+  const have = new Set(rows.map((r) => String(r.adGroupCriterion?.keyword?.text ?? '').toLowerCase() + '|' + String(r.adGroupCriterion?.keyword?.matchType ?? '').toUpperCase()));
+  const missing = (c.negatives || []).filter((x) => !have.has(String(x.text).toLowerCase() + '|' + String(x.match_type).toUpperCase()));
+  ok = (c.negatives || []).length > 0 && missing.length === 0;
+  if (!ok) error = 'อ่านค่ากลับแล้วไม่พบคีย์เวิร์ด ' + missing.length + ' คำ';
+} else if (type === 'pause_ad_group' || type === 'pause_ad') {
   after_value = (type === 'pause_ad' ? rows[0]?.adGroupAd?.status : rows[0]?.adGroup?.status) ?? '';
   ok = after_value === 'PAUSED';
   if (!ok) error = 'อ่านสถานะกลับมาไม่ใช่ PAUSED (' + (after_value || 'ไม่พบ') + ')';
@@ -529,7 +623,7 @@ const SYNC_NODE_NAMES = built.w1.nodes.filter(n => !n.type.includes('stickyNote'
   const W = workflow('wf21-w5', 'Smartboss Ads 2.1 - W5 Error');
   const Y = 300;
   W.node('Error Trigger', 'n8n-nodes-base.errorTrigger', 1, [0, Y], {});
-  W.node('Workflow Config', 'n8n-nodes-base.set', 3.4, [220, Y], config([['smartboss_base_url', 'http://smartboss-web:8080', 'string']]));
+  W.node('Workflow Config', 'n8n-nodes-base.set', 3.4, [220, Y], config([['smartboss_base_url', BASE_URL, 'string']]));
   W.node('Format Error', 'n8n-nodes-base.code', 2, [440, Y], { jsCode: `const e = $('Error Trigger').first().json;
 const wf = e.workflow?.name || 'workflow';
 const node = e.execution?.lastNodeExecuted || e.trigger?.error?.node?.name || '-';
