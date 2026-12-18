@@ -332,8 +332,6 @@ svg.chart .bar.sel { fill: var(--brand); }
 svg.chart .avg { stroke-width: 2; stroke-dasharray: 6 4; vector-effect: non-scaling-stroke; }
 .avg0 { stroke: var(--bad); --sw: var(--bad); } .avg1 { stroke: var(--warn); --sw: var(--warn); } .avg2 { stroke: var(--good); --sw: var(--good); }
 .legend i.avg-swatch { background: none; border-radius: 0; width: 16px; height: 0; border-block-start: 2px dashed var(--sw); vertical-align: middle; }
-.cmp-chip { white-space: nowrap; font-size: 12px; }
-.cmp-chip .delta { font-weight: 600; }
 .msg.bot.compare, .msg.bot.alert { border-inline-start: 3px solid var(--brand); }
 .msg.bot.alert { border-inline-start-color: var(--bad); }
 
@@ -433,3 +431,52 @@ tfoot th, tfoot td { font-weight: 700; border-block-start: 2px solid var(--line)
 html { scrollbar-gutter: stable; }
 #overviewBody:empty { min-block-size: 100vh; }
 @media (width < 860px) { .app { grid-template-rows: auto 1fr; } }
+/* กราฟรวม: หลายค่าเรียงกันบนแกนวันเดียว */
+.trend-show { margin-block-end: 10px; }
+.trend-verdict { margin: 4px 0 10px; line-height: 1.6; }
+.combo-part { padding-block: 8px 2px; border-block-start: 1px solid var(--line); }
+.combo-head { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 12px; margin-block-end: 4px; }
+.combo-head h3 { font-size: 14px; margin: 0; }
+.combo-part .tr-svg { block-size: 140px; }
+.tr-budget { fill: none; stroke: var(--warn, #e0a030); stroke-width: 2; stroke-dasharray: 7 4; vector-effect: non-scaling-stroke; }
+/* กราฟเดียวหลายเส้น (สีจาก palette ที่ตรวจแล้ว · ผูกสีกับค่า) */
+:root { --s-budget: light-dark(#257de0, #338ced); --s-cost: light-dark(#f2a600, #d28e05); --s-cpa: light-dark(#f47230, #e76624); --s-conversions: light-dark(#00b894, #00a888); --s-impressions: light-dark(#ee7fac, #e24d8b); }
+.sw { display: inline-block; inline-size: 14px; block-size: 3px; border-radius: 2px; vertical-align: middle; margin-inline-end: 6px; }
+.sw.s-budget { background: var(--s-budget); } .ln.s-budget { stroke: var(--s-budget); }
+.sw.s-cost { background: var(--s-cost); } .ln.s-cost { stroke: var(--s-cost); }
+.sw.s-cpa { background: var(--s-cpa); } .ln.s-cpa { stroke: var(--s-cpa); }
+.sw.s-conversions { background: var(--s-conversions); } .ln.s-conversions { stroke: var(--s-conversions); }
+.sw.s-impressions { background: var(--s-impressions); } .ln.s-impressions { stroke: var(--s-impressions); }
+.ln-wrap { display: grid; grid-template-columns: minmax(0, 1fr) 128px; gap: 6px; margin-block-start: 6px; }
+.ln-wrap .hover-chart { padding-inline-start: 0; }
+.ln-svg { inline-size: 100%; block-size: 260px; display: block; overflow: visible; }
+.ln { fill: none; stroke-width: 2; vector-effect: non-scaling-stroke; stroke-linejoin: round; stroke-linecap: round; }
+.ln-base { stroke: var(--muted); stroke-width: 1; vector-effect: non-scaling-stroke; }
+.ln-y { position: absolute; inset-inline-start: 2px; transform: translateY(-115%); font-size: 11px; color: var(--muted); pointer-events: none; }
+.ln-y.base { color: var(--ink); }
+.ln-x { position: absolute; bottom: 2px; transform: translateX(-50%); font-size: 11px; color: var(--muted); pointer-events: none; white-space: nowrap; }
+.ln-x:first-of-type { transform: none; }
+.ln-ends { position: relative; block-size: 260px; }
+.ln-end { position: absolute; inset-inline-start: 0; transform: translateY(-50%); font-size: 12px; white-space: nowrap; color: var(--ink); }
+.ln-table { margin-block-start: 8px; }
+.trend-show .sw { margin-inline-end: 6px; }
+.trend-show button[aria-pressed="false"] .sw { opacity: .35; }
+.trend-show { flex-wrap: wrap; }
+/* กราฟรายวัน (HTML) */
+.dc { --cost: light-dark(#257de0, #338ced); --conv: light-dark(#00a383, #00a888); }
+.dc-row + .dc-row { margin-block-start: 10px; }
+.dc-head { margin: 0 0 4px; font-size: 13px; }
+.dc-plot { position: relative; display: grid; grid-template-columns: repeat(var(--n), minmax(0, 1fr)); align-items: end; block-size: 120px; border-block-end: 1px solid var(--line); }
+.dc-conversions .dc-plot { block-size: 90px; }
+.dc-col { position: relative; display: flex; flex-direction: column; align-items: center; justify-content: flex-end; block-size: 100%; }
+.dc-col i { display: block; inline-size: min(64%, 34px); min-block-size: 2px; border-radius: 4px 4px 0 0; background: color-mix(in srgb, var(--bar) 55%, transparent); }
+.dc-col.top i { background: var(--bar); }
+.dc-cost { --bar: var(--cost); } .dc-conversions { --bar: var(--conv); }
+.dc-col.none { background: repeating-linear-gradient(135deg, transparent 0 5px, color-mix(in srgb, var(--muted) 22%, transparent) 5px 7px); }
+.dc-val { font-size: 11px; color: var(--ink); white-space: nowrap; margin-block-end: 3px; font-variant-numeric: tabular-nums; }
+.dc-avg { position: absolute; inset-inline: 0; border-block-start: 1.5px dashed color-mix(in srgb, var(--ink) 45%, transparent); pointer-events: none; }
+.dc-avg em { position: absolute; inset-inline-end: 0; transform: translateY(-100%); font-size: 10.5px; font-style: normal; color: var(--muted); background: var(--surface); padding-inline: 3px; }
+.dc-dates { display: grid; grid-template-columns: repeat(var(--n), minmax(0, 1fr)); margin-block-start: 4px; font-size: 11px; color: var(--muted); text-align: center; }
+.dc-dates span { white-space: nowrap; overflow: visible; }
+.dc-dates small { display: block; font-size: 10px; }
+.chart-fig .hover-chart .hc-line { inset-block: 0 28px; }

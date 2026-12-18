@@ -46,7 +46,6 @@ function go(name, arg) {
   if (name === 'data') { lastDataSig = ''; loadData(); }
   if (name === 'settings') renderSettings();
   if (name === 'log') renderLog();
-  if (name === 'compare') { loadCompare(); if (S) renderConn(); }
   renderActive(true);
   history.replaceState(null, '', '#' + name + (name === 'proposal' ? '/' + propId : ''));
   if (name === 'proposal') window.scrollTo(0, 0);
@@ -216,7 +215,7 @@ function restoreSorts(root) {
 }
 document.addEventListener('command', e => { if (e.command === '--sort') sortBy(e.source); }, true); // command ไม่ bubble → ฟังแบบ capture
 if (!('commandForElement' in HTMLButtonElement.prototype)) {
-  for (const id of ['#dataBody', '#compareBody', '#proposalBody']) $(id).addEventListener('click', e => { const b = e.target.closest('button[command="--sort"]'); if (b) sortBy(b); });
+  for (const id of ['#dataBody', '#proposalBody']) $(id).addEventListener('click', e => { const b = e.target.closest('button[command="--sort"]'); if (b) sortBy(b); });
 }
 
 // ---------- แท็บตาราง (แคมเปญ / กลุ่ม / คีย์เวิร์ด / คำค้น) ----------
@@ -254,7 +253,6 @@ async function refresh() {
     renderActive();
     const sig = JSON.stringify([S.counts, S.ingest_runs[0]?.id]);
     if (tab === 'data' && sig !== lastDataSig) loadData();
-    if (tab === 'compare' && sig !== lastCmpSig) loadCompare();
   } catch (e) { $('#conn').innerHTML = `<b><span class="dot off"></span> mock ไม่ตอบ</b><span class="detail">${esc(e.message)}</span>`; }
 }
 // poll ทุก 5 วิ เฉพาะตอนเปิดหน้าอยู่ · server ตอบ 304 ถ้าไม่มีอะไรเปลี่ยน · วาดใหม่เฉพาะส่วนที่ข้อมูลเปลี่ยน
@@ -268,13 +266,7 @@ function renderConn() {
   const c = S.connection;
   $('#conn').innerHTML = `<b><span class="dot ${c.online ? 'on' : 'off'}"></span>n8n ${c.online ? 'ออนไลน์' : 'ออฟไลน์'}</b><span class="detail">เรียกล่าสุด ${esc(ago(c.last_seen))}</span><span class="detail">heartbeat ${esc(ago(c.last_heartbeat))}</span>`;
   $('#pendingBadge').hidden = !S.pending; $('#pendingBadge').textContent = S.pending;
-  // ป้ายเปรียบเทียบ = เรื่องที่ควรดูของข้อมูลชุดล่าสุดที่ยังไม่ได้เปิดดู · เปิดหน้าเปรียบเทียบแล้วหาย จนมีข้อมูลวันใหม่
-  const cmpKey = cmpSeenKey();
-  if (tab === 'compare' && cmpKey) localStorage.setItem('cmpSeen', cmpKey);
-  const unseen = !!S.compare?.alerts && localStorage.getItem('cmpSeen') !== cmpKey;
-  $('#alertBadge').hidden = !unseen; $('#alertBadge').textContent = unseen ? S.compare.alerts : '';
 }
-const cmpSeenKey = () => S?.compare?.date ? `${S.compare.date}:${S.compare.alerts}:${S.ingest_runs[0]?.id || ''}` : '';
 // วาดใหม่เฉพาะเมื่อข้อมูลของหน้านั้นเปลี่ยน (ไม่งั้นการ์ดกระพริบ/เลื่อนหลุดทุกรอบ poll)
 const drawn = {};
 function changed(view, data) { const k = JSON.stringify(data); if (drawn[view] === k) return false; drawn[view] = k; return true; }
@@ -323,7 +315,7 @@ document.addEventListener('keydown', e => {
   if (to !== undefined) { e.preventDefault(); hcShow(box, to); } else if (e.key === 'Escape') hcHide(box);
 });
 
-// ---------- แนวโน้ม: ค่าใช้จ่าย / ลูกค้า / ต้นทุนต่อลูกค้า (แท่ง = รายวัน · เส้น = ค่าเฉลี่ย 7 วัน) ----------
+// ---------- แนวโน้ม: ค่าใช้จ่าย / conversion / ต้นทุนต่อ conversion (แท่ง = รายวัน · เส้น = ค่าเฉลี่ย 7 วัน) ----------
 const addDaysC = (d, n) => new Date(Date.parse(d) + n * 864e5).toISOString().slice(0, 10);
 const pctChg = (a, b) => b ? (a - b) / b * 100 : null;
 function fillDays(daily, from, to) {
@@ -332,12 +324,12 @@ function fillDays(daily, from, to) {
   return out;
 }
 const sumK = (arr, k) => arr.reduce((a, d) => a + (Number(d[k]) || 0), 0);
-// ค่าของช่วง: เงิน/ลูกค้า = ผลรวม · CPA = เงินรวม ÷ ลูกค้ารวม (ไม่ใช่เฉลี่ยของ CPA รายวัน)
+// ค่าของช่วง: เงิน/conversion = ผลรวม · CPA = เงินรวม ÷ conversion รวม (ไม่ใช่เฉลี่ยของ CPA รายวัน)
 const TREND = {
   cost: { label: 'ค่าใช้จ่าย', unit: baht, of: a => sumK(a, 'cost'), day: d => d.cost, inv: null, word: ['ใช้เงินมากขึ้น', 'ใช้เงินน้อยลง'] },
-  conversions: { label: 'ลูกค้า (conversions)', unit: v => fmt(v, 1) + ' ราย', of: a => sumK(a, 'conversions'), day: d => d.conversions, inv: false, word: ['ได้ลูกค้าเพิ่มขึ้น', 'ได้ลูกค้าลดลง'] },
+  conversions: { label: 'Conversions', unit: v => fmt(v, 1) + ' ครั้ง', of: a => sumK(a, 'conversions'), day: d => d.conversions, inv: false, word: ['conversion เพิ่มขึ้น', 'conversion ลดลง'] },
   impressions: { label: 'การแสดงผล (Impressions)', unit: v => fmt(v) + ' ครั้ง', of: a => sumK(a, 'impressions'), day: d => d.impressions, inv: false, word: ['โฆษณาแสดงมากขึ้น', 'โฆษณาแสดงน้อยลง'] },
-  cpa: { label: 'ต้นทุนต่อลูกค้า (CPA)', unit: baht, of: a => { const c = sumK(a, 'conversions'); return c ? sumK(a, 'cost') / c : null; }, day: d => d.conversions ? d.cost / d.conversions : null, inv: true, word: ['ต้นทุนต่อลูกค้าแพงขึ้น', 'ต้นทุนต่อลูกค้าถูกลง'] }
+  cpa: { label: 'ต้นทุนต่อ Conversion (CPA)', unit: baht, of: a => { const c = sumK(a, 'conversions'); return c ? sumK(a, 'cost') / c : null; }, day: d => d.conversions ? d.cost / d.conversions : null, inv: true, word: ['ต้นทุนต่อ conversion แพงขึ้น', 'ต้นทุนต่อ conversion ถูกลง'] }
 };
 // สรุปทิศทาง: 7 วันล่าสุด เทียบ 7 วันก่อนหน้า
 function trendOf(days, key) {
@@ -354,6 +346,26 @@ const trimTail = days => { let n = days.length; while (n > 0 && days[n - 1].miss
 const TREND_PERIODS = [[7, '7 วัน'], [14, '14 วัน'], [30, '30 วัน (เดือน)'], [90, '90 วัน (ไตรมาส)']];
 let trendN = Number(localStorage.getItem('trendN')) || 30;
 const trendBoxes = {};
+// ค่าที่เลือกแสดงในกราฟรวม (เริ่มต้น: เงินเทียบงบ + CPA)
+// เส้นในกราฟรวม · สีผูกกับค่า (ไม่เปลี่ยนตามลำดับ) · เริ่มต้น: งบ + CPA
+const TREND_KEYS = [['budget', 'งบต่อวันที่ตั้งไว้'], ['cost', 'ค่าใช้จ่ายจริง'], ['cpa', 'ต้นทุนต่อ Conversion (CPA)'], ['conversions', 'Conversions'], ['impressions', 'Impressions (การแสดงผล)']];
+const LINE = {
+  budget: { unit: baht, of: w => { const b = w.filter(d => d.daily_budget); return b.length ? sumK(b, 'daily_budget') / b.length : null; } },
+  cost: { unit: baht, of: w => sumK(w, 'cost') / w.length },
+  cpa: { unit: baht, of: w => { const c = sumK(w, 'conversions'); return c ? sumK(w, 'cost') / c : null; } },
+  conversions: { unit: v => fmt(v, 1) + ' ครั้ง', of: w => sumK(w, 'conversions') / w.length },
+  impressions: { unit: v => fmt(v) + ' ครั้ง', of: w => sumK(w, 'impressions') / w.length }
+};
+let trendShow = (localStorage.getItem('trendLines') || 'budget,cpa').split(',').filter(k => TREND_KEYS.some(t => t[0] === k));
+if (!trendShow.length) trendShow = ['budget', 'cpa'];
+document.addEventListener('click', e => {
+  const b = e.target.closest('.trend-show button'); if (!b) return;
+  const k = b.dataset.k, box = b.closest('.trend-panel').id;
+  if (trendShow.includes(k) && trendShow.length === 1) return; // ต้องเหลืออย่างน้อย 1 กราฟ
+  trendShow = trendShow.includes(k) ? trendShow.filter(x => x !== k) : TREND_KEYS.map(t => t[0]).filter(x => x === k || trendShow.includes(x));
+  localStorage.setItem('trendLines', trendShow.join(','));
+  loadTrend(box).then(() => document.querySelector(`#${box} .trend-show button[data-k="${k}"]`)?.focus());
+});
 // กล่องแนวโน้ม: วางที่ไหนก็ได้ (หน้าภาพรวม / หน้าข้อมูล) แล้วโหลดเอง · opts = { goal, campaign_id, ad_group_id, title }
 function trendBox(id, opts) {
   trendBoxes[id] = opts;
@@ -382,7 +394,7 @@ function bucketize(days, size) {
   const out = [];
   for (let end = days.length; end > 0; end -= size) {
     const part = days.slice(Math.max(0, end - size), end);
-    out.unshift({ date: part[0].date, end: part.at(-1).date, cost: sumK(part, 'cost'), conversions: sumK(part, 'conversions'), clicks: sumK(part, 'clicks'), impressions: sumK(part, 'impressions'), missing: part.every(d => d.missing), days: part.filter(d => !d.missing).length });
+    out.unshift({ date: part[0].date, end: part.at(-1).date, cost: sumK(part, 'cost'), conversions: sumK(part, 'conversions'), clicks: sumK(part, 'clicks'), impressions: sumK(part, 'impressions'), daily_budget: sumK(part, 'daily_budget'), missing: part.every(d => d.missing), days: part.filter(d => !d.missing).length });
   }
   return out;
 }
@@ -395,36 +407,54 @@ function trendHtml(id, o, n, all, firstDate) {
   const prevHave = prev.filter(d => !d.missing).length, prevOk = prev.length === n && prevHave >= n * 0.8;
   const weekly = n >= 90, size = weekly ? 7 : 1;
   const ctx = { n, cur, prev, prevOk, weekly, size, all, goal };
-  const cards = ['cost', 'conversions', 'cpa', 'impressions'].map(k => trendCard2(k, ctx)).join('');
+  const chips = `<div class="seg trend-show" role="group" aria-label="เลือกเส้นที่จะแสดง">${TREND_KEYS.map(([k, l]) => `<button type="button" data-k="${k}" aria-pressed="${trendShow.includes(k)}"><i class="sw s-${k}" aria-hidden="true"></i>${esc(l)}</button>`).join('')}</div>`;
   const range = `${thRange(cur[0].date, cur.at(-1).date)} เทียบ ${prev.length ? thRange(prev[0].date, prev.at(-1).date) : '-'}`;
   const note = prevOk ? '' : `<p class="note warn">ช่วงก่อนหน้ามีข้อมูล ${prevHave} จาก ${n} วัน${firstDate ? ` (ข้อมูลเริ่ม ${esc(thDate(firstDate))})` : ''} จึงยังเทียบไม่ได้ · ${2 * n <= 180 ? 'import W1 รุ่นใหม่ (ดึงยอดแคมเปญย้อนหลัง 180 วัน) แล้วกด Manual Run (Sync) อีกครั้งจะเทียบได้' : 'รอข้อมูลเพิ่ม'}</p>`;
   return `<section class="panel trend-panel" id="${id}">${head}
     <p class="small muted">${esc(range)} · ${weekly ? 'แท่งละ 1 สัปดาห์' : 'แท่งละ 1 วัน'}</p>${note}
-    <div class="trend-grid">${cards}</div>
-    <p class="small muted foot">แท่งจาง = ช่วงก่อนหน้า · แท่งเข้ม = ช่วงล่าสุด · เส้น = ${weekly ? 'ยอดรายสัปดาห์' : 'ค่าเฉลี่ย 7 วัน'}${goal ? ` · เส้นประ = CPA เป้าหมาย ${baht(goal)}${weekly ? ' (คิดต่อลูกค้า)' : ''}` : ''} · สี: เขียว = ดีขึ้น แดง = แย่ลง (ค่าใช้จ่ายไม่ให้สี เพราะมากหรือน้อยขึ้นกับเป้า)</p>
+    ${o.cards ? `<div class="trend-grid">${['cost', 'conversions', 'cpa', 'impressions'].map(k => trendCard2(k, ctx)).join('')}</div>` : `${verdictLine(ctx)}
+    ${chips}
+    ${comboChart(ctx)}`}
+    <p class="small muted foot">${o.cards ? `แท่งจาง = ช่วงก่อนหน้า · แท่งเข้ม = ช่วงล่าสุด · เส้น = ${weekly ? 'ยอดรายสัปดาห์' : 'ค่าเฉลี่ย 7 วัน'}${goal ? ` · เส้นประ = CPA เป้าหมาย ${baht(goal)}` : ''} · ` : ''}<b>Conversion</b> = ครั้งที่คนทำสิ่งที่ตั้งเป็นเป้าหมายใน Google Ads หลังเห็นโฆษณา เช่น โทร ทักแชท หรือกรอกฟอร์ม (นับเป็นครั้ง ไม่ใช่จำนวนคน)${o.cards ? '' : ` · อ่านกราฟ: ทุกเส้นเทียบกับค่าเฉลี่ยของตัวเองในช่วงก่อนหน้า (เส้น 100) · เส้นขึ้น = มากกว่าเดิม · เส้นประตั้ง = จุดเริ่มช่วงล่าสุด · ${weekly ? 'จุดละ 1 สัปดาห์' : 'แต่ละจุด = ค่าเฉลี่ย 7 วันย้อนหลัง'} · ตัวอย่าง: เส้นงบขึ้นแล้วเส้น conversion ขึ้นตาม = เพิ่มงบแล้วได้ conversion เพิ่ม · เส้น CPA ลง = ต้นทุนต่อ conversion ถูกลง${o.ad_group_id ? ' · งบตั้งที่ระดับแคมเปญ จึงไม่แสดงเส้นงบของกลุ่มโฆษณา' : ' · เส้นงบ = งบ/วันที่ตั้งไว้ (งบย้อนหลังก่อนเริ่มเก็บประวัติเป็นค่างบปัจจุบัน เพราะ Google ส่งมาแค่ค่าล่าสุด)'}`}</p>
   </section>`;
 }
-function trendCard2(key, c) {
+function trendChange(key, c) {
   const T = TREND[key], now = T.of(c.cur), before = c.prevOk ? T.of(c.prev) : null;
   const change = now !== null && before !== null ? pctChg(now, before) : null;
   const flat = change !== null && Math.abs(change) < 3;
   const good = change === null || flat || T.inv === null ? null : (T.inv ? change < 0 : change > 0);
   const text = change === null ? 'ยังเทียบไม่ได้' : flat ? 'แทบไม่เปลี่ยน' : `${T.word[change > 0 ? 0 : 1]} ${fmt(Math.abs(change), 1)}%`;
-  const tone = good === null ? 'flat' : good ? 'up' : 'down';
-  const goalNote = key === 'cpa' && c.goal && now !== null ? ` · ${now <= c.goal ? '✅ ถึงเป้า' : 'ยังสูงกว่าเป้า'} ${baht(c.goal)}` : '';
+  return { now, before, change, text, tone: good === null ? 'flat' : good ? 'up' : 'down', arrow: change === null ? '' : change > 0 ? '▲' : change < 0 ? '▼' : '•' };
+}
+// ประโยคสรุป: ใช้เงินเปลี่ยนไปแบบนี้ แล้ว conversion / CPA ตามไปไหม
+function verdictLine(c) {
+  const s = trendChange('cost', c), v = trendChange('conversions', c), a = trendChange('cpa', c);
+  if (s.change === null || v.change === null) return '';
+  if (v.now < 10 || v.before < 10) return '<p class="trend-verdict"><b>⚪ Conversions น้อยกว่า 10 ครั้งในช่วงใดช่วงหนึ่ง ยังสรุปไม่ได้</b></p>';
+  const up = s.change >= 5, down = s.change <= -5;
+  const head = up ? (v.change >= s.change - 3 ? '🟢 ใช้เงินเพิ่ม และ conversion เพิ่มตาม' : v.change > 3 ? '🟡 ใช้เงินเพิ่ม conversion เพิ่มแต่ไม่ทันเงิน' : '🔴 ใช้เงินเพิ่ม แต่ conversion ไม่เพิ่ม')
+    : down ? (v.change >= s.change + 3 ? '🟢 ใช้เงินน้อยลง conversion ลดน้อยกว่า (คุ้มขึ้น)' : '🔴 ใช้เงินน้อยลง และ conversion ลดมากกว่าเงินที่ลด')
+    : (v.change > 3 ? '🟢 ใช้เงินเท่าเดิม แต่ได้ conversion เพิ่ม' : v.change < -3 ? '🔴 ใช้เงินเท่าเดิม แต่ conversion ลดลง' : '🟡 เงินและ conversion แทบไม่เปลี่ยน');
+  const budget = a => a.filter(d => !d.missing && d.daily_budget).map(d => d.daily_budget);
+  const nb = budget(c.cur), pb = budget(c.prev), avg = x => x.reduce((n, y) => n + y, 0) / x.length;
+  const bt = !nb.length || !pb.length ? '' : Math.abs(pctChg(avg(nb), avg(pb))) < 1 ? ` · งบ/วันไม่เปลี่ยน (${baht(avg(nb))})` : ` · งบ/วัน ${baht(avg(pb))} → ${baht(avg(nb))}`;
+  return `<p class="trend-verdict"><b>${head}</b><br><span class="small">เงิน ${s.arrow}${fmt(Math.abs(s.change), 1)}% · conversion ${v.arrow}${fmt(Math.abs(v.change), 1)}%${a.change === null ? '' : ` · CPA ${a.arrow}${fmt(Math.abs(a.change), 1)}%`}${bt}</span><br><span class="small muted">Conversions ของวันล่าสุดอาจเพิ่มอีก เพราะบางคนติดต่อหลังคลิกโฆษณาไปหลายวัน</span></p>`;
+}
+function trendCard2(key, c) {
+  const T = TREND[key], d = trendChange(key, c);
+  const goalNote = key === 'cpa' && c.goal && d.now !== null ? ` · ${d.now <= c.goal ? '✅ ถึงเป้า' : 'ยังสูงกว่าเป้า'} ${baht(c.goal)}` : '';
   return `<section class="trend-card" aria-label="แนวโน้ม${esc(T.label)}">
-    <header><h3>${esc(T.label)}</h3><span class="trend-word ${tone}">${change === null ? '' : change > 0 ? '▲' : change < 0 ? '▼' : '•'} ${esc(text)}</span></header>
-    <p class="trend-num"><b>${now === null ? '-' : T.unit(now)}</b> <span class="muted small">${c.n} วันล่าสุด · ก่อนหน้า ${before === null ? '-' : T.unit(before)}${goalNote}</span></p>
+    <header><h3>${esc(T.label)}</h3><span class="trend-word ${d.tone}">${d.arrow} ${esc(d.text)}</span></header>
+    <p class="trend-num"><b>${d.now === null ? '-' : T.unit(d.now)}</b> <span class="muted small">${c.n} วันล่าสุด · ก่อนหน้า ${d.before === null ? '-' : T.unit(d.before)}${goalNote}</span></p>
     ${trendSvg(key, c)}
   </section>`;
 }
+// กราฟแท่งทีละค่า (การ์ดในหน้าข้อมูล): แท่ง = รายวัน/รายสัปดาห์ · เส้น = ค่าเฉลี่ย 7 วัน · เส้นประ = เป้า CPA
 function trendSvg(key, c) {
   const T = TREND[key], W = 600, H = 160, L = 4, R = 4, Tp = 8, B = 20;
-  // แท่ง: ช่วงก่อนหน้า + ช่วงล่าสุด (รายวัน หรือรายสัปดาห์ถ้า 90 วัน)
   const shown = [...c.prev, ...c.cur], prevLen = c.prev.length;
   const bars = c.weekly ? [...bucketize(c.prev, 7).map(b => ({ ...b, isPrev: true })), ...bucketize(c.cur, 7)] : shown.map((d, i) => ({ ...d, isPrev: i < prevLen }));
   const val = b => b.missing ? null : T.day(b);
-  // เส้น: รายวัน = ค่าเฉลี่ย 7 วันย้อนหลัง (ใช้วันก่อนช่วงด้วย) · รายสัปดาห์ = ค่าของแต่ละสัปดาห์
   const off = c.all.length - shown.length;
   const line = c.weekly ? bars.map(val) : shown.map((_, i) => { const j = off + i, w = c.all.slice(Math.max(0, j - 6), j + 1).filter(d => !d.missing); return j >= 6 && w.length >= 5 ? T.of(w) / (key === 'cpa' ? 1 : w.length) : null; });
   const vals = bars.map(val).filter(v => v !== null), lv = line.filter(v => v !== null);
@@ -438,16 +468,53 @@ function trendSvg(key, c) {
   const pts = line.map((v, i) => v === null ? null : `${x(i)},${y(v)}`).filter(Boolean).join(' ');
   const splitAt = c.weekly ? bars.filter(b => b.isPrev).length : prevLen;
   const divider = splitAt ? `<line class="tr-split" x1="${L + splitAt * bw}" x2="${L + splitAt * bw}" y1="${Tp}" y2="${H - B}"/>` : '';
-  const goalLine = goal ? `<line class="tr-goal" x1="${L}" x2="${W - R}" y1="${y(goal)}" y2="${y(goal)}"><title>เป้าหมาย ${baht(goal)}</title></line>` : '';
+  const goalLine = goal ? `<line class="tr-goal" x1="${L}" x2="${W - R}" y1="${y(goal)}" y2="${y(goal)}"/>` : '';
   const labs = [[0, bars[0]], [splitAt, bars[splitAt]], [nb - 1, bars[nb - 1]]].filter(([, b]) => b).map(([i, b], k) => `<text class="axis" x="${k === 0 ? L : k === 2 ? W - R : L + i * bw}" y="${H - 5}" text-anchor="${k === 0 ? 'start' : k === 2 ? 'end' : 'middle'}">${esc(thDate(c.weekly && k === 2 ? b.end : b.date))}</text>`).join('');
   const points = bars.map((b, i) => {
     const v = val(b), rows = [[T.label, v === null ? 'ไม่มีข้อมูล' : T.unit(v)]];
     if (line[i] !== null && line[i] !== undefined) rows.push([c.weekly ? 'ยอดสัปดาห์' : 'เฉลี่ย 7 วัน', T.unit(line[i]), 'muted']);
-    if (key === 'cpa' && !b.missing) rows.push(['เงิน · ลูกค้า', `${baht(b.cost)} · ${fmt(b.conversions, 1)} ราย`, 'muted']);
+    if (key === 'cpa' && !b.missing) rows.push(['ค่าใช้จ่าย · Conversions', `${baht(b.cost)} · ${fmt(b.conversions, 1)} ครั้ง`, 'muted']);
     if (goal) rows.push(['เป้าหมาย', baht(goal), 'muted']);
     return { t: tip(b) + (b.isPrev ? ' · ช่วงก่อนหน้า' : ''), r: rows };
   });
   return hoverWrap(`<svg class="chart tr-svg" viewBox="0 0 ${W} ${H}" preserveAspectRatio="none" aria-hidden="true">${divider}${goalLine}${rects}<polyline class="tr-avg" points="${pts}"/>${labs}</svg>`, points, L / W, bw / W, `${T.label} ${c.n} วันล่าสุดเทียบช่วงก่อนหน้า`);
+}
+const SHORT = { budget: 'งบ/วัน', cost: 'ค่าใช้จ่าย', cpa: 'CPA', conversions: 'Conversions', impressions: 'Impressions' };
+function comboChart(c) {
+  const W = 1000, H = 260, Tp = 10, B = 22;
+  const shown = [...c.prev, ...c.cur], off = c.all.length - shown.length;
+  // จุดบนกราฟ: รายวัน = ค่าเฉลี่ย 7 วันย้อนหลัง (ลดความแกว่ง) · 90 วัน = รายสัปดาห์
+  const slots = c.weekly
+    ? [...bucketize(c.prev, 7).map(b => ({ ...b, isPrev: true })), ...bucketize(c.cur, 7)].map(b => ({ b, w: shown.filter(d => d.date >= b.date && d.date <= b.end && !d.missing) }))
+    : shown.map((d, i) => { const j = off + i, w = c.all.slice(Math.max(0, j - 6), j + 1).filter(x => !x.missing); return { b: { ...d, isPrev: i < c.prev.length }, w: j >= 6 && w.length >= 5 ? w : [] }; });
+  const base0 = c.prevOk ? c.prev.filter(d => !d.missing) : shown.filter(d => !d.missing).slice(0, 7);
+  const lines = trendShow.map(k => {
+    const base = LINE[k].of(base0), raw = slots.map(s => s.w.length ? LINE[k].of(s.w) : null);
+    return { k, base, raw, idx: raw.map(v => v === null || !base ? null : v / base * 100) };
+  });
+  const all = lines.flatMap(l => l.idx).filter(v => v !== null);
+  let lo = Math.min(100, ...all), hi = Math.max(100, ...all);
+  const pad = Math.max(5, (hi - lo) * 0.12); lo = Math.max(0, lo - pad); hi += pad;
+  const step = [5, 10, 20, 25, 50, 100].find(s => (hi - lo) / s <= 6) || 200;
+  const n = slots.length, bw = W / n, x = i => (i + 0.5) * bw, y = v => Tp + (hi - v) / (hi - lo) * (H - Tp - B), pct = v => (y(v) / H * 100).toFixed(2) + '%';
+  const ticks = []; for (let t = Math.ceil(lo / step) * step; t <= hi; t += step) ticks.push(t);
+  const grid = ticks.map(t => `<line class="${t === 100 ? 'ln-base' : 'grid-line'}" x1="0" x2="${W}" y1="${y(t)}" y2="${y(t)}"/>`).join('');
+  const ylabs = ticks.map(t => `<span class="ln-y${t === 100 ? ' base' : ''}" style="top:${pct(t)}">${t === 100 ? '100 = ค่าเฉลี่ยช่วงก่อนหน้า' : (t > 100 ? '+' : '') + (t - 100) + '%'}</span>`).join('');
+  const splitAt = slots.filter(s => s.b.isPrev).length;
+  const divider = splitAt && splitAt < n ? `<line class="tr-split" x1="${splitAt * bw}" x2="${splitAt * bw}" y1="${Tp}" y2="${H - B}"/>` : '';
+  const path = l => l.idx.map((v, i) => v === null ? '' : `${i && l.idx[i - 1] !== null ? 'L' : 'M'}${x(i)} ${y(v)}`).join('');
+  const paths = lines.map(l => `<path class="ln s-${l.k}" d="${path(l)}"/>`).join('');
+  const dateOf = s => c.weekly ? thRange(s.b.date, s.b.end) : thDate(s.b.date);
+  const xl = [0, splitAt, n - 1].filter((v, i, a) => v < n && a.indexOf(v) === i).map(i => `<span class="ln-x" style="left:${(x(i) / W * 100).toFixed(2)}%">${esc(c.weekly && i === n - 1 ? thDate(slots[i].b.end) : thDate(slots[i].b.date))}</span>`).join('');
+  // ป้ายท้ายเส้น (ชื่อ + เปลี่ยนไปกี่ %) · ดันไม่ให้ทับกัน
+  const ends = lines.map(l => { const i = l.idx.findLastIndex(v => v !== null); return { l, v: i < 0 ? null : l.idx[i] }; }).filter(e => e.v !== null).map(e => ({ ...e, top: y(e.v) / H * 100 })).sort((a, b) => a.top - b.top);
+  for (let i = 1; i < ends.length; i++) ends[i].top = Math.max(ends[i].top, ends[i - 1].top + 9);
+  const label = k => TREND_KEYS.find(t => t[0] === k)[1];
+  const endLabs = ends.map(e => `<span class="ln-end" style="top:${e.top.toFixed(2)}%"><i class="sw s-${e.l.k}"></i>${esc(SHORT[e.l.k])} <b>${e.v >= 100 ? '+' : ''}${fmt(e.v - 100, 0)}%</b></span>`).join('');
+  const points = slots.map((s, i) => ({ t: dateOf(s) + (s.b.isPrev ? ' · ช่วงก่อนหน้า' : ''), r: lines.map(l => [label(l.k) + (c.weekly ? '' : ' (เฉลี่ย 7 วัน)'), l.raw[i] === null ? 'ไม่มีข้อมูล' : `${LINE[l.k].unit(l.raw[i])} · ${l.idx[i] >= 100 ? '+' : ''}${fmt(l.idx[i] - 100, 0)}%`]) }));
+  const svg = `<svg class="chart ln-svg" viewBox="0 0 ${W} ${H}" preserveAspectRatio="none" aria-hidden="true">${grid}${divider}${paths}</svg>${ylabs}${xl}`;
+  const table = `<details class="ln-table"><summary class="small muted">ดูเป็นตาราง</summary><div class="table-wrap"><table><thead><tr><th>${c.weekly ? 'สัปดาห์' : 'วัน'}</th>${lines.map(l => `<th>${esc(label(l.k))}</th>`).join('')}</tr></thead><tbody>${slots.map((s, i) => `<tr><td>${esc(dateOf(s))}</td>${lines.map(l => `<td>${l.raw[i] === null ? '-' : LINE[l.k].unit(l.raw[i])}</td>`).join('')}</tr>`).join('')}</tbody></table></div></details>`;
+  return `<div class="ln-wrap">${hoverWrap(svg, points, 0, 1 / n, `กราฟรวม ${lines.map(l => label(l.k)).join(' / ')} เทียบค่าเฉลี่ยช่วงก่อนหน้า`)}<div class="ln-ends" aria-hidden="true">${endLabs}</div></div>${table}`;
 }
 
 // ---------- ภาพรวม: ดูหน้าเดียวรู้เรื่อง ----------
@@ -491,26 +558,26 @@ function overviewHtml(o) {
   const verdictTone = ta.good === false || tv.good === false ? 'warn' : ta.good || tv.good ? 'good' : 'none';
   const headline = `<section class="panel story t-${verdictTone}">
     <p class="eyebrow">สรุป 7 วันล่าสุด (${esc(thRange(last[0].date, last.at(-1).date))}) เทียบ 7 วันก่อนหน้า</p>
-    <h2>${tv.good === true && ta.good !== false ? '🟢 ได้ลูกค้ามากขึ้น ต้นทุนไม่แพงขึ้น' : ta.good === false && tv.good !== true ? '🔴 ต้นทุนต่อลูกค้าแพงขึ้น' : tv.good === false ? '🟡 ลูกค้าลดลง' : ta.good === true ? '🟢 ต้นทุนต่อลูกค้าถูกลง' : '⚪ ทรงตัว'}</h2>
-    <p>ใช้เงิน <b>${baht(v.cost)}</b> (${esc(tc.text)}) ได้ลูกค้า <b>${fmt(v.conv, 1)} ราย</b> (${esc(tv.text)}) ตกรายละ <b>${baht(v.cpa)}</b> (${esc(ta.text)})${goal ? ` · เป้าหมาย ${baht(goal)} ${cpaTone === 'good' ? '✅ ถึงเป้าแล้ว' : `ยังขาดอีก ${baht(v.cpa - goal)} ต่อราย`}` : ''}</p>
+    <h2>${tv.good === true && ta.good !== false ? '🟢 ได้ conversion มากขึ้น ต้นทุนไม่แพงขึ้น' : ta.good === false && tv.good !== true ? '🔴 ต้นทุนต่อ conversion แพงขึ้น' : tv.good === false ? '🟡 conversion ลดลง' : ta.good === true ? '🟢 ต้นทุนต่อ conversion ถูกลง' : '⚪ ทรงตัว'}</h2>
+    <p>ใช้เงิน <b>${baht(v.cost)}</b> (${esc(tc.text)}) ได้ conversion <b>${fmt(v.conv, 1)} ครั้ง</b> (${esc(tv.text)}) ตกครั้งละ <b>${baht(v.cpa)}</b> (${esc(ta.text)})${goal ? ` · เป้าหมาย ${baht(goal)} ${cpaTone === 'good' ? '✅ ถึงเป้าแล้ว' : `ยังขาดอีก ${baht(v.cpa - goal)} ต่อราย`}` : ''}</p>
   </section>`;
 
   // 2) ตัวเลขหลัก 7 วัน
   const k = (label, val, now, before, inv, extra = '') => kpi(label, val, `${chg(pctChg(now, before), inv)} <span class="muted">vs 7 วันก่อน</span>${extra}`);
   const cards = `<div class="grid ov-kpis">
     ${k('ค่าใช้จ่าย 7 วัน', baht(v.cost), v.cost, p.cost, null)}
-    ${k('ลูกค้า 7 วัน', fmt(v.conv, 1), v.conv, p.conv, false)}
-    ${k('ต้นทุนต่อลูกค้า (CPA)', baht(v.cpa), v.cpa, p.cpa, true, goal ? ` ${toneBox(cpaTone)} เป้า ${baht(goal)}` : '')}
+    ${k('Conversions 7 วัน', fmt(v.conv, 1), v.conv, p.conv, false)}
+    ${k('ต้นทุนต่อ Conversion (CPA)', baht(v.cpa), v.cpa, p.cpa, true, goal ? ` ${toneBox(cpaTone)} เป้า ${baht(goal)}` : '')}
     ${k('คลิก 7 วัน', fmt(v.clicks), v.clicks, p.clicks, false)}
     ${k('คนเห็นแล้วกด (CTR)', pct(ctr(v.clicks, v.impr)), ctr(v.clicks, v.impr), ctr(p.clicks, p.impr), false)}
-    ${k('คลิกแล้วเป็นลูกค้า', pct(cvr(v.conv, v.clicks)), cvr(v.conv, v.clicks), cvr(p.conv, p.clicks), false)}
+    ${k('คลิกแล้วเกิด conversion', pct(cvr(v.conv, v.clicks)), cvr(v.conv, v.clicks), cvr(p.conv, p.clicks), false)}
   </div>`;
 
   // 3) เรื่องที่ต้องดู
   const alerts = [...(o.cmp.alerts || []).map(a => ({ level: a.level, message: a.message, from: 'วันล่าสุดเทียบเฉลี่ย 7 วัน' })),
     ...(r.rule_findings || []).map(f => ({ level: f.level === 'opportunity' ? 'warn' : f.level, message: f.message, from: '30 วัน' }))]
     .sort((a, b) => (a.level === 'bad' ? 0 : 1) - (b.level === 'bad' ? 0 : 1)).slice(0, 8);
-  const alertHtml = alerts.length ? `<ul class="ov-list">${alerts.map(a => `<li>${toneBox(a.level === 'bad' ? 'bad' : 'warn')} ${esc(a.message)} <span class="muted small">· ${esc(a.from)}</span></li>`).join('')}</ul><p class="small foot"><a href="#compare">ดูหน้าเปรียบเทียบ →</a></p>` : '<p class="muted">✅ ไม่มีเรื่องผิดปกติ</p>';
+  const alertHtml = alerts.length ? `<ul class="ov-list">${alerts.map(a => `<li>${toneBox(a.level === 'bad' ? 'bad' : 'warn')} ${esc(a.message)} <span class="muted small">· ${esc(a.from)}</span></li>`).join('')}</ul>` : '<p class="muted">✅ ไม่มีเรื่องผิดปกติ</p>';
 
   // 4) คำขอรออนุมัติ
   const pend = S.proposals.filter(x => x.status === 'pending').sort((a, b) => (b.score ?? 0) - (a.score ?? 0));
@@ -519,17 +586,17 @@ function overviewHtml(o) {
 
   // 5) แคมเปญ 30 วัน
   const camps = (r.campaigns || []).filter(x => x.cost > 0);
-  const campTbl = camps.length ? dataTable('t-ov-camps', 'แคมเปญ 30 วัน', [{ t: 'แคมเปญ' }, { t: 'งบ/วัน', type: 'number' }, { t: 'ค่าใช้จ่าย', type: 'number', sorted: 'descending' }, { t: 'ลูกค้า', type: 'number' }, { t: 'CPA', type: 'number' }, { t: 'เทียบเป้า', type: 'number' }, { t: 'ขึ้นจริง', type: 'number' }, { t: 'ไม่ขึ้นเพราะงบ', type: 'number' }, { t: 'ไม่ขึ้นเพราะอันดับ', type: 'number' }],
+  const campTbl = camps.length ? dataTable('t-ov-camps', 'แคมเปญ 30 วัน', [{ t: 'แคมเปญ' }, { t: 'งบ/วัน', type: 'number' }, { t: 'ค่าใช้จ่าย', type: 'number', sorted: 'descending' }, { t: 'conversion', type: 'number' }, { t: 'CPA', type: 'number' }, { t: 'เทียบเป้า', type: 'number' }, { t: 'ขึ้นจริง', type: 'number' }, { t: 'ไม่ขึ้นเพราะงบ', type: 'number' }, { t: 'ไม่ขึ้นเพราะอันดับ', type: 'number' }],
     camps.map(x => [C(esc(x.name) + primaryBadge(x.primary_status), x.name), C(baht(x.daily_budget), x.daily_budget), C(baht(x.cost), x.cost), C(fmt(x.conversions, 1), x.conversions), C(baht(x.cpa), x.cpa),
       C(goal ? toneBox(x.cpa === null ? 'bad' : x.cpa <= goal ? 'good' : x.cpa <= goal * 1.3 ? 'warn' : 'bad') : '-', x.cpa ?? 1e9), C(pct(x.search_impr_share, 1), x.search_impr_share), C(pct(x.search_budget_lost_is, 1), x.search_budget_lost_is), C(pct(x.search_rank_lost_is, 1), x.search_rank_lost_is)]))
-    + '<p class="small muted foot">ขึ้นจริง = โฆษณาได้แสดงกี่ % ของครั้งที่มีสิทธิ์ · ไม่ขึ้นเพราะงบ สูง + CPA ดี = เพิ่มงบแล้วน่าจะได้ลูกค้าเพิ่ม</p>' : '<p class="muted">ไม่มีแคมเปญที่ใช้เงินในช่วงนี้</p>';
+    + '<p class="small muted foot">ขึ้นจริง = โฆษณาได้แสดงกี่ % ของครั้งที่มีสิทธิ์ · ไม่ขึ้นเพราะงบ สูง + CPA ดี = เพิ่มงบแล้วน่าจะได้ conversion เพิ่ม</p>' : '<p class="muted">ไม่มีแคมเปญที่ใช้เงินในช่วงนี้</p>';
 
   // 6) คำค้นดี / เปลืองเงิน
   const good = (r.search_terms || []).filter(t => t.conversions >= 2 && t.cpa !== null).sort((a, b) => a.cpa - b.cpa).slice(0, 6);
-  const goodHtml = good.length ? `<ul class="ov-list">${good.map(t => `<li>🟢 <b>${esc(t.search_term)}</b> <span class="muted small">· ลูกค้า ${fmt(t.conversions, 1)} ราย · ตกรายละ ${baht(t.cpa)} · ${esc(t.ad_group_name || '')}</span></li>`).join('')}</ul>` : '<p class="muted">ยังไม่มีคำค้นที่ได้ลูกค้า ≥ 2 ราย</p>';
+  const goodHtml = good.length ? `<ul class="ov-list">${good.map(t => `<li>🟢 <b>${esc(t.search_term)}</b> <span class="muted small">· conversion ${fmt(t.conversions, 1)} ครั้ง · ตกครั้งละ ${baht(t.cpa)} · ${esc(t.ad_group_name || '')}</span></li>`).join('')}</ul>` : '<p class="muted">ยังไม่มีคำค้นที่ได้ conversion ≥ 2 ครั้ง</p>';
   const waste = [...(r.keywords || []).filter(x => !(x.conversions > 0) && x.cost > 0).map(x => ({ name: x.text, what: 'คีย์เวิร์ด', cost: x.cost, clicks: x.clicks })),
     ...(r.wasted_search_terms || []).map(x => ({ name: x.search_term, what: 'คำค้น', cost: x.cost, clicks: x.clicks }))].sort((a, b) => b.cost - a.cost).slice(0, 6);
-  const wasteHtml = waste.length ? `<ul class="ov-list">${waste.map(x => `<li>🔴 <b>${esc(x.name)}</b> <span class="muted small">· ${esc(x.what)} · ใช้ ${baht(x.cost)} · คลิก ${fmt(x.clicks)} · ยังไม่ได้ลูกค้า</span></li>`).join('')}</ul>` : '<p class="muted">✅ ไม่มีคำที่ใช้เงินแต่ไม่ได้ลูกค้า</p>';
+  const wasteHtml = waste.length ? `<ul class="ov-list">${waste.map(x => `<li>🔴 <b>${esc(x.name)}</b> <span class="muted small">· ${esc(x.what)} · ใช้ ${baht(x.cost)} · คลิก ${fmt(x.clicks)} · ยังไม่ได้ conversion</span></li>`).join('')}</ul>` : '<p class="muted">✅ ไม่มีคำที่ใช้เงินแต่ไม่ได้ conversion</p>';
 
   // 7) สรุปจาก AI ล่าสุด
   const sum = S.summaries[0];
@@ -549,7 +616,7 @@ function overviewHtml(o) {
     ${trendBox('trend-ov', { goal, title: '📈 แนวโน้ม' })}
     <div class="ov-two">${panel(`⚠️ เรื่องที่ต้องดู <span class="count">${fmt(alerts.length)}</span>`, alertHtml)}${panel(`🃏 รออนุมัติ <span class="count">${fmt(pend.length)}</span>`, pendHtml)}</div>
     ${panel('🗂 แคมเปญ 30 วัน', campTbl)}
-    <div class="ov-two">${panel('🟢 คำค้นที่ได้ลูกค้าถูกที่สุด', goodHtml)}${panel('🔴 ใช้เงินแต่ยังไม่ได้ลูกค้า (30 วัน)', wasteHtml)}</div>
+    <div class="ov-two">${panel('🟢 คำค้นที่ได้ conversion ถูกที่สุด', goodHtml)}${panel('🔴 ใช้เงินแต่ยังไม่ได้ conversion (30 วัน)', wasteHtml)}</div>
     ${panel('🤖 สรุปจาก AI ล่าสุด', aiHtml)}
     ${sys}`;
 }
@@ -633,38 +700,39 @@ function renderGoogle(r) {
       kpi('CPA', baht(t.cpa), delta(c.cpa, true)), kpi('คลิก', fmt(t.clicks), delta(c.clicks)),
       kpi('Impressions', fmt(t.impressions), delta(c.impressions)), kpi('CTR', pct(t.ctr), delta(c.ctr)),
       kpi('มูลค่า conversion', baht(t.conversions_value), delta(c.conversions_value)), kpi('ROAS', t.roas ?? '-', delta(c.roas))])}
-    ${trendBox('trend-data', { goal: r.goal.target_cpa, campaign_id: filt.campaign_id, ad_group_id: filt.ad_group_id, title: '📈 แนวโน้ม' + (filt.ad_group_id ? ' · กลุ่มที่เลือก' : filt.campaign_id ? ' · แคมเปญที่เลือก' : ' · ทั้งบัญชี') })}
+    ${trendBox('trend-data', { cards: true, goal: r.goal.target_cpa, campaign_id: filt.campaign_id, ad_group_id: filt.ad_group_id, title: '📈 แนวโน้ม' + (filt.ad_group_id ? ' · กลุ่มที่เลือก' : filt.campaign_id ? ' · แคมเปญที่เลือก' : ' · ทั้งบัญชี') })}
     <div class="split">${panel('ค่าใช้จ่ายและ conversion รายวัน', chart(r.daily, r.coverage))}${findingsList(r)}</div>
     ${tabs(views)}`;
 }
+// กราฟรายวัน: ค่าใช้จ่าย กับ conversion แยกสองแถวบนแกนวันเดียวกัน (ไม่ซ้อนสองสเกลในกราฟเดียว)
+// ทำด้วย HTML/CSS: ตัวหนังสือคมทุกขนาดจอ · ช่วงสั้นมีตัวเลขบนแท่ง · เส้นประ = ค่าเฉลี่ยต่อวัน
+const WEEKDAY_TH = ['อา', 'จ', 'อ', 'พ', 'พฤ', 'ศ', 'ส'];
 function chart(daily, cov, from0) {
   if (!daily.length) return '<div class="muted">-</div>';
   const from = from0 || period().from, n = cov?.days || daily.length;
   const dateAt = i => new Date(Date.parse(from) + i * 864e5).toISOString().slice(0, 10);
   const byDate = new Map(daily.map(d => [d.date, d]));
-  const W = 1000, H = 220, L = 8, B = 22, T = 8, bw = (W - L * 2) / n;
-  const maxC = Math.max(...daily.map(d => d.cost), 1), maxV = Math.max(...daily.map(d => d.conversions), 1);
-  const y = (v, max) => H - B - (v / max) * (H - B - T);
-  const grid = [0.25, 0.5, 0.75, 1].map(f => `<line class="grid-line" x1="${L}" x2="${W - L}" y1="${y(f, 1)}" y2="${y(f, 1)}"/>`).join('');
-  let bars = '', segs = [], seg = [];
-  for (let i = 0; i < n; i++) {
-    const d = byDate.get(dateAt(i)), x = L + i * bw;
-    if (!d) { if (seg.length) segs.push(seg); seg = []; continue; } // เส้น conversion ขาดตรงวันที่ไม่มีข้อมูล ไม่ลากข้าม
-    bars += `<rect class="bar" rx="2" x="${x + bw * 0.15}" y="${y(d.cost, maxC)}" width="${bw * 0.7}" height="${H - B - y(d.cost, maxC)}"/>`;
-    seg.push(`${x + bw / 2},${y(d.conversions, maxV)}`);
-  }
-  if (seg.length) segs.push(seg);
-  const lines = segs.map(p => p.length > 1 ? `<polyline class="line" points="${p.join(' ')}"/>` : `<circle class="dot" cx="${p[0].split(',')[0]}" cy="${p[0].split(',')[1]}" r="3"/>`).join('');
-  const step = Math.ceil(n / 10);
-  const labels = Array.from({ length: n }, (_, i) => i % step === 0 ? `<text class="axis" x="${L + i * bw + bw / 2}" y="${H - 6}" text-anchor="middle">${dateAt(i).slice(5)}</text>` : '').join('');
-  // ช่วงที่ไม่มีข้อมูล: แถบลายทแยง (HTML ซ้อนบนกราฟ เพราะ SVG ยืดแบบ preserveAspectRatio=none ทำให้ตัวหนังสือเบี้ยว)
+  const days = Array.from({ length: n }, (_, i) => ({ date: dateAt(i), d: byDate.get(dateAt(i)) || null }));
+  const have = days.filter(x => x.d), showVal = n <= 14, step = n <= 14 ? 1 : n <= 31 ? 3 : 7;
+  const row = (key, title, unit, short) => {
+    const max = Math.max(...have.map(x => x.d[key]), 0) || 1, avg = have.length ? sumK(have.map(x => x.d), key) / have.length : 0;
+    const best = have.length > 2 ? have.reduce((a, b) => (b.d[key] > a.d[key] ? b : a)).date : null;
+    const cols = days.map(x => x.d
+      ? `<div class="dc-col${x.date === best ? ' top' : ''}">${showVal ? `<span class="dc-val">${short(x.d[key])}</span>` : ''}<i style="block-size:${(x.d[key] / max * 100).toFixed(1)}%"></i></div>`
+      : '<div class="dc-col none" title="ไม่มีข้อมูล"></div>').join('');
+    return `<div class="dc-row dc-${key}"><p class="dc-head"><b>${title}</b> <span class="muted small">เฉลี่ย ${unit(avg)}/วัน · สูงสุด ${unit(max)}</span></p>
+      <div class="dc-plot">${cols}<span class="dc-avg" style="inset-block-end:${(avg / max * 100).toFixed(1)}%"><em>เฉลี่ย</em></span></div></div>`;
+  };
+  const dates = days.map((x, i) => `<span>${i % step === 0 || i === n - 1 ? `${esc(thDate(x.date))}${n <= 14 ? `<small>${WEEKDAY_TH[new Date(x.date + 'T00:00:00Z').getUTCDay()]}</small>` : ''}` : ''}</span>`).join('');
+  const points = days.map(x => ({ t: `${WEEKDAY_TH[new Date(x.date + 'T00:00:00Z').getUTCDay()]}. ${thDate(x.date)} ${x.date.slice(0, 4)}`, r: x.d
+    ? [['ค่าใช้จ่าย', baht(x.d.cost)], ['Conversions', fmt(x.d.conversions, 2) + ' ครั้ง'], ['ต้นทุนต่อ Conversion', x.d.conversions ? baht(x.d.cost / x.d.conversions) : '-'], ['คลิก', fmt(x.d.clicks), 'muted'], ['Impressions', fmt(x.d.impressions), 'muted']]
+    : [['ไม่มีข้อมูล', '-', 'muted']] }));
+  const k = v => v >= 1000 ? '฿' + fmt(v / 1000, 1) + 'k' : '฿' + fmt(v, 0);
+  const body = `<div class="dc" style="--n:${n}">${row('cost', 'ค่าใช้จ่าย', baht, k)}${row('conversions', 'Conversions', v => fmt(v, 1) + ' ครั้ง', v => fmt(v, 1))}<div class="dc-dates">${dates}</div></div>`;
   const runs = cov ? missingRuns(cov, from) : [];
-  const gaps = runs.map(g => `<div class="nodata" style="inset-inline-start:${(L + g.start * bw) / W * 100}%;inline-size:${g.len * bw / W * 100}%" title="${thRange(g.from, g.to)}: ไม่มีข้อมูล">${g.len * bw / W > 0.12 ? `<span>ไม่มีข้อมูล<br>${thRange(g.from, g.to)}</span>` : ''}</div>`).join('');
-  const summary = runs.length ? `มีข้อมูล ${fmt(cov.days_with_data)} จาก ${fmt(n)} วัน (${thRange(cov.first, cov.last)}) · วันที่เป็นลายทแยงยังไม่ได้ดึงข้อมูลมา` : `มีข้อมูลครบทั้ง ${fmt(n)} วัน`;
-  return `<figure class="chart-fig">
-    <div class="legend"><span><i style="background:var(--chart-cost)"></i>ค่าใช้จ่าย (สูงสุด ${baht(maxC)})</span><span><i style="background:var(--chart-conv)"></i>Conversions (สูงสุด ${fmt(maxV, 3)})</span>${runs.length ? '<span><i class="nodata-swatch"></i>ไม่มีข้อมูล</span>' : ''}</div>
-    <div class="chart-box">${hoverWrap(`<svg class="chart" viewBox="0 0 ${W} ${H}" preserveAspectRatio="none" aria-hidden="true">${grid}${bars}${lines}${labels}</svg>`, Array.from({ length: n }, (_, i) => { const d = byDate.get(dateAt(i)); return { t: thDate(dateAt(i)) + ' ' + dateAt(i).slice(0, 4), r: d ? [['ค่าใช้จ่าย', baht(d.cost)], ['Conversions', fmt(d.conversions, 2)], ['CPA', baht(d.cpa)], ['คลิก', fmt(d.clicks), 'muted'], ['Impressions', fmt(d.impressions), 'muted']] : [['ไม่มีข้อมูล', '-', 'muted']] }; }), L / W, bw / W, `กราฟค่าใช้จ่ายและ conversion รายวัน ${n} วัน`, gaps)}</div>
-    <figcaption class="small muted">${summary}</figcaption></figure>`;
+  const summary = runs.length ? `มีข้อมูล ${fmt(cov.days_with_data)} จาก ${fmt(n)} วัน (${thRange(cov.first, cov.last)}) · ช่องลายทแยง = วันที่ยังไม่ได้ดึงข้อมูล` : `มีข้อมูลครบทั้ง ${fmt(n)} วัน`;
+  return `<figure class="chart-fig">${hoverWrap(body, points, 0, 1 / n, `ค่าใช้จ่ายและ conversion รายวัน ${n} วัน`)}
+    <figcaption class="small muted">${summary} · แท่งเข้ม = วันที่สูงสุด · ชี้ที่แท่งหรือกดลูกศรเพื่อดูตัวเลขของวันนั้น</figcaption></figure>`;
 }
 // ไม่มีแถวในช่วงนี้: บอกตามรอบ sync ล่าสุดจริง (ยังไม่เคย sync / sync ล้มเหลว / sync สำเร็จแต่แพลตฟอร์มไม่มียอด)
 function socialEmpty(r) {
@@ -683,100 +751,11 @@ function renderSocial(r) {
     ${panel(`${unit} <span class="count">${fmt(r.items.length)}</span>`, rowsOr(r.items, () => dataTable('t-social', unit, [{ t: 'ชื่อ' }, { t: 'แคมเปญ' }, { t: 'สถานะ' }, { t: 'งบ/วัน', type: 'number' }, { t: 'Spend', type: 'number', sorted: 'descending' }, { t: 'คลิก', type: 'number' }, { t: 'Results', type: 'number' }, { t: 'Cost/result', type: 'number' }],
       r.items.map(x => [C(esc(x.name) + sub(x.id), x.name), C(x.campaign_id ? pick('campaign_id', x.campaign_id, x.campaign_name || x.campaign_id) : '-', x.campaign_name), C(state(x.status), x.status), money(x.daily_budget), money(x.cost), m(x.clicks), m(x.conversions, 3), money(x.cpa)])), 'ไม่มีรายการที่ตรงกับตัวกรอง'))}`;
 }
-// ---------- เปรียบเทียบ (วันที่เลือก vs ค่าเฉลี่ยต่อวัน 7 / 14 / 30 วันก่อนหน้า) ----------
-let cmpPlatform = 'google', cmpWindow = 7, lastCmpSig = '';
-// [key, label, รูปแบบ, ยิ่งน้อยยิ่งดี] · null = ไม่บอกดี/แย่ (ใช้เงินมาก/น้อยขึ้นกับเป้า) แสดงสีกลาง
-const CMP_ROWS = [['cost', 'ค่าใช้จ่าย', 'baht', null], ['conversions', 'Conversions', 'n3'], ['cpa', 'CPA', 'baht', true], ['clicks', 'คลิก', 'n0'], ['impressions', 'Impressions', 'n0'], ['ctr', 'CTR', 'pct'], ['cpc', 'CPC', 'baht', true], ['conversions_value', 'มูลค่า conversion', 'baht'], ['roas', 'ROAS', 'n2']];
-const cmpFmt = (f, v) => f === 'baht' ? baht(v) : f === 'pct' ? pct(v) : fmt(v, f === 'n3' ? 3 : f === 'n2' ? 2 : f === 'n1' ? 1 : 0);
+// ลูกศร % เปลี่ยน (สีตามดี/แย่ · null = สีกลาง)
 function chg(v, inverse) {
   if (v === null || v === undefined) return '<span class="muted">-</span>';
   const good = inverse ? v < 0 : v > 0;
   return `<span class="delta ${v === 0 || inverse === null ? 'flat' : good ? 'up' : 'down'}">${v > 0 ? '▲' : v < 0 ? '▼' : '•'} ${fmt(Math.abs(v), 1)}%</span>`;
-}
-const ALERT_TH = { bad: 'สำคัญ', warn: 'เฝ้าดู' };
-async function loadCompare() {
-  if (!S) return;
-  lastCmpSig = JSON.stringify([S.counts, S.ingest_runs[0]?.id]);
-  const body = $('#compareBody');
-  body.setAttribute('aria-busy', 'true');
-  try {
-    const want = cmpPlatform + cmpWindow;
-    const c = await api(`/ui/compare?platform=${cmpPlatform}&window=${cmpWindow}`);
-    if (want !== cmpPlatform + cmpWindow) return;
-    renderCompare(c);
-    restoreSorts(body);
-  } catch (e) { body.innerHTML = empty('โหลดไม่ได้: ' + esc(e.message)); }
-  finally { body.removeAttribute('aria-busy'); }
-}
-$('#cmpPlatform').onchange = e => { cmpPlatform = e.target.value; loadCompare(); };
-// วันล่าสุดเสมอ · เลือกแค่ช่วงที่ใช้เทียบ
-segment('#cmpWindow', 'w', v => { cmpWindow = Number(v); loadCompare(); });
-
-function renderCompare(c) {
-  const body = $('#compareBody');
-  if (!c.date) { body.innerHTML = empty(`ยังไม่มีข้อมูล ${esc(cmpPlatform === 'google' ? 'Google Ads' : cmpPlatform)}<br>รอ workflow n8n ส่ง <code>/ingest/*</code> แล้ว <code>/ingest/complete</code>`); return; }
-  const t = c.totals, W = c.windows.filter(w => w.days === c.alert_window).slice(0, 1);
-  const wLabel = w => `เฉลี่ย ${w.days} วัน`;
-  const wNote = w => w.days_with_data < w.days ? `มีข้อมูล ${w.days_with_data} จาก ${w.days} วัน` : `${thRange(w.from, w.to)}`;
-  $('#compareLine').textContent = `${thDate(c.date)} ${c.date.slice(0, 4)} (วันล่าสุด) เทียบกับค่าเฉลี่ยต่อวันของ ${W[0].days} วันก่อนหน้า`;
-
-  const tile = ([k, label, f, inv]) => kpi(label, cmpFmt(f, t[k]), W.map(w => `<span class="cmp-chip">${chg(w.change_pct[k], inv)} เทียบเฉลี่ย ${w.days} วัน ${cmpFmt(f, w.avg[k])}</span>`).join(' '));
-  const item = a => `<li class="finding ${esc(a.level)}"><span class="lv">${esc(ALERT_TH[a.level] || a.level)}</span><span>${esc(a.message)}</span></li>`;
-  const alerts = c.alerts.length
-    ? `<ul class="findings">${c.alerts.slice(0, 8).map(item).join('')}</ul>${c.alerts.length > 8 ? `<details class="more"><summary>ดูอีก ${c.alerts.length - 8} รายการ</summary><ul class="findings">${c.alerts.slice(8).map(item).join('')}</ul></details>` : ''}`
-    : '<p class="muted">✅ ไม่มีอะไรผิดปกติเมื่อเทียบกับค่าเฉลี่ย</p>';
-  const s = c.settings;
-  const alertFoot = `<p class="small muted foot">ตัดสินจากค่าเฉลี่ย ${esc(c.alert_window)} วันที่เลือก · ยอดขั้นต่ำ ${baht(s.min_cost)} · ใช้เงินเพิ่ม ≥ ${s.cost_up_pct}% · conversion ลด ≥ ${s.conv_drop_pct}% · CPA เพิ่ม ≥ ${s.cpa_up_pct}% · CTR ลด ≥ ${s.ctr_down_pct}% · แจ้งเข้าแชท: ${s.notify === 'every' ? 'ทุกครั้งที่มีข้อมูลใหม่' : s.notify === 'important' ? 'เฉพาะเมื่อมีเรื่องสำคัญ' : 'ปิด'} · แชทใช้ค่าเฉลี่ย ${esc(s.alert_window)} วัน (แก้ได้ที่หน้าตั้งค่า → compare)</p>`;
-
-  const head = ['ตัวชี้วัด', { t: thDate(c.date), n: 1 }, ...W.flatMap(w => [{ t: wLabel(w), n: 1 }, { t: 'เปลี่ยน', n: 1 }])];
-  const metricTable = table('เทียบตัวชี้วัด', head, CMP_ROWS.map(([k, label, f, inv]) => [esc(label), cmpFmt(f, t[k]), ...W.flatMap(w => [cmpFmt(f, w.avg[k]), chg(w.change_pct[k], inv)])]))
-    + `<p class="small muted foot">${W.map(w => `${wLabel(w)}: ${esc(wNote(w))}`).join(' · ')} · ค่าเฉลี่ย = ผลรวม ÷ วันที่มีข้อมูล · CTR / CPC / CPA / ROAS คิดจากผลรวมของช่วง</p>`;
-
-  const money = v => C(baht(v), v), num = (v, d = 0) => C(fmt(v, d), v), dc = (v, inv) => C(chg(v, inv), v);
-  const camps = c.campaigns;
-  const N = W[0].days;
-  const campTable = camps.length ? dataTable('t-cmp-camp', 'แคมเปญเทียบค่าเฉลี่ย', [{ t: 'แคมเปญ' }, { t: 'ค่าใช้จ่าย', type: 'number', sorted: 'descending' }, { t: `เฉลี่ย ${N}ว`, type: 'number' }, { t: 'เปลี่ยน', type: 'number' }, { t: 'Conv.', type: 'number' }, { t: `เฉลี่ย ${N}ว`, type: 'number' }, { t: 'เปลี่ยน', type: 'number' }, { t: 'CPA', type: 'number' }, { t: `เฉลี่ย ${N}ว`, type: 'number' }, { t: 'เปลี่ยน', type: 'number' }],
-    camps.map(x => {
-      const aw = x.windows.find(w => w.days === N) || x.windows[0];
-      return [C(esc(x.name) + (x.alert_level ? ' ' + pill(x.alert_level, ALERT_TH[x.alert_level]) : '') + sub(`${x.campaign_id}${x.status ? ' · ' + (STATUS_EN[x.status] || x.status) : ''}`), x.name),
-        money(x.today.cost), money(aw.avg.cost), dc(aw.change_pct.cost, null),
-        num(x.today.conversions, 3), num(aw.avg.conversions, 3), dc(aw.change_pct.conversions),
-        money(x.today.cpa), money(aw.avg.cpa), dc(aw.change_pct.cpa, true)];
-    })) : empty('ไม่มีแคมเปญ');
-
-  body.innerHTML = `
-    ${kpis(CMP_ROWS.slice(0, 4).map(tile))}
-    <div class="split">${panel(`ค่าใช้จ่ายรายวัน ${N + 1} วัน เทียบเส้นค่าเฉลี่ย`, cmpChart({ ...c, windows: W }))}${panel(`เรื่องที่ควรดู <span class="count">${fmt(c.alerts.length)}</span>`, alerts + alertFoot)}</div>
-    ${panel('ตัวชี้วัดทั้งหมด', metricTable)}
-    ${panel(`รายแคมเปญ <span class="count">${fmt(camps.length)}</span>`, campTable, ' <span class="small muted">% = เปลี่ยนจากค่าเฉลี่ยต่อวันของช่วงนั้น</span>')}`;
-}
-
-// แท่ง = ค่าใช้จ่ายรายวัน (วันที่เลือกสีเข้ม) · เส้นประ = ค่าเฉลี่ยต่อวันของแต่ละช่วง
-function cmpChart(c) {
-  const maxW = Math.max(...c.windows.map(w => w.days));
-  const n = maxW + 1, start = Date.parse(c.date) - maxW * 864e5;
-  const dateAt = i => new Date(start + i * 864e5).toISOString().slice(0, 10);
-  const byDate = new Map(c.daily.map(d => [d.date, d]));
-  const Wd = 1000, H = 220, L = 8, B = 22, T = 8, bw = (Wd - L * 2) / n;
-  const max = Math.max(...c.daily.map(d => d.cost), ...c.windows.map(w => w.avg.cost || 0), 1);
-  const y = v => H - B - (v / max) * (H - B - T);
-  let bars = '';
-  for (let i = 0; i < n; i++) {
-    const d = byDate.get(dateAt(i)); if (!d) continue;
-    const x = L + i * bw, sel = d.date === c.date;
-    bars += `<rect class="bar${sel ? ' sel' : ''}" rx="2" x="${x + bw * 0.15}" y="${y(d.cost)}" width="${bw * 0.7}" height="${H - B - y(d.cost)}"/>`;
-  }
-  const lines = c.windows.filter(w => w.days_with_data).map((w, i) => {
-    const x1 = L + (n - 1 - w.days) * bw;
-    return `<line class="avg avg${i}" x1="${x1}" x2="${L + (n - 1) * bw}" y1="${y(w.avg.cost)}" y2="${y(w.avg.cost)}"><title>เฉลี่ย ${w.days} วัน ${baht(w.avg.cost)}/วัน</title></line>`;
-  }).join('');
-  const step = Math.ceil(n / 10);
-  const labels = Array.from({ length: n }, (_, i) => i % step === 0 || i === n - 1 ? `<text class="axis" x="${L + i * bw + bw / 2}" y="${H - 6}" text-anchor="middle">${dateAt(i).slice(5)}</text>` : '').join('');
-  const legend = c.windows.map((w, i) => `<span><i class="avg-swatch avg${i}"></i>เฉลี่ย ${w.days} วัน ${baht(w.avg.cost)}</span>`).join('');
-  return `<figure class="chart-fig">
-    <div class="legend"><span><i style="background:var(--brand)"></i>${esc(thDate(c.date))} ${baht(c.totals.cost)}</span>${legend}</div>
-    <div class="chart-box">${hoverWrap(`<svg class="chart" viewBox="0 0 ${Wd} ${H}" preserveAspectRatio="none" aria-hidden="true">${bars}${lines}${labels}</svg>`, Array.from({ length: n }, (_, i) => { const d = byDate.get(dateAt(i)); return { t: thDate(dateAt(i)) + ' ' + dateAt(i).slice(0, 4) + (dateAt(i) === c.date ? ' · วันที่เทียบ' : ''), r: d ? [['ค่าใช้จ่าย', baht(d.cost)], ['Conversions', fmt(d.conversions, 2)], ...c.windows.filter(w => w.days_with_data).map(w => [`เฉลี่ย ${w.days} วัน`, baht(w.avg.cost) + '/วัน', 'muted'])] : [['ไม่มีข้อมูล', '-', 'muted']] }; }), L / Wd, bw / Wd, `ค่าใช้จ่ายรายวัน ${n} วัน เทียบค่าเฉลี่ย`)}</div>
-    <figcaption class="small muted">${n} วันล่าสุด (แท่งเข้ม = วันล่าสุด) · ช่องว่าง = วันที่ไม่มีข้อมูล</figcaption></figure>`;
 }
 
 // ---------- proposals ----------

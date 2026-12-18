@@ -211,7 +211,11 @@ async function ingest(kind, body) {
     else byKey.set(key, row);
   }
   const cols = [...spec.pk, ...spec.cols.filter(c => !spec.pk.includes(c)), ...METRICS, 'extra', 'updated_at'];
-  const upd = cols.filter(c => !spec.pk.includes(c)).map(c => `${c} = excluded.${c}`).join(', ');
+  // งบ: Google ส่งค่างบ "ปัจจุบัน" มากับทุกวัน จึงไม่เขียนทับงบของวันเก่าที่เคยบันทึกไว้ (เก็บเป็นประวัติงบตั้งแต่เริ่มใช้ระบบ)
+  const keepFrom = addDays(bkkDate(), -1);
+  const upd = cols.filter(c => !spec.pk.includes(c)).map(c => spec.table === 'campaign_daily' && c === 'daily_budget'
+    ? `daily_budget = CASE WHEN excluded.date >= '${keepFrom}' THEN excluded.daily_budget ELSE COALESCE(campaign_daily.daily_budget, excluded.daily_budget) END`
+    : `${c} = excluded.${c}`).join(', ');
   const at = nowIso();
   const list = [...byKey.values()];
   for (const row of list) row.updated_at = at;
@@ -1103,7 +1107,9 @@ async function handleUi(req, url, rawBody) {
     if (!/^\d{4}-\d{2}-\d{2}$/.test(from) || !/^\d{4}-\d{2}-\d{2}$/.test(to)) return fail(400, 'ต้องส่ง from และ to เป็น YYYY-MM-DD');
     const rows = q.ad_group_id ? (await rowsIn('ad_group_daily', cid, from, to)).filter(r => r.ad_group_id === String(q.ad_group_id))
       : (await rowsIn('campaign_daily', cid, from, to)).filter(r => !q.campaign_id || r.campaign_id === String(q.campaign_id));
-    const daily = [...groupBy(rows, r => r.date)].sort(([a], [b]) => a.localeCompare(b)).map(([date, rs]) => ({ date, ...sumMetrics(rs) }));
+    // daily_budget = งบ/วันรวมของแคมเปญในขอบเขต (ระดับกลุ่มโฆษณาไม่มีงบ → null)
+    const budgetOf = rs => q.ad_group_id ? null : round(rs.reduce((n, r) => n + num(r.daily_budget), 0)) || null;
+    const daily = [...groupBy(rows, r => r.date)].sort(([a], [b]) => a.localeCompare(b)).map(([date, rs]) => ({ date, ...sumMetrics(rs), daily_budget: budgetOf(rs) }));
     const all = await S('SELECT MIN(date) AS first, MAX(date) AS last FROM campaign_daily' + (cid ? ' WHERE customer_id = ?' : '')).get(...(cid ? [cid] : []));
     return ok({ from, to, daily, first: all?.first || null, last: all?.last || null });
   }
