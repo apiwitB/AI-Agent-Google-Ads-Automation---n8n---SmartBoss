@@ -47,7 +47,7 @@ Google Ads ──(อ่านทุกวัน 06:00)──► W1 Sync ──�
 |---|---|---|
 | เว็บ + API + ฐานข้อมูล | Render แผนฟรี (`smartboss-ads-web` + Postgres ฟรี) | เก็บข้อมูลโฆษณา, เปรียบเทียบ, การ์ด, แชท, หน้าตั้งค่า |
 | n8n | `https://n8n.poolvillapattayaparty.com` | ตั้งเวลา, เรียก Google Ads, เรียก OpenAI |
-| Workflow | ไฟล์รวม `w-all-in-one.json` (W1+W3+W4) + `w5-error.json` | สร้างจาก `build.js` เท่านั้น |
+| Workflow | ไฟล์รวม `w-all-in-one.json` (Google + Meta + GA4 + ปุ่มอนุมัติ) + `w5-error.json` | สร้างจาก `build.js` เท่านั้น |
 | Google Ads | บัญชีจริงของลูกค้า (เลขอยู่ใน n8n เท่านั้น) ผ่าน service account **สิทธิ์อ่านอย่างเดียว** | |
 | AI | OpenAI `gpt-6.1-sol` | |
 

@@ -34,6 +34,17 @@ const change = opt(obj({ status: text, amount: num, cpc_bid: num, daily_budget: 
 
 const schemas = {
   ingest: obj({ customer_id: id, account_id: id, rows: list(row) }),
+  metaDetails: obj({ account_id: id,
+    ads: list(obj({ ad_id: id, name: text, campaign_id: id, campaign_name: text, adset_name: text, status: text, title: text, body: text, thumbnail_url: text, quality_ranking: text, engagement_ranking: text, conversion_ranking: text, format: text, cta: text, link_url: text, post_id: text })),
+    reach: list(obj({ level: text, entity_id: id, days: num, date_to: date, reach: num, frequency: num })),
+    coverage: list(obj({ group: text, label: text, have: num, total: num, error: text })),
+    ad_rows: list(obj({ ad_id: id, date, impressions: num, clicks: num, cost: num, conversions: num, video_plays: num, video_p25: num, video_p50: num, video_p75: num, video_p100: num, video_thruplay: num, link_clicks: num })),
+    breakdowns: list(obj({ date, kind: text, value: text, impressions: num, clicks: num, cost: num, conversions: num, link_clicks: num })) }),
+  googleChanges: obj({ customer_id: id, error: text, rows: list(obj({ event_id: id, changed_at: text, user_email: text, client_type: text, resource_type: text, operation: text, resource_name: text, campaign_id: id, campaign_name: text, ad_group_id: id, ad_group_name: text, item_name: text,
+    changes: list(obj({ field: z.string(), from: z.unknown(), to: z.unknown() })) })) }),
+  ga4Line: obj({ property_id: id, rows: list(obj({ date, source_medium: text, landing_page: text, link_url: text, link_name: text, is_customer: bool, clicks: num })) }),
+  gtm: obj({ container_id: text, container_name: text, version: text, tags: list(obj({ tag_id: id, name: text, type: text, destination: text, event_name: text, triggers: list(z.string()), paused: bool })) }),
+  ga4: obj({ property_id: id, rows: list(obj({ date, host: text, source_medium: text, campaign_id: id, landing_page: text, sessions: num, engaged_sessions: num, key_events: num, engagement_seconds: num })), breakdowns: list(obj({ date, host: text, source_medium: text, kind: text, value: text, sessions: num, engaged_sessions: num, key_events: num, engagement_seconds: num })) }),
   ingestComplete: obj({ status: text, platform: text, customer_id: id, account_id: id, from: date, to: date, error: opt(z.union([z.string(), z.looseObject({})])), rows_upserted: num, duration_ms: num }),
   accounts: obj({ accounts: list(obj({ customer_id: id, name: text, currency_code: text, time_zone: text })) }),
   summary: obj({ customer_id: id, period_from: date, period_to: date, title: text, body: text, chat_text: text, highlights: list(z.unknown()), notify: bool }),

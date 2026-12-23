@@ -219,6 +219,15 @@ const step = async (name, fn) => { await fn(); pass++; console.log('  ✓', name
     assert.equal((await call('POST', A + '/typing')).body.ok, true);
   });
   await step('แชทจากหน้าเว็บ → webhook bot.message', async () => { await call('POST', '/ui/chat', { user_id: 'u-002', text: 'สรุปยอดเมื่อวาน' }, null); const w = received.at(-1); assert.equal(w.event, 'bot.message'); assert.equal(w.body.data.text, 'สรุปยอดเมื่อวาน'); assert.equal(w.valid, true); });
+  await step('หน้าเว็บ: header ความปลอดภัย + ไอคอนแท็บ', async () => {
+    for (const p of ['/', '/app.js', '/ui/state', '/health']) {
+      const h = (await fetch(base + p)).headers;
+      assert.equal(h.get('x-content-type-options'), 'nosniff', p); assert.equal(h.get('x-frame-options'), 'DENY', p);
+      assert.match(h.get('content-security-policy') || '', /frame-ancestors 'none'/, p); assert.equal(h.get('referrer-policy'), 'same-origin', p);
+    }
+    const icon = await fetch(base + '/favicon.svg'); assert.equal(icon.status, 200); assert.equal(icon.headers.get('content-type'), 'image/svg+xml');
+    assert.ok((await (await fetch(base + '/')).text()).includes('href="/favicon.svg"'));
+  });
   await step('หน้าเว็บโหลดได้', async () => { const r = await fetch(base + '/'); assert.equal(r.status, 200); assert.ok((await r.text()).includes('Smartboss Ads')); });
   await step('ingest ซ้ำ = upsert ทับ ไม่เพิ่มแถว', async () => {
     await call('POST', A + '/ingest/campaigns', { customer_id: '1234567890', rows: [{ campaign_id: '2214', name: 'Pattaya', date: y, impressions: 4000, clicks: 300, cost_micros: 1500000000, conversions: 25 }] });
@@ -273,6 +282,55 @@ const step = async (name, fn) => { await fn(); pass++; console.log('  ✓', name
     assert.equal((await call('POST', A + '/ingest/complete', { customer_id: CU, status: 'success' })).body.chat_message_id, null);
   });
   await step('เปรียบเทียบ: ไม่มีข้อมูล → date null ไม่ล้ม', async () => { const c = (await call('GET', '/ui/compare?platform=tiktok&customer_id=000', null, null)).body; assert.equal(c.date, null); assert.equal(c.alerts.length, 0); });
+
+  await step('Meta: ช่วงก่อนหน้า / รายวัน / กรองชุดโฆษณา / งบไม่นับซ้ำ / ไม่ใช้เป้า Google / /ui/daily', async () => {
+    const row = (date, campaign_id, adset_id, spend, results, more) => ({ date, campaign_id, campaign_name: 'Camp ' + campaign_id, adset_id, adset_name: 'Set ' + adset_id, status: 'ACTIVE', impressions: 1000, clicks: 50, spend, results, ...more });
+    const cbo = { daily_budget: 500, budget_level: 'campaign' }, abo = v => ({ daily_budget: v, budget_level: 'adset' });
+    await call('POST', A + '/ingest/meta/adsets', { account_id: '888', rows: [
+      row('2025-03-09', 'M1', 's1', 100, 2, cbo), row('2025-03-11', 'M1', 's1', 300, 3, cbo), row('2025-03-11', 'M1', 's2', 400, 0, cbo), row('2025-03-12', 'M1', 's1', 100, 1, cbo),
+      row('2025-03-11', 'M2', 's3', 900, 3, abo(200)), row('2025-03-11', 'M2', 's4', 10, 0, { ...abo(300), status: 'PAUSED' })] });
+    await call('POST', A + '/ingest/meta/details', { account_id: '888',
+      ads: [{ ad_id: 'd1', name: 'Ad 1', campaign_id: 'M1', adset_name: 'Set s1', quality_ranking: 'BELOW_AVERAGE_10' }, { ad_id: 'd2', name: 'Ad 2', campaign_id: 'M1', adset_name: 'Set s2' }],
+      ad_rows: [{ ad_id: 'd1', date: '2025-03-11', clicks: 10, cost: 350, conversions: 1 }, { ad_id: 'd2', date: '2025-03-11', cost: 50 }],
+      breakdowns: [{ date: '2025-03-11', kind: 'hour', value: '10', clicks: 5, cost: 20 }] });
+    const get = qs => call('GET', '/ui/social?from=2025-03-11&to=2025-03-12' + qs, null, null).then(r => r.body.meta);
+    const r = await get('');
+    assert.equal(r.totals.cost, 1710); assert.equal(r.totals.previous.cost, 100); assert.equal(r.totals.change_pct.cost, 1610); assert.ok('cpc' in r.totals.change_pct && 'cvr' in r.totals.change_pct);
+    assert.deepEqual(r.daily.map(d => [d.date, d.cost]), [['2025-03-11', 1610], ['2025-03-12', 100]]);
+    assert.deepEqual(r.campaigns.map(c => [c.campaign_id, c.daily_budget, c.ad_sets, c.status]), [['M2', 200, 2, 'ACTIVE'], ['M1', 500, 2, 'ACTIVE']]);
+    assert.deepEqual(r.goal, { target_cpa: null }); assert.ok(r.campaigns.every(c => c.cpa_status === 'none')); assert.ok(!r.rule_findings.some(f => f.rule === 'cpa_over_target'));
+    assert.deepEqual(r.rule_findings.map(f => f.rule), ['social_no_result', 'social_quality']);
+    assert.deepEqual(r.row_counts, { items: [4, 4], campaigns: [2, 2], ads: [2, 2] }); assert.equal(r.details.breakdowns.hour[0].cvr, 0); assert.equal(r.details.ads[0].cvr, 0.1);
+    const g = await get('&ad_group_id=s1');
+    assert.equal(g.scope, 'ad_group'); assert.equal(g.filters.campaign_id, 'M1'); assert.equal(g.totals.cost, 400); assert.equal(g.totals.previous.cost, 100); assert.equal(g.daily.length, 2);
+    assert.deepEqual(g.items.map(i => i.id), ['s1']); assert.deepEqual(g.details.ads.map(a => a.ad_id), ['d1']); assert.deepEqual(g.details.breakdowns, {}); assert.equal(g.options.ad_groups.length, 4);
+    const f = await get('&q=ad 2');
+    assert.deepEqual(f.details.ads.map(a => a.ad_id), ['d2']); assert.deepEqual(f.row_counts.ads, [1, 2]);
+    const st = (await call('GET', '/ui/state', null, null)).body.settings; st.goal.meta_target_cpa = 100;
+    await call('POST', '/ui/settings', { settings: st }, null);
+    const t = await get('');
+    assert.equal(t.goal.target_cpa, 100); assert.ok(t.rule_findings.some(x => x.rule === 'cpa_over_target' && x.campaign_id === 'M2'));
+    const d = (await call('GET', '/ui/daily?platform=meta&from=2025-03-11&to=2025-03-12&ad_group_id=s1', null, null)).body;
+    assert.deepEqual(d.daily.map(x => [x.cost, x.daily_budget]), [[300, null], [100, null]]); assert.equal(d.first, '2025-03-09');
+  });
+
+  await step('/weekly-review: ผลเก่าเกิน 6 วันไม่นับ · บอกเหตุผลที่ AI ข้าม · การ์ดที่กดไปแล้วไม่ถูกส่ง · ข้อมูลไม่ครบช่วง = ไม่เทียบ', async () => {
+    const S1 = (sql, a) => pool.query(sql, a), ago = d => new Date(Date.now() - d * 864e5).toISOString();
+    const get = async () => (await call('GET', '/api/agent/ads/weekly-review?from=2025-03-11&to=2025-03-12')).body;
+    await S1("INSERT INTO summaries (id, title, body, data, created_at) VALUES ('sw1','t','b',$1,$2)", [JSON.stringify({ platform: 'google', body: 'ของรอบก่อน' }), ago(7)]);
+    await S1("INSERT INTO messages (message_id, from_role, kind, text, sent_at) VALUES ('sw1','bot','text','🤖 AI รายสัปดาห์ของ Meta ไม่ได้ทำงาน: ข้อมูลเก่า บัญชี 1234567890',$1)", [ago(0.1)]);
+    const put = (id, status) => S1('INSERT INTO proposals (id, code, status, type, created_at, updated_at, data) VALUES ($1,$1,$2,$3,$4,$4,$5)', [id, status, 'pause_ad', ago(0.1), JSON.stringify({ id, status, type: 'pause_ad', source: 'ai', target_name: id, plan: 'หยุด', reason: 'แพง', score: 80 })]);
+    await put('sw-pending', 'pending'); await put('sw-done', 'approved');
+    let r = await get();
+    assert.equal(r.google.result, null); assert.match(r.google.no_result_reason, /ยังไม่มีผล/); assert.equal(r.meta.no_result_reason, 'ข้อมูลเก่า บัญชี');
+    const names = r.cards.map(c => c.name); assert.ok(names.includes('sw-pending') && !names.includes('sw-done'));
+    await S1("INSERT INTO summaries (id, title, body, data, created_at) VALUES ('sw2','t','b',$1,$2)", [JSON.stringify({ platform: 'google', body: 'รอบนี้ดีขึ้น (12345678901)' }), ago(0.1)]);
+    r = await get(); assert.equal(r.google.result.body, 'รอบนี้ดีขึ้น');
+    const span = async (from, to) => (await call('GET', `/api/agent/ads/weekly-review?from=${from}&to=${to}`)).body.meta;
+    assert.ok((await span('2025-03-11', '2025-03-12')).change_pct, 'ข้อมูลครบช่วง เทียบได้');
+    const short = await span('2025-03-12', '2025-03-14'); assert.equal(short.last_data, '2025-03-12'); assert.equal(short.change_pct, null);
+    assert.equal((await call('GET', '/api/agent/ads/weekly-review', null, null)).status, 401);
+  });
 
   console.log(`\nผ่าน ${pass} ข้อ`);
   server.close(); hook.close();

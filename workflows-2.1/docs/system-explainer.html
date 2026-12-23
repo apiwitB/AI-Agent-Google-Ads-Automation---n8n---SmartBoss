@@ -1,0 +1,133 @@
+<!DOCTYPE html>
+<html lang="th"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ระบบดูแลโฆษณาทำงานยังไง</title>
+<meta name="claude:search" content="หน้าอธิบายระบบ Smartboss Ads แบบไม่ต้องมีพื้นฐาน เป็นแผนที่รถไฟฟ้าที่กดเลือกได้ว่าอนุมัติ ปฏิเสธ หรือปล่อยหมดอายุ แล้วดูว่าเกิดอะไรขึ้น มีตารางเวลาของงานทั้ง 7 สาย ตัวอย่างการ์ดขออนุมัติ สถานะปัจจุบัน และคำศัพท์">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;600;800&family=Anuphan:wght@400;600;700&display=swap">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#fff,#0e1116);--ink:light-dark(#111,#f2f3f5);--mute:light-dark(#555b66,#a9b0bb);--rule:light-dark(#d9dbe0,#333944);--off:light-dark(#d3d6dc,#3a414d);--blue:light-dark(#0a5cff,#5b91ff);--red:light-dark(#e6261f,#ff665f);--amber:#ffb400;--green:light-dark(#00884c,#2fc981);--soft:light-dark(#f3f4f6,#191e26)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:17px/1.65 Figtree,Anuphan,'Noto Sans Thai',sans-serif;overflow-wrap:break-word}
+section,header,footer{padding:clamp(32px,5vw,68px) max(5vw,16px)}
+section>*,header>*,footer>*{max-width:1160px;margin-inline:auto}
+h1,h2,h3{font-weight:800;line-height:1.25;margin:0;text-wrap:balance}
+h1{font-size:clamp(32px,5vw,50px)}h2{font-size:clamp(26px,3.4vw,36px)}h3{font-size:19px;font-weight:700}
+p{margin:8px 0 0;text-wrap:pretty}.lead{font-size:18px;color:var(--mute)}.lead span{display:block;max-width:44em}
+header{padding-bottom:28px}
+figure{margin:20px auto 0;container:map/inline-size}
+svg{display:block;width:100%;height:auto}svg path{fill:none;stroke-width:14;stroke-linejoin:round;stroke-linecap:round}
+svg circle{fill:var(--bg);stroke:var(--ink);stroke-width:5}svg text{fill:var(--ink);font-weight:600}
+.wide{font-size:17px}.tall{font-size:15px;display:none;max-width:430px;margin-inline:auto}
+svg .s{font-weight:400;fill:var(--mute)}
+@container map (inline-size < 700px){.wide{display:none}.tall{display:block}}
+.yes path,.no path{stroke:var(--off);transition:stroke .25s}.yes circle,.no circle{stroke:var(--off)}.yes text,.no text{fill:var(--mute)}
+[data-pick=ok] .yes path{stroke:var(--green)}[data-pick=no] .no path,[data-pick=late] .no path{stroke:var(--ink)}
+[data-pick=ok] .yes circle,[data-pick=no] .no circle,[data-pick=late] .no circle{stroke:var(--ink)}
+[data-pick=ok] .yes text,[data-pick=no] .no text,[data-pick=late] .no text{fill:var(--ink)}
+.pick{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin-top:20px}.pick b{flex:1 1 100%}
+button{font:inherit;font-weight:600;min-height:46px;padding:8px 20px;border:2px solid var(--ink);background:none;color:inherit;border-radius:23px;cursor:pointer}
+button[aria-pressed=true]{background:var(--ink);color:var(--bg)}button:focus-visible{outline:3px solid var(--blue);outline-offset:3px}
+#out{margin-top:16px;min-height:14.5em}#out ol{margin:8px 0 0;padding-inline-start:1.4em}#out li{padding-block:2px}
+.job{display:grid;grid-template-columns:104px 40px minmax(0,1fr) 210px;column-gap:14px}
+.job time,.job .t{font-weight:800;font-size:24px;line-height:1.3;padding-top:14px;font-variant-numeric:tabular-nums}
+.job i{position:relative;background:linear-gradient(var(--c),var(--c)) center/12px 100% no-repeat}
+.job i::after{content:"";position:absolute;left:8px;top:18px;width:24px;height:24px;border-radius:50%;background:var(--bg);border:5px solid var(--ink)}
+.job div{padding:14px 0 22px}.job p{margin-top:2px}.job .k{padding-top:16px;color:var(--mute);font-size:15px}
+.day{margin-top:34px;padding-bottom:6px;border-bottom:3px solid var(--ink)}
+.two{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,340px),1fr));gap:36px clamp(28px,5vw,72px);margin-top:26px}
+.team{list-style:none;padding:0;margin:0}.team li{padding:14px 0;border-top:2px solid var(--rule)}
+.card{background:var(--soft);border-radius:16px;padding:22px;align-self:start}.card dl{margin:14px 0 0}.card dt{color:var(--mute);font-size:15px}.card dd{margin:0 0 10px}
+.fake{display:flex;gap:8px;flex-wrap:wrap;margin-top:8px}.fake span{border-radius:20px;padding:5px 16px;font-weight:600;background:var(--ink);color:var(--bg)}.fake span+span{background:none;color:inherit;box-shadow:inset 0 0 0 2px var(--ink)}
+.score{display:grid;grid-template-columns:50fr 30fr 20fr;margin-top:30px;gap:3px}.score div{padding-top:10px;border-top:14px solid var(--c);line-height:1.4}.score b{display:block;font-size:20px}
+.blue{background:light-dark(#0a5cff,#0b3aa0);color:#fff}.blue .two{gap:10px clamp(28px,5vw,72px)}.blue h3{padding-top:16px;border-top:2px solid #ffffff70}.blue button:focus-visible{outline-color:#fff}
+.now li{padding:10px 0;border-top:2px solid var(--rule)}.now ul{list-style:none;margin:10px 0 0;padding:0}
+.words{columns:2 320px;column-gap:56px;margin-top:20px}.words div{break-inside:avoid;padding-bottom:14px}.words dt{font-weight:700}.words dd{margin:0;color:var(--mute)}
+footer{padding-block:24px;border-top:2px solid var(--rule);color:var(--mute);font-size:15px}
+@media(max-width:760px){.job{grid-template-columns:64px 36px minmax(0,1fr);column-gap:8px}.job time,.job .t{font-size:18px;padding-top:17px}.job i{grid-row:span 2}.job i::after{left:6px}.job div{padding-bottom:0}.job .k{grid-column:3;padding:2px 0 20px}.score b{font-size:17px}.score{font-size:15px}}
+@media(prefers-reduced-motion:reduce){*{transition:none!important}}
+</style></head><body>
+<header>
+<h1>ระบบดูโฆษณาให้ทุกวัน ช่วงนี้คนยังเป็นคนตัดสินใจ</h1>
+<p class="lead"><span>เราลงโฆษณาใน Google และ Facebook ทุกวันมีตัวเลขเยอะเกินกว่าจะนั่งไล่ดูเอง ระบบนี้จึงไปเก็บตัวเลขมา ให้ AI หาจุดที่ควรปรับ แล้วส่งเป็น “การ์ด” มาถามก่อน</span></p>
+<figure id="map" data-pick="ok">
+<svg class="wide" viewBox="0 0 1160 385" role="img" aria-label="ข้อมูลจาก Google Ads, Meta Ads และเว็บไซต์ ไหลมารวมที่หน้าเว็บของเรา ต่อไปที่ AI แล้วหยุดรอคนกดการ์ด ถ้าอนุมัติจะไปตรวจค่าจริงและลงมือ ถ้าไม่อนุมัติจะไม่มีอะไรเปลี่ยน">
+<path d="M60 90H200L300 190" stroke="var(--blue)"/><path d="M60 290H200L300 190" stroke="var(--amber)"/><path d="M60 190H300" stroke="var(--red)"/>
+<g class="no"><path d="M760 190L850 280H1070"/><circle cx="1070" cy="280" r="13"/><text x="1070" y="322" text-anchor="middle">ไม่มีอะไรเปลี่ยน</text></g>
+<g class="yes"><path d="M760 190L850 100H1070"/><circle cx="900" cy="100" r="13"/><circle cx="1070" cy="100" r="13"/><text x="900" y="68" text-anchor="middle">เช็กค่าจริงอีกรอบ</text><text x="1070" y="44" text-anchor="middle">ลงมือ</text><text class="s" x="1070" y="68" text-anchor="middle">ตอนนี้แค่จำลอง</text></g>
+<path d="M300 190H760" stroke="var(--ink)"/>
+<circle cx="60" cy="90" r="13"/><circle cx="60" cy="190" r="13"/><circle cx="60" cy="290" r="13"/><circle cx="300" cy="190" r="17"/><circle cx="530" cy="190" r="17"/><circle cx="760" cy="190" r="24"/>
+<text x="46" y="62">Google Ads</text><text x="46" y="162">Meta Ads (Facebook)</text><text x="46" y="332">คนเข้าเว็บไซต์ (GA4)</text>
+<text x="318" y="150">หน้าเว็บของเรา</text><text class="s" x="318" y="236">เก็บและเทียบตัวเลข</text>
+<text x="530" y="150" text-anchor="middle">AI</text><text class="s" x="530" y="236" text-anchor="middle">หาจุดที่ควรปรับ</text>
+<text x="744" y="146" text-anchor="middle">คนอ่านการ์ด</text><text class="s" x="730" y="246" text-anchor="middle">รอตรงนี้จนกว่าจะกด</text>
+</svg>
+<svg class="tall" viewBox="0 0 360 690" role="img" aria-label="ข้อมูลสามแหล่งไหลมารวมที่หน้าเว็บ ต่อไปที่ AI แล้วรอคนกดการ์ด ก่อนแยกเป็นทางอนุมัติและทางไม่อนุมัติ">
+<path d="M60 50L180 170" stroke="var(--blue)"/><path d="M300 50L180 170" stroke="var(--amber)"/><path d="M180 50V170" stroke="var(--red)"/>
+<g class="no"><path d="M180 380L270 470V620"/><circle cx="270" cy="620" r="12"/><text x="270" y="654" text-anchor="middle">ไม่มีอะไรเปลี่ยน</text></g>
+<g class="yes"><path d="M180 380L90 470V620"/><circle cx="90" cy="530" r="12"/><circle cx="90" cy="620" r="12"/><text x="112" y="528">เช็กค่าจริง</text><text x="112" y="548">อีกรอบ</text><text x="90" y="654" text-anchor="middle">ลงมือ</text><text class="s" x="90" y="676" text-anchor="middle">ตอนนี้แค่จำลอง</text></g>
+<path d="M180 170V380" stroke="var(--ink)"/>
+<circle cx="60" cy="50" r="12"/><circle cx="180" cy="50" r="12"/><circle cx="300" cy="50" r="12"/><circle cx="180" cy="170" r="15"/><circle cx="180" cy="275" r="15"/><circle cx="180" cy="380" r="21"/>
+<text x="60" y="26" text-anchor="middle">Google Ads</text><text x="180" y="26" text-anchor="middle">Meta Ads</text><text x="300" y="26" text-anchor="middle">คนเข้าเว็บ</text>
+<text x="210" y="172">หน้าเว็บของเรา</text><text class="s" x="210" y="194">เก็บและเทียบตัวเลข</text><text x="210" y="272">AI</text><text class="s" x="210" y="294">หาจุดที่ควรปรับ</text><text x="216" y="372">คนอ่านการ์ด</text><text class="s" x="216" y="394">รอจนกว่าจะกด</text>
+</svg></figure>
+<div class="pick" role="group" aria-labelledby="q"><b id="q">ลองเลือกดู ถ้าได้การ์ดมาแล้วคุณ…</b>
+<button type="button" id="b-ok" data-p="ok" aria-pressed="true">กดอนุมัติ</button><button type="button" id="b-no" data-p="no" aria-pressed="false">กดปฏิเสธ</button><button type="button" id="b-late" data-p="late" aria-pressed="false">ไม่กดอะไรเลย</button></div>
+<div id="out" aria-live="polite"></div>
+</header>
+
+<section style="padding-top:0"><h2>มีงาน 7 สาย แต่ละสายออกตามเวลาของมัน</h2>
+<p class="lead"><span>เรียกแต่ละสายว่า flow คือชุดงานที่ทำต่อกันเป็นขั้นๆ โดยมีโปรแกรมชื่อ n8n คอยปล่อยตามเวลา</span></p>
+<h3 class="day">ทุกวัน: เก็บตัวเลข ยังไม่มี AI</h3>
+<div class="job" style="--c:var(--blue)"><time>06:00</time><i></i><div><h3>เก็บข้อมูล Google Ads</h3><p>เงินที่ใช้ คนคลิก ลูกค้าที่ได้ แยกตามแคมเปญ กลุ่ม คำค้น และชิ้นโฆษณา แล้วเทียบกับค่าเฉลี่ย 7, 14 และ 30 วัน ถ้ามีเรื่องผิดปกติจะแจ้งในแชท</p></div><span class="k">อ่านอย่างเดียว</span></div>
+<div class="job" style="--c:var(--amber)"><time>07:00</time><i></i><div><h3>เก็บข้อมูลคนเข้าเว็บไซต์</h3><p>คนมาจากไหน ดูหน้าไหน และกดปุ่ม LINE กี่ครั้ง</p></div><span class="k">อ่านอย่างเดียว</span></div>
+<div class="job" style="--c:var(--red)"><time>07:30</time><i></i><div><h3>เก็บข้อมูล Meta Ads</h3><p>ผลของโฆษณา Facebook แต่ละชิ้น รวมถึงอายุ เพศ จังหวัด และช่วงเวลาของคนที่เห็น</p></div><span class="k">อ่านอย่างเดียว</span></div>
+<h3 class="day">ทุกวันจันทร์: AI อ่านตัวเลขแล้วเสนอ</h3>
+<div class="job" style="--c:var(--blue)"><time>08:00</time><i></i><div><h3>AI ฝั่ง Google</h3><p>ดูย้อนหลัง 30 วัน แล้วเสนอ เช่น ปรับงบ หยุดคำค้นที่เปลืองเงิน หรือเพิ่มคำที่ได้ลูกค้าดี</p></div><span class="k">ใช้ AI ส่งการ์ดมาถาม</span></div>
+<div class="job" style="--c:var(--red)"><time>08:30</time><i></i><div><h3>AI ฝั่ง Meta</h3><p>คิดแบบเดียวกัน แต่ใช้ข้อมูลและกติกาของ Facebook แยกต่างหาก</p></div><span class="k">ใช้ AI ส่งการ์ดมาถาม</span></div>
+<div class="job" style="--c:var(--ink)"><time>09:00</time><i></i><div><h3>AI แนะนำรวม</h3><p>อ่านผลของ AI สองฝั่ง กับยอดกด LINE แล้วสรุปเป็นข้อความเดียวว่าสัปดาห์นี้ควรดูอะไรก่อน</p></div><span class="k">ใช้ AI แนะนำอย่างเดียว ไม่สร้างการ์ด</span></div>
+<h3 class="day">เมื่อมีคนกดอนุมัติ (ช่วงนี้)</h3>
+<div class="job" style="--c:var(--green)"><span class="t">ตอนกด</span><i></i><div><h3>ลงมือทำตามการ์ด</h3><p>เป็นสายเดียวที่ออกแบบให้แก้โฆษณาได้ ช่วงนี้ต้องมีคนกดก่อนทุกครั้ง ในอนาคตเมื่อมั่นใจในผลแล้ว ค่อยให้ระบบเอาผลไปปรับได้เลย ไม่ต้องรอคนอนุมัติ</p></div><span class="k">ไม่ใช้ AI ตอนนี้แค่จำลอง</span></div>
+<p>นอกจาก 7 สายนี้ มีตัวเฝ้าระวังอีกหนึ่งตัว ถ้าสายไหนพังจะแจ้งเข้าแชท</p>
+</section>
+
+<section style="padding-top:0"><h2>กว่าจะเป็นการ์ดหนึ่งใบ ต้องผ่าน 4 ด่าน</h2>
+<div class="two"><ul class="team">
+<li><h3>AI ตัวที่ 1 วิเคราะห์</h3><p>อ่านตัวเลขทั้งหมด แล้วบอกว่าตรงไหนดี ตรงไหนเปลืองเงิน</p></li>
+<li><h3>AI ตัวที่ 2 เสนอ</h3><p>เปลี่ยนปัญหาเป็นข้อเสนอที่ทำได้จริง พร้อมแผนและเหตุผล</p></li>
+<li><h3>AI ตัวที่ 3 จับผิด</h3><p>ตรวจข้อเสนอและให้คะแนน ถ้าไม่ผ่านส่งกลับไปแก้ได้ไม่เกิน 2 รอบ</p></li>
+<li><h3>โปรแกรมตรวจซ้ำ ไม่ใช่ AI</h3><p>เช็กว่าตัวเลขที่ AI อ้างมีอยู่จริง และปรับงบไม่เกิน 30% ต่อครั้ง ข้อไหนไม่ตรงถูกตัดทิ้ง</p></li>
+</ul>
+<div class="card"><h3>เพิ่มงบแคมเปญ “ตัวอย่าง ก”</h3><dl><dt>เปลี่ยนจาก → เป็น</dt><dd><b>฿500 → ฿600 ต่อวัน</b></dd><dt>เหตุผล</dt><dd>ได้ลูกค้าในราคาถูกกว่าแคมเปญอื่น แต่งบหมดก่อนจบวัน</dd><dt>อ้างอิง</dt><dd>30 วัน ใช้ ฿15,000 ได้ 300 คน เฉลี่ยคนละ ฿50</dd><dt>สิ่งที่ต้องติดตาม</dt><dd>ดูว่าต้นทุนต่อลูกค้ายังไม่เกินเป้าหลังเพิ่มงบ</dd></dl><div class="fake" aria-hidden="true"><span>อนุมัติ</span><span>ปฏิเสธ</span></div><p style="font-size:15px;color:var(--mute)">ตัวเลขในการ์ดนี้สมมติขึ้นเพื่ออธิบาย</p></div></div>
+<div class="score"><div style="--c:var(--off)"><b>ต่ำกว่า 50</b>ไม่ส่งมากวน</div><div style="--c:var(--blue)"><b>50–79</b>ส่งการ์ดปกติ</div><div style="--c:var(--green)"><b>80 ขึ้นไป</b>ติดดาวแนะนำ</div></div>
+<p>คะแนนเต็ม 100 ช่วงนี้ถึงได้ดาวก็ยังต้องมีคนกดอนุมัติเหมือนกันทุกใบ</p>
+</section>
+
+<section class="blue"><h2>ช่วงนี้ทำไมไม่ต้องกลัวว่า AI จะไปแก้โฆษณาเอง</h2><div class="two">
+<div><h3>ไม่มีคนกด ก็ไม่มีการแก้</h3><p>ใช้กติกานี้ไปจนกว่าเราจะมั่นใจในผล แล้วค่อยเปิดให้ปรับเองได้</p></div>
+<div><h3>เช็กของจริงก่อนทำเสมอ</h3><p>ถ้ามีคนไปแก้ค่านั้นก่อนแล้ว การ์ดจะถูกยกเลิก ไม่ทำทับ</p></div>
+<div><h3>ใช้การหยุด แทนการลบ</h3><p>หยุดแล้วเปิดกลับได้ จึงไม่มีอะไรหายถาวร</p></div>
+<div><h3>มีสวิตช์หยุดฉุกเฉิน</h3><p>เปิดสวิตช์เดียว ปุ่มอนุมัติทุกใบหยุดทำงานทันที</p></div></div></section>
+
+<section><h2>วันนี้ระบบอยู่ตรงไหนแล้ว</h2><div class="two now">
+<div><h3>ใช้ได้แล้ว</h3><ul><li>อ่านข้อมูลจริงจาก Google Ads, Meta Ads และเว็บไซต์</li><li>หน้าเว็บดูภาพรวม กราฟ และรายละเอียดของแต่ละช่องทาง</li><li>เส้นทางการ์ด ตั้งแต่ AI เสนอ กดอนุมัติ จนถึงจำลองผล ผ่านการทดสอบด้วยข้อมูลตัวอย่าง</li></ul></div>
+<div><h3>ยังไม่ได้ทำ</h3><ul><li><b>ยังไม่แก้โฆษณาจริง</b> ฝั่ง Google มีสิทธิ์แค่อ่าน ถ้าจะให้แก้ได้ต้องขอสิทธิ์เพิ่ม</li><li>ฝั่ง Meta เขียนส่วนที่แก้โฆษณาเสร็จแล้ว แต่ปิดไว้ก่อน รอขอสิทธิ์และลองกับบัญชีจริง</li><li>ให้ระบบปรับเองโดยไม่ต้องรอคนอนุมัติ เป็นแผนในอนาคต</li><li>ยังเปิดใช้ในคอมพิวเตอร์ของเราเท่านั้น ยังไม่ขึ้นออนไลน์</li><li>ประวัติว่าใครแก้โฆษณาเมื่อไหร่ ทำเสร็จแล้ว รอต่อเข้ากับ n8n และลองกับข้อมูลจริง</li></ul></div></div></section>
+
+<section style="padding-top:0"><h2>คำที่จะเจอบ่อย</h2><dl class="words">
+<div><dt>แคมเปญ</dt><dd>โฆษณาชุดใหญ่หนึ่งชุดที่มีงบของตัวเอง ข้างในแบ่งเป็นกลุ่มและชิ้นโฆษณา</dd></div>
+<div><dt>Conversion</dt><dd>จำนวนครั้งที่คนทำสิ่งที่เราอยากได้หลังเห็นโฆษณา เช่น ทักมาสอบถาม</dd></div>
+<div><dt>CPA</dt><dd>จ่ายค่าโฆษณาไปกี่บาทต่อ 1 conversion ยิ่งต่ำยิ่งดี</dd></div>
+<div><dt>คีย์เวิร์ด</dt><dd>คำที่เราเลือกไว้ เมื่อมีคนค้นคำนี้ใน Google โฆษณาเราจึงมีสิทธิ์ขึ้น</dd></div>
+<div><dt>คำเชิงลบ</dt><dd>คำที่เราบอก Google ว่าถ้ามีคนค้น ไม่ต้องแสดงโฆษณาเรา เช่น “ฟรี”</dd></div>
+<div><dt>GA4</dt><dd>เครื่องมือของ Google ที่นับว่าคนเข้าเว็บไซต์เราทำอะไรบ้าง</dd></div>
+<div><dt>n8n</dt><dd>โปรแกรมที่ต่องานหลายขั้นเข้าด้วยกัน แล้วรันให้เองตามเวลา</dd></div>
+<div><dt>จำลอง</dt><dd>ทำทุกขั้นเหมือนจริง แต่ไม่ส่งคำสั่งแก้ไปที่โฆษณา</dd></div></dl></section>
+<footer><div>Smartboss Ads 2.1 ข้อมูล ณ 23 ธันวาคม 2569</div></footer>
+<script>{
+const T={ok:['ระบบเช็กให้อีกรอบก่อนลงมือ',['ตรวจว่าคำสั่งมาจากหน้าเว็บของเราจริง และสวิตช์หยุดฉุกเฉินไม่ได้เปิดอยู่','จองการ์ดใบนั้นไว้ กันการทำซ้ำสองรอบ','อ่านค่าล่าสุดจากบัญชีโฆษณา ถ้าไม่ตรงกับในการ์ด หยุดทันที','ตอนนี้บันทึกว่า “จำลองสำเร็จ” โดยไม่แก้โฆษณาจริง','ตอบผลกลับมาในแชท']],
+no:['การ์ดปิดทันที โฆษณาเหมือนเดิม',['ระบบจดไว้ว่าใครปฏิเสธและเมื่อไหร่','ไม่มีคำสั่งใดส่งไปที่บัญชีโฆษณา']],
+late:['ครบ 24 ชั่วโมง การ์ดหมดอายุเอง',['กดอนุมัติย้อนหลังไม่ได้ เพราะตัวเลขอาจเปลี่ยนไปแล้ว','โฆษณาเหมือนเดิมทุกอย่าง','ถ้าปัญหายังอยู่ AI อาจเสนอใหม่ในรอบวันจันทร์ถัดไป']]};
+const map=document.getElementById('map'),out=document.getElementById('out'),bs=[...document.querySelectorAll('[data-p]')];
+const show=k=>{map.dataset.pick=k;bs.forEach(b=>b.setAttribute('aria-pressed',b.dataset.p===k));out.innerHTML=`<h3>${T[k][0]}</h3><ol>${T[k][1].map(x=>`<li>${x}</li>`).join('')}</ol>`};
+bs.forEach(b=>b.addEventListener('click',()=>show(b.dataset.p)));show('ok');
+}</script></body></html>

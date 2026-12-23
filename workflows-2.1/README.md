@@ -2,7 +2,7 @@
 
 
 > **ขึ้นออนไลน์:** deploy หน้าเว็บ + Postgres บน Render และต่อกับ n8n ที่ https://n8n.poolvillapattayaparty.com ดู [DEPLOY-RENDER.md](DEPLOY-RENDER.md) (`render.yaml` อยู่ที่ root ของ repo)
-ชุด Docker Compose ที่รวม **หน้าเว็บ** (ข้อมูลโฆษณา / เปรียบเทียบ 7·14·30 วัน / แชทแจ้งเตือน / คำขอปรับ) กับ **PostgreSQL** ไว้ด้วยกัน
+ชุด Docker Compose ที่รวม **หน้าเว็บ** (ภาพรวม Google + Meta / Google Ads / Meta Ads / GA4 / คำขอปรับ / แชทแจ้งเตือน) กับ **PostgreSQL** ไว้ด้วยกัน
 ใช้ **n8n ตัวเดิม** (`D:\n8n`) ผ่าน network `n8n_default` · แบบรวมของ v8 ดูที่ [docs/v8-simple-redesign.md](../docs/v8-simple-redesign.md)
 
 | service | container | ทำอะไร | เปิดที่ |
@@ -38,18 +38,28 @@
 
 ## Workflow n8n (โฟลเดอร์ `workflows/`)
 
-แบบ v8: 1 workflow = 1 งาน = 1 trigger ไม่มี router และไม่มี workflow ที่เรียกตัวเอง สร้างด้วย `node workflows-2.1/build.js` (ห้ามแก้ JSON ตรงๆ ให้แก้ `build.js`, `code/`, `prompts/` แล้ว build ใหม่) · **ทุก node มี sticky note คำอธิบายภาษาคนวางข้างๆ บนผัง** (สีตามกุญแจ: เขียว=ตั้งค่า น้ำเงิน=ดึงข้อมูล ม่วง=AI แดง=แก้ Google ส้ม=แจ้งข้อผิดพลาด) แก้ข้อความที่ `code/node-notes.js` (เพิ่ม node ใหม่ต้องเพิ่มคำอธิบาย ไม่งั้น build ไม่ผ่าน)
+**ใช้จริงแค่ 2 ไฟล์:**
+
+| ไฟล์ | คืออะไร |
+| --- | --- |
+| [w-all-in-one.json](workflows/w-all-in-one.json) | ไฟล์หลัก: Google + Meta + GA4 + ปุ่มอนุมัติ · ตั้งค่าที่ **Workflow Config** ที่เดียว |
+| [w5-error.json](workflows/w5-error.json) | แจ้งเตือนเมื่อไฟล์หลักล้ม (ต้องแยกไฟล์ แล้วตั้งเป็น Error Workflow ของไฟล์หลัก) |
+
+ไฟล์แยกทีละงานอยู่ใน `workflows/separate/` ไว้ลองหรือซ่อมทีละงานเท่านั้น **ห้ามเปิดพร้อมไฟล์หลัก** (งานจะรันซ้ำ และ webhook ชนกัน) · รายละเอียดแต่ละงานอยู่ในตารางนี้ สร้างด้วย `node workflows-2.1/build.js` (ห้ามแก้ JSON ตรงๆ ให้แก้ `build.js`, `code/`, `prompts/` แล้ว build ใหม่) · **ทุก node มี sticky note คำอธิบายภาษาคนวางข้างๆ บนผัง** (สีตามกุญแจ: เขียว=ตั้งค่า น้ำเงิน=ดึงข้อมูล ม่วง=AI แดง=แก้ Google ส้ม=แจ้งข้อผิดพลาด) แก้ข้อความที่ `code/node-notes.js` (เพิ่ม node ใหม่ต้องเพิ่มคำอธิบาย ไม่งั้น build ไม่ผ่าน)
 
 | ไฟล์ | workflow | trigger | AI | เขียน Google Ads |
 | --- | --- | --- | --- | --- |
-| [w1-sync.json](workflows/w1-sync.json) | W1 Sync | ทุกวัน 06:00 + Manual | ❌ | ❌ อ่านอย่างเดียว |
+| [w1-sync.json](workflows/separate/w1-sync.json) | W1 Sync | ทุกวัน 06:00 + Manual | ❌ | ❌ อ่านอย่างเดียว |
 | — | W2 Compare | (เว็บทำเองตอน W1 เรียก `/ingest/complete`) | ❌ | ❌ |
-| [w3-weekly-ai.json](workflows/w3-weekly-ai.json) | W3 Weekly AI | จันทร์ 08:00 + Manual | ✅ 3 ตัว | ❌ `validateOnly: true` เท่านั้น |
-| [w4-execute.json](workflows/w4-execute.json) | W4 Execute | Webhook `smartboss-ads-2-1` (ปุ่มอนุมัติ) | ❌ | ✅ node `Mutate Google Ads` ที่เดียว |
+| [w3-weekly-ai.json](workflows/separate/w3-weekly-ai.json) | W3 Weekly AI | จันทร์ 08:00 + Manual | ✅ 3 ตัว | ❌ `validateOnly: true` เท่านั้น |
+| [w4-execute.json](workflows/separate/w4-execute.json) | W4 Execute | Webhook `smartboss-ads-2-1` (ปุ่มอนุมัติ) | ❌ | ✅ node `Mutate Google Ads` ที่เดียว |
+| [w8-meta-ai.json](workflows/separate/w8-meta-ai.json) | W8 Meta Weekly AI | จันทร์ 08:30 + Manual | ✅ 3 ตัว | ❌ ไม่ต่อ Meta / Google เลย |
+| [w9-advisor.json](workflows/separate/w9-advisor.json) | W9 AI แนะนำรวม | จันทร์ 09:00 + Manual | ✅ 1 ตัว | ❌ แนะนำอย่างเดียว ไม่สร้างการ์ด |
 | [w5-error.json](workflows/w5-error.json) | W5 Error | Error Trigger | ❌ | ❌ |
-| [w-all-in-one.json](workflows/w-all-in-one.json) | **W1 + W3 + W4 รวมไฟล์เดียว** | ทุก trigger ของ 3 งาน | ✅ เฉพาะโซน AI | ✅ node `Mutate Google Ads` ที่เดียว |
 
 - **W1 Sync**: ดึง campaign / ad group / keyword / search term ย้อนหลัง `sync_days` (35) → `/ingest/*` → `/ingest/complete` แล้วเว็บเปรียบเทียบ 7/14/30 วันและโพสต์เข้าแชทเอง · เก็บ resource ของงบ (`budget_resource`) ไว้ให้ W3 ด้วย
+  - ท้ายแถวดึง **ประวัติการแก้ไข** (`change_event` อ่านอย่างเดียว 28 วันล่าสุด) → `POST /ingest/google-changes` → หน้า Google Ads แท็บ "ประวัติการแก้ไข" + ป้ายเตือนบอกว่าใครหยุดแคมเปญ เมื่อไหร่ · เก็บสะสมในฐานข้อมูล · ดึงไม่ได้ไม่ทำให้ sync ล้ม · มีอีเมลคนแก้ จึงไม่ส่งให้ AI และเว็บออนไลน์ต้องตั้ง `UI_PASSWORD`
+  - import ไฟล์หลักไปแล้ว: copy `workflows/separate/paste-google-change-history.json` ไปวางบนผัง แล้วลากเส้นจาก `Complete Sync` มาที่ `Fetch Change History`
 - **W3 Weekly AI**: อ่าน `/report` 30 วันเต็มถึงเมื่อวาน (ไม่นับวันนี้) + `/compare` → **AI Analyst** → **AI Optimizer** → **AI Reviewer** (ไม่ผ่านส่งกลับแก้ ≤ `max_revisions` รอบ) → **Check Proposals** (โค้ด ไม่ใช้ AI: ค่าเดิมมาจากข้อมูลจริง, งบ ±30%, คำเชิงลบต้องเป็นคำค้นจริง, ตัวเลขในเหตุผลต้องอยู่ในข้อมูล, คะแนน) → **Validate With Google** (`validateOnly: true` ตายตัว) → การ์ด `/proposals` → บทสรุป `/summaries`
   - คะแนน = คะแนน Reviewer − 30 (คลิก < `min_clicks`) − 20 (เปลี่ยน > 20%) → **≥ 80 การ์ด ⭐ แนะนำ** · 50–79 การ์ดปกติ · < 50 ไม่ส่ง (อยู่ในบทสรุป) · **ทุกการ์ดต้องกดอนุมัติ** ไม่มีการปรับเอง
   - ข้อมูลที่ AI ได้: ยอดรวม 30 วันต่อแคมเปญ/คีย์เวิร์ด/คำค้น + ค่าเฉลี่ยต่อวัน 7 วันล่าสุดต่อแคมเปญ (`last_7d_avg_per_day`) + ทั้งบัญชีเทียบ 30 วันก่อนหน้า + วันล่าสุดเทียบค่าเฉลี่ย 7/14/30 วัน
@@ -57,6 +67,7 @@
   - ชนิดที่ AI เสนอได้: แคมเปญ `set_campaign_budget` · กลุ่มโฆษณา `pause_ad_group` · คีย์เวิร์ด `pause_keyword`, `add_negative_keywords`, **`add_keywords`** (คำค้นที่ได้ลูกค้าดี → คีย์เวิร์ด PHRASE), **`set_keyword_bid`** (เฉพาะ Manual CPC) · โฆษณา `pause_ad` · `pause_campaign` ปิดไว้ (ตกลง 2026-12-18) · โค้ดกันหยุดจนไม่เหลือ · W1 ดึงข้อมูลโฆษณาและ bid คีย์เวิร์ดด้วย · โมเดล `gpt-6.1-sol` · prompt ใน `prompts/`
 - **W4 Execute**: ตรวจลายเซ็น HMAC → `kill_switch` → `/claim` → อ่านค่าจริง → เทียบ before (ไม่ตรง = stale) → **Mutate Google Ads** → อ่านกลับ → `/result` (เก็บคำสั่งที่ยิงไว้ด้วย) · โค้ดส่วนนี้คัดจาก v7 ที่ทดสอบแล้ว
   - `execute_mode = validate_only` (ค่าเริ่มต้น) Google แค่ตรวจ ไม่แก้จริง · `live` แก้จริงเฉพาะบัญชีใน `allowed_customer_ids`
+- **W9 AI แนะนำรวม**: อ่านบทสรุปของ W3 และ W8 การ์ดที่รออนุมัติ ยอดรวม และยอดกด LINE จาก `GET /weekly-review` → AI 1 ตัว → โค้ดตรวจตัวเลขและการ์ดที่อ้าง → ส่งคำแนะนำ 1 ข้อความเข้าแชท · ไม่เทียบความคุ้มหรือย้ายงบข้ามฝั่ง (นับผลคนละแบบ และลิงก์ Meta ยังไม่มี UTM) · ผลเก่าเกิน 6 วันไม่นับ · ปิดด้วย `enable_advisor`
 - **W5 Error**: W1 ล้ม → `/ingest/complete` status failed (เว็บโพสต์ ⚠️ เอง) · W3/W4 ล้ม → โพสต์ข้อความเข้าแชท
 
 ### 🧪 โหมดจำลอง (`google_write_mode`) — ตอนนี้เปิดอยู่
@@ -78,20 +89,15 @@
 
 ### Import เข้า n8n
 
-เลือกแบบใดแบบหนึ่ง (อย่า import ทั้งสองแบบพร้อมกัน เพราะ trigger และ webhook `smartboss-ads-2-1` จะซ้ำกัน):
-
-- **แบบไฟล์รวม (แนะนำถ้าอยากจัดการที่เดียว):** import `w5-error.json` แล้วตามด้วย `w-all-in-one.json` · ตั้งค่าใน **Sync Config** / **AI Config** / **Execute Config** (ชื่อ node ที่ซ้ำกันถูกเปลี่ยนตามโซน) · ปิดทีละงานด้วย `enable_sync` / `enable_ai` / `kill_switch` · ตั้ง W5 เป็น Error Workflow ของไฟล์รวม (W5 รู้ว่าเป็น sync ล้มจากชื่อ node)
-- **แบบแยก 4 ไฟล์:** ทำตามขั้นด้านล่าง
-
-1. n8n → Workflows → Import from File ทีละไฟล์ (w5 ก่อน)
+1. n8n → Workflows → Import from File: `w5-error.json` แล้วตามด้วย `w-all-in-one.json` · ถ้ามี workflow 2.1 ตัวเก่าเปิดอยู่ ให้ปิดก่อน
 2. ผูก credential:
    - **Smartboss Ads API** (Header Auth: `Authorization` = `Bearer <token จากหน้าตั้งค่าเว็บ 2.1>`) ทุก node ที่เรียกเว็บ
    - **Google**: ชนิด Google Service Account API ชื่อ `Google Service Account account` (เปิด "Set up for use in HTTP Request node" + scope `https://www.googleapis.com/auth/adwords`) · ชื่อตรงแล้ว import จะผูกให้ทั้ง 10 node เอง ไม่ตรงต้องเลือกเองที่ `Fetch *`, `Validate With Google`, `Read Current Value`, `Mutate Google Ads`, `Read Back Value`
    - **OpenAI** ชื่อ `OpenAI account` ที่ `OpenAI Model (Analyst / Optimizer / Reviewer)`
-3. ใส่ `customer_id` (+ `login_customer_id` ถ้าผ่าน MCC) ใน `Workflow Config` ของ W1 และ W3 · ช่วงเดโมใช้ **test account** เท่านั้น
+3. ใส่ค่าใน `Workflow Config` ของไฟล์หลัก: `smartboss_base_url`, `customer_id` (+ `login_customer_id` ถ้าผ่าน MCC), `meta_ad_account_ids`, `ga4_property_id` · ช่วงเดโมใช้ **test account** เท่านั้น
 4. ตั้ง **W5** เป็น Error Workflow ใน Settings ของ W1, W3, W4
 5. เว็บ 2.1 ตั้ง Webhook URL เป็น `http://n8n:5678/webhook/smartboss-ads-2-1` แล้ว (ถ้า W4 ยังไม่ publish ให้ใช้ `/webhook-test/...` ชั่วคราว)
-6. publish W4 ก่อน แล้วรัน W1 ด้วย Manual Run → ดูหน้าเปรียบเทียบ / แชท → รัน W3 Manual Run → ดูการ์ด → กดอนุมัติ → W4 ทำงาน (validate_only)
+6. publish W4 ก่อน แล้วรันแถว Google (กด Execute ที่ node `Daily 06:00`) → ดูหน้าเปรียบเทียบ / แชท → รันแถว AI (`Weekly Monday 08:00`) → ดูการ์ด → กดอนุมัติ → W4 ทำงาน (validate_only)
 
 ### ทดสอบ workflow
 
@@ -115,7 +121,7 @@ docker exec -it workflows21-postgres psql -U smartboss -d smartboss
 
 ## หน้าเว็บ
 
-เหมือน `smartboss-mock/` รุ่นล่าสุด: ภาพรวม, ข้อมูลโฆษณา, **เปรียบเทียบ** (วันล่าสุด vs ค่าเฉลี่ยต่อวัน 7/14/30 วัน + เรื่องที่ควรดู), คำขอปรับ (กดการ์ดเปิด **หน้ารายละเอียด** `#proposal/<id>` แบบรายงาน: สรุปภาษาคน (โค้ดเขียนจากตัวเลขจริง) → ตัวชี้วัดสี 🟢🟡🔴 เทียบแคมเปญ/ทั้งบัญชี → แผนปฏิบัติ → กราฟรายวัน → 🔍 ตรวจสอบความถูกต้อง (คิดตัวเลขอ้างอิงใหม่พร้อมสูตร, ตัวเลขดิบ, คำสั่ง Google, ประวัติ) → คำอธิบายตัวชี้วัด · ข้อมูลจาก `GET /ui/proposals/<id>/context`), **แชท** (บอทโพสต์ผลเทียบทุกครั้งที่ n8n เรียก `/ingest/complete` ตั้งเป็นแจ้งเฉพาะเรื่องสำคัญได้ที่ ตั้งค่า → `compare.notify`), บทสรุปจาก AI, Log, ตั้งค่า
+**ภาพรวม** (Google Ads กับ Meta Ads วางคู่กัน + รออนุมัติ + เรื่องที่ควรดู + คำแนะนำจาก AI), **Google Ads** `#data/google`, **Meta Ads** `#data/meta` · ช่วงวัน 7/14/30/90 เลือกครั้งเดียวใช้ทุกหน้า นับถึงเมื่อวาน วันที่ดึงข้อมูลแล้วแต่ไม่มีโฆษณาวิ่งนับเป็น ฿0 · GA4, คำขอปรับ (กดการ์ดเปิด **หน้ารายละเอียด** `#proposal/<id>` แบบรายงาน: สรุปภาษาคน (โค้ดเขียนจากตัวเลขจริง) → ตัวชี้วัดสี 🟢🟡🔴 เทียบแคมเปญ/ทั้งบัญชี → แผนปฏิบัติ → กราฟรายวัน → 🔍 ตรวจสอบความถูกต้อง (คิดตัวเลขอ้างอิงใหม่พร้อมสูตร, ตัวเลขดิบ, คำสั่ง Google, ประวัติ) → คำอธิบายตัวชี้วัด · ข้อมูลจาก `GET /ui/proposals/<id>/context`), **แชท** (บอทโพสต์ผลเทียบทุกครั้งที่ n8n เรียก `/ingest/complete` ตั้งเป็นแจ้งเฉพาะเรื่องสำคัญได้ที่ ตั้งค่า → `compare.notify`), บทสรุปจาก AI, Log, ตั้งค่า
 
 ## ทดสอบ
 
@@ -145,3 +151,45 @@ workflows-2.1/
     test.js            เทสต์ 45 ข้อ
     Dockerfile, package.json
 ```
+
+## GA4 (W6) · แยกจากข้อมูลโฆษณา
+
+`workflows/separate/w6-ga4.json` ดึง GA4 ทุกวัน 07:00 (ย้อนหลัง `ga4_days` = 30 · เก็บ แหล่งที่มา/แคมเปญ/หน้าแรก, key event ตามชื่อ, อุปกรณ์, คนใหม่/เก่า, จังหวัด/เมือง, เวลาบนเว็บ) → `POST /ingest/ga4` → ตาราง `ga4_daily` → หน้าเว็บ "พฤติกรรมบนเว็บ (GA4)" · ไม่มี AI ไม่รวมกับยอด Google Ads
+
+ตั้งค่าก่อนรันครั้งแรก:
+1. import `w6-ga4.json` แล้วใส่ `ga4_property_id` (ตัวเลข) ใน Workflow Config · ห้ามเขียนเลขลงไฟล์ใน repo
+2. GA4 → Admin → Property access management: เพิ่มอีเมล service account ของ GA4 เป็น Viewer
+3. Cloud project: เปิด Google Analytics Data API
+4. n8n สร้าง credential แยกชื่อ `Google Service Account account 2 GA4` ชนิด Google Service Account API (คนละตัวกับของ Google Ads): ใส่ email + private key · เปิด Set up for use in HTTP Request node · scope `https://www.googleapis.com/auth/analytics.readonly` · ลองสิทธิ์ก่อนได้ด้วย `node test/ga4.mjs`
+5. ตั้ง Error Workflow เป็น W5
+
+**กด LINE:** W6 ดึงยอดกดลิงก์ `lin.ee/` แยกตามลิงก์จาก GA4 → `POST /ingest/ga4-line` · นับเป็นลูกค้าเฉพาะลิงก์ใน `line_customer_links` (key event `Add LINE` ใน GA4 นับแค่ลิงก์เดียว จึงไม่ครบ) · มีลิงก์ LINE ใหม่บนเว็บต้องเพิ่มใน Workflow Config
+
+**Tag บนเว็บ:** ใส่ `gtm_container_id` (GTM-XXXX) ใน Workflow Config และเพิ่ม scope `https://www.googleapis.com/auth/tagmanager.readonly` ใน credential เดิม → `POST /ingest/gtm` → ตาราง "Tag ที่ติดบนเว็บ" พร้อมเตือน tag ที่อาจนับซ้ำ, ส่งเข้า GA4 หลายตัว, หรือ event ที่หยุดนับ
+
+ถ้าโดเมนใน GA4 ไม่ตรงกับโดเมนที่โฆษณาพาคนไป (เกินครึ่งของ session) หน้าเว็บจะติดป้าย "ข้อมูลทดสอบ"
+
+## AI ของ Meta (W8 + แถว Meta ใน W4)
+
+ใช้วง AI เดียวกับ Google (Analyst → Optimizer → Reviewer → โค้ดตรวจกฎ + คะแนน) แต่ **รันแยกกัน** เพราะผลลัพธ์คนละแบบ: Google นับ conversion ส่วน Meta นับคนเริ่มแชท ต้นทุนต่อหน่วยจึงเอามาเทียบกันไม่ได้
+
+- **ใช้ร่วม**: `aiLoop()` ใน `build.js`, `prompts/reviewer.md`, และ `finishCard` / `rankCards` ใน `code/w3-proposals.js`
+- **แยก**: `prompts/meta-analyst.md`, `prompts/meta-optimizer.md`, `code/w8-meta-proposals.js`
+- W8 อ่านข้อมูลที่ W7 ดึงไว้บนเว็บ (`GET /report?platform=meta`) ไม่ต้องใส่เลขบัญชีหรือ token · ข้อมูลเก่าเกิน 3 วัน หรือ W7 รอบล่าสุดล้ม = ไม่เรียก AI
+- เสนอได้ 4 แบบ เฉพาะรายการที่เปิดอยู่: ปรับงบแคมเปญ / ปรับงบชุดโฆษณา (±30%) / หยุดชุดโฆษณา / หยุดโฆษณา · ไม่เสนอหยุดตัวสุดท้ายที่เปิดอยู่
+- กดอนุมัติแล้ว W4 อ่านค่าจริงจาก Meta (GET) เทียบกับตอนเสนอ แล้วทำตาม `meta_write_mode` (แยกจาก `google_write_mode`)
+  - `simulate` (ค่าเริ่มต้น) ไม่ส่งอะไรไป Meta · `validate_only` ให้ Meta ตรวจคำสั่งโดยไม่แก้ · `live` แก้จริง · ค่าอื่น = จำลอง
+  - สองแบบหลังทำเฉพาะบัญชีใน `meta_allowed_account_ids` (ใส่ใน n8n เท่านั้น) · node เดียวที่เขียนคือ **Write Meta Ads** แล้วอ่านกลับมายืนยัน ถ้าค่าไม่เปลี่ยน = ไม่สำเร็จ
+  - **ก่อนเปิด:** token ปัจจุบันเป็น `ads_read` ต้องออก token ที่มี `ads_management` และให้ system user จัดการแคมเปญในบัญชีนั้นได้ · ลองทีละบัญชี `validate_only` → `live` กับงบเล็กๆ ก่อน · **ยังไม่เคยส่งจริง** ทดสอบด้วยคำตอบจำลองเท่านั้น
+- อยู่ในไฟล์หลักแล้ว ต้องผูก credential **OpenAI** และ **Facebook Graph account** ก่อน n8n ถึงจะยอมให้เปิดใช้
+
+## Meta (W7) · Facebook / Instagram อ่านอย่างเดียว
+
+`workflows/separate/w7-meta.json` ดึงทุกบัญชีใน `meta_ad_account_ids` ทุกวัน 07:30 (ย้อนหลัง `meta_days` = 30) → `POST /ingest/meta/adsets` → หน้าเว็บ เมนู Meta Ads (แยกตามบัญชี)
+
+- **บัญชีจริง:** ทุกคำขอไป Meta เป็น GET · `build.js` ไม่ผ่านถ้ามี node อื่นนอกจาก Write Meta Ads (แถวอนุมัติ) เรียก graph.facebook.com ด้วย method อื่น · token ใช้สิทธิ์ `ads_read` อย่างเดียว
+- credential ชื่อ `Facebook Graph account` ชนิด Facebook Graph API · เลขบัญชีใส่ใน n8n เท่านั้น
+- `meta_result_action_types` = action ที่นับเป็น Results ดูชื่อจริงได้จากตาราง "คนทำอะไรหลังเห็นโฆษณา"
+- แท็บ "ข้อมูลที่ได้" ในหน้า Meta บอกว่าข้อมูลไหน Meta ให้จริง / ว่าง / ปฏิเสธ จากคำตอบรอบล่าสุด · ช่วงยาวแบ่งถามทีละ 30 วัน (`meta_days` สูงสุด 90)
+- `enable_meta_details` ดึงเพิ่ม: เป้าหมายแคมเปญ วิธีประมูล สิ่งที่ให้ Meta หา สถานะเรียนรู้ กลุ่มเป้าหมาย คนที่เห็น/ความถี่, โฆษณาแต่ละชิ้น (ข้อความ รูป คุณภาพ วิดีโอ), อายุ/เพศ, ตำแหน่ง, จังหวัด, ช่วงเวลา → `POST /ingest/meta/details`
+- บัญชีที่ดึงไม่ได้ไม่ทำให้บัญชีอื่นล้ม แต่รอบนั้นขึ้น failed พร้อมเลขบัญชี

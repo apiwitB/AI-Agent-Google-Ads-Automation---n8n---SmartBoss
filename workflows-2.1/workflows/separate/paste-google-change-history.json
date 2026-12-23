@@ -1,0 +1,150 @@
+{
+  "nodes": [
+    {
+      "id": "68902aa6-fcfa-94d2-d0e0-446f6178b0f4",
+      "name": "Fetch Change History",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.4,
+      "position": [
+        5280,
+        240
+      ],
+      "parameters": {
+        "method": "POST",
+        "url": "=https://googleads.googleapis.com/{{ $('Workflow Config').first().json.ads_api_version }}/customers/{{ $('Run Context').first().json.customer_id }}/googleAds:searchStream",
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "googleApi",
+        "sendHeaders": true,
+        "specifyHeaders": "json",
+        "jsonHeaders": "={{ JSON.stringify($('Run Context').first().json.login_customer_id ? { 'login-customer-id': $('Run Context').first().json.login_customer_id } : {}) }}",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ query: \"SELECT change_event.resource_name, change_event.change_date_time, change_event.user_email, change_event.client_type, change_event.change_resource_type, change_event.change_resource_name, change_event.resource_change_operation, change_event.changed_fields, change_event.old_resource, change_event.new_resource, change_event.campaign, change_event.ad_group, campaign.name, ad_group.name FROM change_event WHERE change_event.change_date_time >= '{CFROM}' AND change_event.change_date_time <= '{CTO}' ORDER BY change_event.change_date_time DESC LIMIT 5000\".replace('{CFROM}', $('Run Context').first().json.changes_from).replace('{CTO}', $('Run Context').first().json.changes_to).replace('{HFROM}', $('Run Context').first().json.history_from).replace('{FROM}', $('Run Context').first().json.sync_from).replace('{TO}', $('Run Context').first().json.sync_to) }) }}",
+        "options": {}
+      },
+      "alwaysOutputData": true,
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 3000,
+      "executeOnce": true,
+      "credentials": {
+        "googleApi": {
+          "name": "Google Service Account account"
+        }
+      },
+      "onError": "continueRegularOutput"
+    },
+    {
+      "id": "dae52599-318c-37d4-6560-2556fbf136ad",
+      "name": "Map Change History",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        5500,
+        240
+      ],
+      "parameters": {
+        "jsCode": "// แปลงให้อ่านได้: ช่องไหน เปลี่ยนจากอะไร เป็นอะไร · เงินแปลงเป็นบาท\nconst cid = $('Run Context').first().json.customer_id;\nconst items = $input.all().map(i => i.json);\nconst err = items.map(j => j.error).find(Boolean);\nif (err) return [{ json: { customer_id: cid, error: String(err.message || err.description || (typeof err === 'string' ? err : JSON.stringify(err))).slice(0, 300), rows: [] } }];\nconst camel = t => String(t || '').toLowerCase().replace(/_([a-z0-9])/g, (_, c) => c.toUpperCase());\nconst last = v => (v ? String(v).split('/').pop().split('~').pop() : null);\nconst get = (o, p) => p.split('.').reduce((x, k) => (x === undefined || x === null ? undefined : x[k]), o);\nconst show = (f, v) => (v === undefined || v === null ? null : /Micros$/.test(f) ? Number(v) / 1e6 : typeof v === 'object' ? JSON.stringify(v).slice(0, 300) : v);\nconst rows = items.flatMap(j => (Array.isArray(j.results) ? j.results : [])).map(r => {\n  const e = r.changeEvent || {}, key = camel(e.changeResourceType);\n  const before = (e.oldResource || {})[key] || {}, after = (e.newResource || {})[key] || {};\n  // REST ส่ง changedFields เป็นข้อความคั่นด้วย , (บาง client ส่งเป็น { paths }) · ชื่อช่องเป็นได้ทั้ง snake_case และ camelCase\n  const paths = (typeof e.changedFields === 'string' ? e.changedFields.split(',') : (e.changedFields || {}).paths || []).map(p => p.trim().split('.').map(k => (k.includes('_') ? camel(k) : k)).join('.')).map(p => (p.startsWith(key + '.') ? p.slice(key.length + 1) : p)).filter(p => p && p !== 'resourceName');\n  const changes = paths.map(field => ({ field, from: show(field, get(before, field)), to: show(field, get(after, field)) })).filter(c => c.from !== null || c.to !== null);\n  const text = o => o.name || (o.keyword || {}).text || ((o.ad || {}).name) || null;\n  return { event_id: e.resourceName, changed_at: e.changeDateTime, user_email: e.userEmail || null, client_type: e.clientType || null, resource_type: e.changeResourceType || null, operation: e.resourceChangeOperation || null,\n    resource_name: e.changeResourceName || null, campaign_id: last(e.campaign) || (key === 'campaign' ? last(e.changeResourceName) : null), campaign_name: (r.campaign || {}).name || null,\n    ad_group_id: last(e.adGroup), ad_group_name: (r.adGroup || {}).name || null, item_name: text(after) || text(before), changes: changes.slice(0, 20) };\n}).filter(r => r.event_id && r.changed_at);\nreturn [{ json: { customer_id: cid, rows } }];"
+      },
+      "onError": "continueRegularOutput"
+    },
+    {
+      "id": "44352e42-8e4e-62b6-4f2f-aede6080571c",
+      "name": "Send Change History",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.4,
+      "position": [
+        5720,
+        240
+      ],
+      "parameters": {
+        "method": "POST",
+        "url": "={{ $('Workflow Config').first().json.smartboss_base_url }}/api/agent/ads/ingest/google-changes",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify($json) }}",
+        "options": {}
+      },
+      "credentials": {
+        "httpHeaderAuth": {
+          "name": "Smartboss Ads API"
+        }
+      },
+      "onError": "continueRegularOutput"
+    },
+    {
+      "id": "ccaae167-8f65-8a60-2782-1a4ca230eb5b",
+      "name": "Note: Fetch Change History",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        5270,
+        370
+      ],
+      "parameters": {
+        "content": "📜 ถาม Google ว่า 28 วันล่าสุดใครแก้อะไรในบัญชี เช่น หยุดแคมเปญ ปรับงบ (อ่านอย่างเดียว)",
+        "width": 210,
+        "height": 100,
+        "color": 5
+      }
+    },
+    {
+      "id": "897e137a-0892-1372-323b-53930d485e62",
+      "name": "Note: Map Change History",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        5490,
+        370
+      ],
+      "parameters": {
+        "content": "🧹 จัดให้อ่านง่าย: ใคร เมื่อไหร่ เปลี่ยนจากอะไรเป็นอะไร",
+        "width": 210,
+        "height": 100,
+        "color": 5
+      }
+    },
+    {
+      "id": "f66f7da4-71e2-8003-2930-c2b40d3d30b3",
+      "name": "Note: Send Change History",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        5710,
+        370
+      ],
+      "parameters": {
+        "content": "📤 ส่งประวัติไปเก็บที่เว็บ (แท็บประวัติการแก้ไข) ไม่ส่งให้ AI",
+        "width": 210,
+        "height": 100,
+        "color": 5
+      }
+    }
+  ],
+  "connections": {
+    "Fetch Change History": {
+      "main": [
+        [
+          {
+            "node": "Map Change History",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Map Change History": {
+      "main": [
+        [
+          {
+            "node": "Send Change History",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  }
+}
