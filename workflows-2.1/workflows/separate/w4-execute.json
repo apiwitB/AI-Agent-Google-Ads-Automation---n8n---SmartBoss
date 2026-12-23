@@ -104,6 +104,30 @@
               "name": "guard_auto_apply",
               "value": false,
               "type": "boolean"
+            },
+            {
+              "id": "cfg10",
+              "name": "meta_write_mode",
+              "value": "simulate",
+              "type": "string"
+            },
+            {
+              "id": "cfg11",
+              "name": "meta_allowed_account_ids",
+              "value": "",
+              "type": "string"
+            },
+            {
+              "id": "cfg12",
+              "name": "meta_api_version",
+              "value": "v27.0",
+              "type": "string"
+            },
+            {
+              "id": "cfg13",
+              "name": "meta_currency_offset",
+              "value": 100,
+              "type": "number"
             }
           ]
         },
@@ -206,7 +230,7 @@
         "genericAuthType": "httpHeaderAuth",
         "sendBody": true,
         "specifyBody": "json",
-        "jsonBody": "={{ JSON.stringify({ text: '⛔ ระบบปิดการแก้ Google Ads ชั่วคราว (kill_switch) คำขอ ' + ($('Workflow Config').first().json.data.code || $('Workflow Config').first().json.data.id) + ' ยังอนุมัติค้างไว้ ไม่มีอะไรเปลี่ยน' }) }}",
+        "jsonBody": "={{ JSON.stringify({ text: '⛔ ระบบปิดการแก้โฆษณาชั่วคราว (kill_switch) คำขอ ' + ($('Workflow Config').first().json.data.code || $('Workflow Config').first().json.data.id) + ' ยังอนุมัติค้างไว้ ไม่มีอะไรเปลี่ยน' }) }}",
         "options": {}
       },
       "credentials": {
@@ -256,7 +280,7 @@
       "type": "n8n-nodes-base.set",
       "typeVersion": 3.4,
       "position": [
-        1320,
+        1540,
         300
       ],
       "parameters": {
@@ -381,7 +405,7 @@
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
       "position": [
-        1540,
+        1760,
         300
       ],
       "parameters": {
@@ -395,7 +419,7 @@
       "type": "n8n-nodes-base.httpRequest",
       "typeVersion": 4.4,
       "position": [
-        1760,
+        1980,
         300
       ],
       "parameters": {
@@ -426,7 +450,7 @@
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
       "position": [
-        1980,
+        2200,
         300
       ],
       "parameters": {
@@ -441,7 +465,7 @@
       "type": "n8n-nodes-base.if",
       "typeVersion": 2.2,
       "position": [
-        2200,
+        2420,
         300
       ],
       "parameters": {
@@ -475,7 +499,7 @@
       "type": "n8n-nodes-base.if",
       "typeVersion": 2.2,
       "position": [
-        2420,
+        2640,
         300
       ],
       "parameters": {
@@ -510,7 +534,7 @@
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
       "position": [
-        2640,
+        2860,
         -40
       ],
       "parameters": {
@@ -524,7 +548,7 @@
       "type": "n8n-nodes-base.httpRequest",
       "typeVersion": 4.4,
       "position": [
-        2860,
+        3080,
         -40
       ],
       "parameters": {
@@ -552,7 +576,7 @@
       "type": "n8n-nodes-base.httpRequest",
       "typeVersion": 4.4,
       "position": [
-        2640,
+        2860,
         300
       ],
       "parameters": {
@@ -582,7 +606,7 @@
       "type": "n8n-nodes-base.httpRequest",
       "typeVersion": 4.4,
       "position": [
-        2860,
+        3080,
         140
       ],
       "parameters": {
@@ -613,7 +637,7 @@
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
       "position": [
-        3080,
+        3300,
         140
       ],
       "parameters": {
@@ -627,7 +651,7 @@
       "type": "n8n-nodes-base.set",
       "typeVersion": 3.4,
       "position": [
-        3080,
+        3300,
         300
       ],
       "parameters": {
@@ -782,7 +806,7 @@
       "type": "n8n-nodes-base.set",
       "typeVersion": 3.4,
       "position": [
-        3080,
+        3300,
         460
       ],
       "parameters": {
@@ -937,7 +961,7 @@
       "type": "n8n-nodes-base.httpRequest",
       "typeVersion": 4.4,
       "position": [
-        3300,
+        3520,
         300
       ],
       "parameters": {
@@ -981,7 +1005,7 @@
       "type": "n8n-nodes-base.stickyNote",
       "typeVersion": 1,
       "position": [
-        2380,
+        2600,
         -820
       ],
       "parameters": {
@@ -1002,8 +1026,245 @@
       ],
       "parameters": {
         "content": "## 🟥 แตะ Google Ads · ไม่มี AI · มีทางเข้าทางเดียวคือปุ่มอนุมัติ (webhook ที่เซ็น HMAC)\n1. **Claim Proposal** จองคำขอ (คนแรกชนะ · หมดอายุ/ถูกจองแล้ว = หยุด) 2. **Read Current Value** อ่านค่าจริงจาก Google 3. **Check Current Value** เทียบกับ before ไม่ตรง → stale ไม่ยิง\n4. **Simulate Google Write?** โหมดจำลอง → **Result: Simulated** (ไม่ยิง) · โหมด google → **Mutate Google Ads** node เดียวที่เขียนได้ (ห้าม remove) 5. **Read Back Value** อ่านกลับยืนยัน 6. **Report Result** ส่งผล + request ที่ยิงไปเก็บที่เว็บ (Postgres) แล้วเว็บตอบในแชท",
-        "width": 2440,
-        "height": 1080,
+        "width": 2660,
+        "height": 1240,
+        "color": 3
+      }
+    },
+    {
+      "id": "178cc884-f4a2-9324-6769-8334559bd703",
+      "name": "Google Proposal?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        1320,
+        300
+      ],
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "gp",
+              "leftValue": "={{ !String($json.proposal.type || '').startsWith('meta_') }}",
+              "rightValue": true,
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      }
+    },
+    {
+      "id": "9a16d34d-599f-33ad-540b-1f94fa97e5e6",
+      "name": "Build Meta Read",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1540,
+        1080
+      ],
+      "parameters": {
+        "jsCode": "// path ประกอบจากเลข id ที่ตรวจแล้วเท่านั้น · คำขอหยุดอ่านทั้งแคมเปญ เพื่อรู้ว่ายังเหลือตัวอื่นที่เปิดอยู่ไหม\nconst p = $input.first().json.proposal;\nconst TYPES = ['meta_set_campaign_budget', 'meta_set_adset_budget', 'meta_pause_adset', 'meta_pause_ad'];\nif (!TYPES.includes(p.type)) throw new Error('ไม่รู้จักชนิดคำขอ Meta: ' + p.type);\nfor (const k of ['customer_id', 'campaign_id', 'target_id']) if (!/^\\d+$/.test(String(p[k] || ''))) throw new Error(k + ' ไม่ถูกต้อง');\nconst read = p.type === 'meta_set_campaign_budget' ? { path: p.campaign_id, params: { fields: 'id,account_id,effective_status,daily_budget' } }\n  : p.type === 'meta_pause_ad' ? { path: p.campaign_id + '/ads', params: { fields: 'id,account_id,adset_id,effective_status', limit: '500' } }\n  : { path: p.campaign_id + '/adsets', params: { fields: 'id,account_id,effective_status,daily_budget', limit: '500' } };\nreturn [{ json: { proposal: p, ...read } }];"
+      }
+    },
+    {
+      "id": "9956aacf-0dff-5f7b-aefc-3d81658f1d10",
+      "name": "Read Meta Value",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.4,
+      "position": [
+        1760,
+        1080
+      ],
+      "parameters": {
+        "method": "GET",
+        "url": "=https://graph.facebook.com/{{ $('Workflow Config').first().json.meta_api_version }}/{{ $json.path }}",
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "facebookGraphApi",
+        "sendQuery": true,
+        "specifyQuery": "json",
+        "jsonQuery": "={{ JSON.stringify($json.params) }}",
+        "options": {}
+      },
+      "onError": "continueRegularOutput",
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 2000,
+      "credentials": {
+        "facebookGraphApi": {
+          "name": "Facebook Graph account"
+        }
+      },
+      "notes": "อ่านอย่างเดียว (GET) ห้ามเปลี่ยนเป็น POST"
+    },
+    {
+      "id": "2b3384b2-0a0a-a493-20b4-0ce0538dd527",
+      "name": "Check Meta Value",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1980,
+        1080
+      ],
+      "parameters": {
+        "jsCode": "const metaError = e => {\n  let m = e && e.error !== undefined ? e.error : e;\n  if (typeof m === 'string') { try { m = JSON.parse(m); } catch {} }\n  m = m?.error || m;\n  if (typeof m === 'string') return m;\n  const code = [m?.code, m?.error_subcode].filter(Boolean).join('/');\n  return (m?.message || m?.description || e?.message || JSON.stringify(m)) + (code ? ' (รหัส ' + code + ')' : '');\n};\n// เทียบค่าจริงกับตอนเสนอ แล้วสร้างคำสั่ง · status = ready เท่านั้นที่ไปถึง Write Meta Ads\n// ค่า meta_write_mode ที่ไม่รู้จัก = จำลอง\nconst cfg = $('Workflow Config').first().json, p = $('Build Meta Read').first().json.proposal, res = $input.first().json;\nconst want = p.approved || p.proposed || {}, isBudget = /budget/.test(p.type), offset = Number(cfg.meta_currency_offset) || 100;\nconst end = (status, error, result) => [{ json: { proposal_id: p.id, status, error: error || null, result: { platform: 'meta', dry_run: true, before: p.before, ...result } } }];\nif (res.error) return end('failed', 'อ่านค่าจาก Meta ไม่ได้: ' + metaError(res.error).slice(0, 300));\nconst list = Array.isArray(res.data) ? res.data : [res], row = list.find(x => String(x.id) === String(p.target_id));\nconst stale = (why, current) => end('stale', why, { current_value: current ?? null });\nif (!row) return stale('ไม่พบรายการนี้ใน Meta แล้ว');\nif (String(row.account_id) !== String(p.customer_id)) return end('failed', 'เลขบัญชีจาก Meta ไม่ตรงกับคำขอ');\nif (row.effective_status !== 'ACTIVE') return stale('ตอนนี้ไม่ได้เปิดอยู่ (' + (row.effective_status || 'ไม่ทราบ') + ')', row.effective_status);\nlet body, current;\nif (isBudget) {\n  current = row.daily_budget === undefined ? null : Number(row.daily_budget) / offset;\n  const before = Number(p.before?.amount), after = Number(want.amount);\n  if (!(current > 0)) return stale('ตอนนี้ไม่ได้ตั้งงบรายวันที่ระดับนี้', current);\n  if (Math.abs(current - before) > 0.005) return stale('งบใน Meta ตอนนี้คือ ฿' + current + ' ไม่ใช่ ฿' + before + ' แบบตอนเสนอ', current);\n  if (!(after > 0) || Math.abs(after - before) / before * 100 > Number(cfg.max_budget_change_pct ?? 30) + 1e-9) return end('failed', 'งบใหม่เกินเพดานที่ตั้งไว้');\n  body = { daily_budget: Math.round(after * offset) };\n} else {\n  current = row.effective_status;\n  if (want.status !== 'PAUSED') return end('failed', 'คำขอหยุดต้องเป็น PAUSED เท่านั้น');\n  const others = list.filter(x => String(x.id) !== String(row.id) && x.effective_status === 'ACTIVE' && (p.type !== 'meta_pause_ad' || String(x.adset_id) === String(row.adset_id)));\n  if (!others.length) return stale(p.type === 'meta_pause_ad' ? 'ถ้าหยุดโฆษณานี้ ชุดโฆษณาจะไม่เหลือโฆษณาที่เปิดอยู่' : 'ถ้าหยุดชุดนี้ แคมเปญจะไม่เหลือชุดโฆษณาที่เปิดอยู่', current);\n  body = { status: 'PAUSED' };\n}\nconst request = { object_id: String(p.target_id), body }, mode = String(cfg.meta_write_mode || '').trim();\nif (mode !== 'live' && mode !== 'validate_only') return end('simulated', null, { simulated: true, current_value: current, after: want, request });\nconst allowed = String(cfg.meta_allowed_account_ids || '').split(',').map(x => x.trim().replace(/^act_/, '')).filter(Boolean);\nif (!allowed.includes(String(p.customer_id))) return end('failed', 'บัญชี Meta นี้ไม่อยู่ใน meta_allowed_account_ids จึงไม่ได้ส่งคำสั่ง', { current_value: current, request });\nconst [out] = end('ready', null, { dry_run: mode !== 'live', current_value: current, after: want, request });\nObject.assign(out.json, { mode, is_budget: isBudget, target: isBudget ? body.daily_budget : body.status, send: { object_id: request.object_id, body: mode === 'live' ? body : { ...body, execution_options: ['validate_only'] } }, read_fields: isBudget ? 'id,daily_budget' : 'id,status' });\nreturn [out];"
+      }
+    },
+    {
+      "id": "5445eac6-cbb8-9e0f-b364-98629d7a1e39",
+      "name": "Send To Meta?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        2200,
+        1080
+      ],
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "mw",
+              "leftValue": "={{ $json.status === 'ready' }}",
+              "rightValue": true,
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      }
+    },
+    {
+      "id": "e0dab415-f87e-a4a7-8484-05b82a2512a0",
+      "name": "Write Meta Ads",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.4,
+      "position": [
+        2420,
+        1080
+      ],
+      "parameters": {
+        "method": "POST",
+        "url": "=https://graph.facebook.com/{{ $('Workflow Config').first().json.meta_api_version }}/{{ $json.send.object_id }}",
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "facebookGraphApi",
+        "options": {},
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify($json.send.body) }}"
+      },
+      "onError": "continueRegularOutput",
+      "credentials": {
+        "facebookGraphApi": {
+          "name": "Facebook Graph account"
+        }
+      },
+      "notes": "node เดียวที่เขียน Meta ได้ · มาถึงเมื่อคนกดอนุมัติ และ meta_write_mode ไม่ใช่ simulate"
+    },
+    {
+      "id": "f286f5c9-8714-1c47-eeba-af04d0b1181a",
+      "name": "Read Back Meta Value",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.4,
+      "position": [
+        2640,
+        1080
+      ],
+      "parameters": {
+        "method": "GET",
+        "url": "=https://graph.facebook.com/{{ $('Workflow Config').first().json.meta_api_version }}/{{ $('Check Meta Value').first().json.send.object_id }}",
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "facebookGraphApi",
+        "options": {},
+        "sendQuery": true,
+        "specifyQuery": "json",
+        "jsonQuery": "={{ JSON.stringify({ fields: $('Check Meta Value').first().json.read_fields }) }}"
+      },
+      "onError": "continueRegularOutput",
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 2000,
+      "credentials": {
+        "facebookGraphApi": {
+          "name": "Facebook Graph account"
+        }
+      }
+    },
+    {
+      "id": "c2ecaedc-c54c-c3ae-fc9c-41620714d76b",
+      "name": "Check Meta Write",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        2860,
+        1080
+      ],
+      "parameters": {
+        "jsCode": "const metaError = e => {\n  let m = e && e.error !== undefined ? e.error : e;\n  if (typeof m === 'string') { try { m = JSON.parse(m); } catch {} }\n  m = m?.error || m;\n  if (typeof m === 'string') return m;\n  const code = [m?.code, m?.error_subcode].filter(Boolean).join('/');\n  return (m?.message || m?.description || e?.message || JSON.stringify(m)) + (code ? ' (รหัส ' + code + ')' : '');\n};\n// เชื่อค่าที่อ่านกลับ ไม่เชื่อแค่คำว่า success\nconst w = $('Check Meta Value').first().json, sent = $('Write Meta Ads').first().json, back = $input.first().json, offset = Number($('Workflow Config').first().json.meta_currency_offset) || 100;\nconst sendError = sent.error ? metaError(sent.error).slice(0, 300) : sent.success === true ? null : 'Meta ไม่ได้ตอบว่าสำเร็จ';\nconst raw = back.error ? null : w.is_budget ? Number(back.daily_budget) : back.status, reached = raw !== null && raw === w.target;\nconst done = (status, error, more) => [{ json: { proposal_id: w.proposal_id, status, error: error || null, result: { ...w.result, value_after_write: raw === null ? null : w.is_budget ? raw / offset : raw, ...more } } }];\nif (w.mode === 'validate_only') {\n  if (reached) return done('applied', null, { dry_run: false, warning: 'ตั้งไว้ให้ Meta แค่ตรวจ แต่ค่าใน Meta เปลี่ยนไปแล้ว ให้เปลี่ยน meta_write_mode กลับเป็น simulate และเช็กใน Meta' });\n  if (sendError) return done('failed', 'Meta ตรวจคำสั่งแล้วไม่ผ่าน: ' + sendError);\n  if (raw === null) return done('failed', 'Meta รับคำสั่งตรวจแล้ว แต่อ่านค่ากลับไม่ได้ ให้เช็กใน Meta ว่าค่าไม่เปลี่ยน');\n  return done('simulated', null, { simulated: true, validated: true });\n}\nif (reached) return done('applied');\nif (raw === null) return done('failed', 'อ่านค่ากลับไม่ได้ จึงไม่รู้ว่าแก้สำเร็จไหม ให้เช็กใน Meta ก่อนทำอะไรต่อ' + (sendError ? ' · ' + sendError : ''));\nreturn done('failed', sendError ? 'Meta ไม่รับคำสั่ง: ' + sendError : 'ส่งแล้วแต่ค่าใน Meta ยังไม่เปลี่ยน');"
+      }
+    },
+    {
+      "id": "b9f2a760-305b-2018-4fe0-7cb224b5bd0f",
+      "name": "Report Meta Result",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.4,
+      "position": [
+        3080,
+        1080
+      ],
+      "parameters": {
+        "method": "POST",
+        "url": "={{ $('Workflow Config').first().json.smartboss_base_url }}/api/agent/ads/proposals/{{ $json.proposal_id }}/result",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ status: $json.status, error: $json.error, result: $json.result }) }}",
+        "options": {}
+      },
+      "credentials": {
+        "httpHeaderAuth": {
+          "name": "Smartboss Ads API"
+        }
+      },
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 2000
+    },
+    {
+      "id": "50f2c3fa-cc85-06f5-87a7-7151bd1ec046",
+      "name": "Note Meta Row",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        1480,
+        840
+      ],
+      "parameters": {
+        "content": "## 🟥 แถว Meta · ไม่มี AI · มีทางเข้าทางเดียวคือปุ่มอนุมัติ\nคำขอชนิด `meta_*` มาทางนี้ · อ่านค่าจริงเทียบกับตอนเสนอ ไม่ตรง = ไม่ส่ง · **Write Meta Ads** เป็น node เดียวที่แก้ Meta ได้ แล้วอ่านกลับมายืนยัน\n**meta_write_mode** = `simulate` (ค่าเริ่มต้น ไม่ส่งอะไรเลย) · `validate_only` (Meta ตรวจ ไม่แก้) · `live` (แก้จริง) · สองแบบหลังต้องใส่เลขบัญชีใน **meta_allowed_account_ids** และ token ต้องมีสิทธิ์ ads_management",
+        "width": 1860,
+        "height": 500,
         "color": 3
       }
     },
@@ -1157,7 +1418,7 @@
       "type": "n8n-nodes-base.stickyNote",
       "typeVersion": 1,
       "position": [
-        1310,
+        1530,
         430
       ],
       "parameters": {
@@ -1173,7 +1434,7 @@
       "type": "n8n-nodes-base.stickyNote",
       "typeVersion": 1,
       "position": [
-        1530,
+        1750,
         430
       ],
       "parameters": {
@@ -1189,7 +1450,7 @@
       "type": "n8n-nodes-base.stickyNote",
       "typeVersion": 1,
       "position": [
-        1750,
+        1970,
         430
       ],
       "parameters": {
@@ -1205,7 +1466,7 @@
       "type": "n8n-nodes-base.stickyNote",
       "typeVersion": 1,
       "position": [
-        1970,
+        2190,
         430
       ],
       "parameters": {
@@ -1221,7 +1482,7 @@
       "type": "n8n-nodes-base.stickyNote",
       "typeVersion": 1,
       "position": [
-        2190,
+        2410,
         430
       ],
       "parameters": {
@@ -1237,7 +1498,7 @@
       "type": "n8n-nodes-base.stickyNote",
       "typeVersion": 1,
       "position": [
-        2410,
+        2630,
         430
       ],
       "parameters": {
@@ -1253,7 +1514,7 @@
       "type": "n8n-nodes-base.stickyNote",
       "typeVersion": 1,
       "position": [
-        2630,
+        2850,
         90
       ],
       "parameters": {
@@ -1269,7 +1530,7 @@
       "type": "n8n-nodes-base.stickyNote",
       "typeVersion": 1,
       "position": [
-        2850,
+        3070,
         -160
       ],
       "parameters": {
@@ -1285,7 +1546,7 @@
       "type": "n8n-nodes-base.stickyNote",
       "typeVersion": 1,
       "position": [
-        2630,
+        2850,
         430
       ],
       "parameters": {
@@ -1301,7 +1562,7 @@
       "type": "n8n-nodes-base.stickyNote",
       "typeVersion": 1,
       "position": [
-        2850,
+        3070,
         270
       ],
       "parameters": {
@@ -1317,7 +1578,7 @@
       "type": "n8n-nodes-base.stickyNote",
       "typeVersion": 1,
       "position": [
-        3070,
+        3290,
         20
       ],
       "parameters": {
@@ -1333,7 +1594,7 @@
       "type": "n8n-nodes-base.stickyNote",
       "typeVersion": 1,
       "position": [
-        3290,
+        3510,
         430
       ],
       "parameters": {
@@ -1349,7 +1610,7 @@
       "type": "n8n-nodes-base.stickyNote",
       "typeVersion": 1,
       "position": [
-        3070,
+        3290,
         590
       ],
       "parameters": {
@@ -1365,11 +1626,155 @@
       "type": "n8n-nodes-base.stickyNote",
       "typeVersion": 1,
       "position": [
-        3290,
+        3510,
         180
       ],
       "parameters": {
         "content": "📤 ส่งผล (สำเร็จ / ล้มเหลว / ไม่ได้แก้) กลับเว็บ เว็บจะตอบในแชทใต้การ์ดเดิม",
+        "width": 210,
+        "height": 100,
+        "color": 3
+      }
+    },
+    {
+      "id": "7fc10de3-7cce-3091-a9d0-89ce8690fa0d",
+      "name": "Note: Google Proposal?",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        1310,
+        430
+      ],
+      "parameters": {
+        "content": "🔀 แยกคำขอ: ของ Google ไปทางขวา ของ Meta ลงแถวล่าง",
+        "width": 210,
+        "height": 100,
+        "color": 3
+      }
+    },
+    {
+      "id": "50b0d1d6-5909-a994-3d86-85b203304f08",
+      "name": "Note: Build Meta Read",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        1530,
+        1210
+      ],
+      "parameters": {
+        "content": "📝 เตรียมคำถามเพื่ออ่านค่าปัจจุบันใน Meta",
+        "width": 210,
+        "height": 100,
+        "color": 3
+      }
+    },
+    {
+      "id": "864a265e-85d6-70c7-d420-4f40b1c69943",
+      "name": "Note: Read Meta Value",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        1750,
+        1210
+      ],
+      "parameters": {
+        "content": "📥 อ่านค่าตอนนี้จาก Meta (อ่านอย่างเดียว ห้ามเปลี่ยนเป็น POST)",
+        "width": 210,
+        "height": 100,
+        "color": 3
+      }
+    },
+    {
+      "id": "ef9f6189-b7c1-29f2-3bd2-9814a97ac1be",
+      "name": "Note: Check Meta Value",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        1970,
+        1210
+      ],
+      "parameters": {
+        "content": "🛡️ เทียบค่าตอนนี้กับตอนเสนอ ไม่ตรงก็หยุด · โหมดจำลองจบที่นี่",
+        "width": 210,
+        "height": 100,
+        "color": 3
+      }
+    },
+    {
+      "id": "7e82f2e2-8e64-5add-e11d-f07308c03365",
+      "name": "Note: Send To Meta?",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        2190,
+        1210
+      ],
+      "parameters": {
+        "content": "🚦 ไปต่อเฉพาะเมื่อเปิด meta_write_mode และบัญชีอยู่ในรายการที่อนุญาต",
+        "width": 210,
+        "height": 100,
+        "color": 3
+      }
+    },
+    {
+      "id": "d993445b-9218-9480-5f5c-6241c62f7cca",
+      "name": "Note: Write Meta Ads",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        2410,
+        1210
+      ],
+      "parameters": {
+        "content": "✍️ จุดเดียวที่แก้ Meta ได้: ปรับงบ หรือหยุดชุด/โฆษณา ตามการ์ดที่คนอนุมัติ",
+        "width": 210,
+        "height": 100,
+        "color": 3
+      }
+    },
+    {
+      "id": "3b0897fc-12c1-77ed-92eb-c55aa310a441",
+      "name": "Note: Read Back Meta Value",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        2630,
+        1210
+      ],
+      "parameters": {
+        "content": "🔎 อ่านค่าจาก Meta อีกครั้งหลังส่งคำสั่ง (อ่านอย่างเดียว)",
+        "width": 210,
+        "height": 100,
+        "color": 3
+      }
+    },
+    {
+      "id": "457bf084-ca8c-4df3-4e24-15deb9e45f86",
+      "name": "Note: Check Meta Write",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        2850,
+        1210
+      ],
+      "parameters": {
+        "content": "✅ เช็กว่าค่าเปลี่ยนจริงตามการ์ดไหม ไม่เปลี่ยน = ไม่สำเร็จ",
+        "width": 210,
+        "height": 100,
+        "color": 3
+      }
+    },
+    {
+      "id": "e24dfa6b-8ded-2dfc-ace1-f628f84cb290",
+      "name": "Note: Report Meta Result",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        3070,
+        1210
+      ],
+      "parameters": {
+        "content": "📤 ส่งผลกลับเว็บ เว็บจะตอบในแชทใต้การ์ดเดิม",
         "width": 210,
         "height": 100,
         "color": 3
@@ -1450,7 +1855,7 @@
       "main": [
         [
           {
-            "node": "Prepare Approved Change",
+            "node": "Google Proposal?",
             "type": "main",
             "index": 0
           }
@@ -1458,6 +1863,108 @@
         [
           {
             "node": "Claim Refused",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Google Proposal?": {
+      "main": [
+        [
+          {
+            "node": "Prepare Approved Change",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Build Meta Read",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Build Meta Read": {
+      "main": [
+        [
+          {
+            "node": "Read Meta Value",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Read Meta Value": {
+      "main": [
+        [
+          {
+            "node": "Check Meta Value",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Check Meta Value": {
+      "main": [
+        [
+          {
+            "node": "Send To Meta?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Send To Meta?": {
+      "main": [
+        [
+          {
+            "node": "Write Meta Ads",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Report Meta Result",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Write Meta Ads": {
+      "main": [
+        [
+          {
+            "node": "Read Back Meta Value",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Read Back Meta Value": {
+      "main": [
+        [
+          {
+            "node": "Check Meta Write",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Check Meta Write": {
+      "main": [
+        [
+          {
+            "node": "Report Meta Result",
             "type": "main",
             "index": 0
           }

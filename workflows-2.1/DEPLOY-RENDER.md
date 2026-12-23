@@ -47,14 +47,16 @@
 2. Credential **Smartboss Ads API** (Header Auth): Name `Authorization` · Value `Bearer <token จากข้อ 2.6>`
    - **Google** (ต้องสร้างใหม่ใน n8n ตัวนี้ credential ไม่ย้ายตามไฟล์ workflow): ชนิด **Google Service Account API** ตั้งชื่อ `Google Service Account account` → ใส่ Service Account Email + Private Key ของ service account ที่ได้รับสิทธิ์ในบัญชี Google Ads → **เปิด "Set up for use in HTTP Request node"** และใส่ Scope `https://www.googleapis.com/auth/adwords`
    - **OpenAI** ตั้งชื่อ `OpenAI account`
+   - **GA4**: Google Service Account API อีกตัว ตั้งชื่อ `Google Service Account account 2 GA4` · scope `https://www.googleapis.com/auth/analytics.readonly https://www.googleapis.com/auth/tagmanager.readonly`
+   - **Meta**: ชนิด Facebook Graph API ตั้งชื่อ `Facebook Graph account` · token สิทธิ์ `ads_read` อย่างเดียว
    - ตั้งชื่อตามนี้แล้ว import ไฟล์จะผูกให้เอง ถ้าชื่อไม่ตรงต้องเลือก credential เองที่ทุก node ของ Google (10 node: `Fetch *`, `Validate With Google`, `Read Current Value`, `Mutate Google Ads`, `Read Back Value`) · ถ้าไม่ผูกจะได้ error `Request is missing required authentication credential`
-3. ใน workflow ตั้ง `smartboss_base_url` = URL ของ Render **ไม่มี / ท้าย** เช่น `https://smartboss-ads-web.onrender.com`
-   - ไฟล์รวม: **Sync Config**, **AI Config**, **Execute Config** · W5: **Workflow Config**
+3. Import `w5-error.json` และ `w-all-in-one.json` (แค่ 2 ไฟล์นี้) แล้วตั้ง `smartboss_base_url` = URL ของ Render **ไม่มี / ท้าย** เช่น `https://smartboss-ads-web.onrender.com`
+   - ตั้งที่ node **Workflow Config** ไฟล์ละ 1 จุด · ไฟล์หลักใส่เลขบัญชี Google, Meta และ GA4 ที่จุดเดียวกันนี้
    - หรือสร้างไฟล์ใหม่ที่ใส่ URL ไว้แล้ว แล้ว import ทับ: `$env:SMARTBOSS_BASE_URL = "https://smartboss-ads-web.onrender.com"; node workflows-2.1/build.js` (ไม่ตั้ง = `http://smartboss-web:8080` ใช้ได้เฉพาะ n8n ในเครื่องเดียวกับ Docker ของเว็บ)
    - ถ้าได้ error `getaddrinfo ENOTFOUND smartboss-web` แปลว่ายังใช้ค่าเริ่มต้นอยู่
 4. **Publish** workflow ที่มี W4 (webhook `smartboss-ads-2-1`) เพราะเว็บเรียก production URL `https://n8n.poolvillapattayaparty.com/webhook/smartboss-ads-2-1`
 5. ตั้ง W5 เป็น Error Workflow ของไฟล์รวม
-6. ทดสอบ: กด `Manual Run (Sync)` → หน้าเว็บบน Render ต้องมีข้อมูลและโพสต์ผลเปรียบเทียบเข้าแชท → หน้า Log ของเว็บต้องเห็น request จาก n8n ได้ 200
+6. ทดสอบ: กด Execute ที่ node `Daily 06:00` → หน้าเว็บบน Render ต้องมีข้อมูลและโพสต์ผลเปรียบเทียบเข้าแชท → หน้า Log ของเว็บต้องเห็น request จาก n8n ได้ 200
 
 ## 4. ย้ายข้อมูลจากเครื่อง (ไม่บังคับ)
 

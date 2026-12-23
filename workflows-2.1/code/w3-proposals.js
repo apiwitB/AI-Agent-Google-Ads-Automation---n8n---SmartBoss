@@ -201,14 +201,15 @@ const fmtRef = (unit, v) => {
   if (unit === 'baht') return '฿' + n.toLocaleString('en-US', { maximumFractionDigits: 2 });
   if (unit === 'pct') return r2(n) + '%';
   if (unit === 'chg') return (n > 0 ? '+' : '') + r2(n) + '%';
+  if (unit === 'times1') return n.toLocaleString('en-US', { maximumFractionDigits: 1 }) + ' ครั้ง';
   if (unit === 'times') return n.toLocaleString('en-US', { maximumFractionDigits: 0 }) + ' ครั้ง';
   return n.toLocaleString('en-US', { maximumFractionDigits: 2 });
 };
-function resolveRefs(list, ctx) {
+function resolveRefs(list, ctx, sources = REF_SOURCES) {
   const out = [], seen = new Set();
   for (const r of Array.isArray(list) ? list : []) {
     const src = String(typeof r === 'string' ? r : r?.source || '');
-    const def = REF_SOURCES[src];
+    const def = sources[src];
     if (!def || seen.has(src)) continue;
     const v = def[2](ctx);
     if (v === null || v === undefined || !isFinite(v)) continue;
@@ -219,6 +220,45 @@ function resolveRefs(list, ctx) {
   return out;
 }
 const periodDays = p => p && p.from && p.to ? Math.round((Date.parse(p.to) - Date.parse(p.from)) / 864e5) + 1 : '?';
+
+// ---------- ด่านสุดท้ายที่ Google (W3) และ Meta (W8) ใช้ร่วมกัน ----------
+// ตรวจเหตุผล/อ้างอิง/ตัวเลข → ผล Reviewer → คะแนน → การ์ด · คืน { error } (ตีกลับ) หรือ { card }
+// extra = [[คะแนนที่หัก, เหตุผล]] ของแต่ละแพลตฟอร์ม · base = field ประจำแพลตฟอร์ม (type, level, platform, customer_id)
+// ชื่อแคมเปญ/ชุด/โฆษณามักมีตัวเลข (เช่น "หญิง 25-44 2026") ตัดชื่อออกก่อนตรวจตัวเลข ไม่งั้นข้อเสนอที่ถูกต้องจะโดนตีกลับ
+// ชื่อที่เป็นตัวเลขล้วนไม่ตัด (กันใช้ชื่อเป็นทางลัดผ่านการตรวจ)
+function dropNames(text, names) {
+  return names.filter(n => typeof n === 'string' && n.length >= 4 && /[^\d\s.,%-]/.test(n)).sort((a, b) => b.length - a.length).reduce((t, n) => t.split(n).join(' '), text);
+}
+function finishCard({ p, card, names = [], refs, nums, review, changePct = 0, clicks = 0, extra = [], risk, base, period, C }) {
+  const reason = String(p.reason_th || '').trim(), plan = String(p.plan_th || '').trim(), followUp = String(p.follow_up_th || '').trim();
+  if (plan.length < 10) return { error: 'ไม่มีแผน (plan_th) ภาษาไทย' };
+  if (reason.length < 10) return { error: 'ไม่มีเหตุผลภาษาไทย' };
+  if (!refs.length) return { error: 'ไม่มีข้อมูลอ้างอิง (references) ที่ใช้ได้' };
+  const allowed = allowedNumbers([...nums, ...refs.map(r => r.value)]);
+  const bad = numbersIn(dropNames([plan, reason, followUp].join(' '), [card.campaign_name, card.ad_group_name, card.target_name, ...names])).filter(n => !numberOk(n, allowed));
+  if (bad.length) return { error: 'ตัวเลขในแผน/เหตุผลไม่อยู่ในข้อมูล: ' + bad.join(', ') };
+  if (!review) return { error: 'Reviewer ไม่ได้ตรวจข้อนี้' };
+  if (review.pass !== true) return { error: 'Reviewer ไม่ผ่าน: ' + String(review.comment_th || '').slice(0, 200) };
+  let score = Math.max(0, Math.min(100, Math.round(Number(review.score) || 0)));
+  const penalties = [];
+  if (clicks < C.min_clicks) { score -= 30; penalties.push(`ข้อมูลน้อย (คลิก ${clicks} < ${C.min_clicks})`); }
+  if (changePct > C.big_change_pct) { score -= 20; penalties.push(`เปลี่ยนแรง ${changePct}%`); }
+  for (const [points, why] of extra) { score -= points; penalties.push(why); }
+  score = Math.max(0, score);
+  const tier = score >= C.star_score ? 'star' : score >= C.min_score ? 'normal' : 'discard';
+  return { card: { ...card, ...base, source: 'ai', risk, score, tier, score_penalties: penalties,
+    plan, reason: (tier === 'star' ? '⭐ แนะนำ · ' : '') + reason + ` (คะแนน ${score})`, follow_up: followUp || null,
+    references: refs,
+    // evidence = ชิปในการ์ด: ข้อมูลอ้างอิง (ค่าจริงจากข้อมูล) ก่อน แล้วคะแนน / Reviewer / ช่วงข้อมูล
+    evidence: [...refs.map(r => ({ label: r.label + (r.period_th ? ' ' + r.period_th : ''), value: r.text })), { label: 'คะแนน', value: String(score) }, { label: 'Reviewer', value: String(review.comment_th || '').slice(0, 200) }, { label: 'ช่วงข้อมูล', value: `${period?.from || '?'} ถึง ${period?.to || '?'}` }] } };
+}
+// เรียงคะแนน แล้วตัดที่เกินจำนวนการ์ดต่อรอบ
+function rankCards(list, C) {
+  const cards = list.filter(x => x.tier !== 'discard').sort((a, b) => b.score - a.score), discarded = list.filter(x => x.tier === 'discard');
+  const overflow = cards.splice(C.max_cards);
+  discarded.push(...overflow.map(x => ({ ...x, tier: 'discard', discard_reason: `เกินจำนวนการ์ดสูงสุด ${C.max_cards} ใบต่อรอบ` })));
+  return { cards, discarded };
+}
 
 function checkProposals(input, proposals, reviews, cfg = {}) {
   const C = { ...DEFAULTS, ...cfg };
@@ -235,7 +275,7 @@ function checkProposals(input, proposals, reviews, cfg = {}) {
   const tr = data.trend || {};
   const accountNums = [t.cost, t.clicks, t.conversions, t.cpa, tc.cost, tc.conversions, tc.cpa, tr.today?.cost, tr.today?.conversions, tr.today?.cpa,
     ...Object.values(tr.change_pct || {}).flatMap(o => [o.cost, o.conversions, o.cpa])];
-  const cards = [], discarded = [], rejected = [], seen = new Set();
+  const found = [], rejected = [], seen = new Set();
 
   (proposals || []).forEach((p, index) => {
     const reject = why => rejected.push({ index, type: p && p.type, reason: why });
@@ -360,38 +400,20 @@ function checkProposals(input, proposals, reviews, cfg = {}) {
         dropped_keywords: dropped, _clicks: list.reduce((s, t) => s + (t.clicks || 0), 0) };
     }
     if (seen.has(target)) return reject('ซ้ำกับข้อเสนออื่นในรอบนี้');
-    const followUp = String(p.follow_up_th || '').trim();
-    const refs = resolveRefs(p.references, { c, k, terms, newTerms, t, days, g: g || (k ? agMap.get(k.ad_group_id) : null), a: ad });
-    if (!refs.length) return reject('ไม่มีข้อมูลอ้างอิง (references) ที่ใช้ได้');
-    nums.push(...refs.map(r => r.value));
-    const bad = numbersIn(plan + ' ' + reason + ' ' + followUp).filter(n => !numberOk(n, allowedNumbers(nums)));
-    if (bad.length) return reject('ตัวเลขในแผน/เหตุผลไม่อยู่ในข้อมูล: ' + bad.join(', '));
-
-    const rv = reviewOf.get(index);
-    if (!rv) return reject('Reviewer ไม่ได้ตรวจข้อนี้');
-    if (rv.pass !== true) return reject('Reviewer ไม่ผ่าน: ' + String(rv.comment_th || '').slice(0, 200));
-    let score = Math.max(0, Math.min(100, Math.round(Number(rv.score) || 0)));
-    const penalties = [];
     const clicks = card._clicks ?? c.clicks ?? 0;
-    if (clicks < C.min_clicks) { score -= 30; penalties.push(`ข้อมูลน้อย (คลิก ${clicks} < ${C.min_clicks})`); }
-    if (changePct > C.big_change_pct) { score -= 20; penalties.push(`เปลี่ยนแรง ${changePct}%`); }
-    if (p.type === 'pause_campaign') { score -= 20; penalties.push('หยุดทั้งแคมเปญ (ผลกระทบใหญ่)'); }
-    score = Math.max(0, score);
-    seen.add(target);
-    const tier = score >= C.star_score ? 'star' : score >= C.min_score ? 'normal' : 'discard';
-    const risk = p.type === 'pause_campaign' ? 'high' : p.type === 'pause_ad_group' ? 'medium' : (p.type === 'set_campaign_budget' || p.type === 'set_keyword_bid') ? (changePct > C.big_change_pct ? 'medium' : 'low') : 'low';
     delete card._clicks;
-    const out = { ...card, type: p.type, level: LEVEL_OF[p.type], platform: 'google', customer_id: cid, source: 'ai', risk, score, tier, score_penalties: penalties,
-      plan: plan, reason: (tier === 'star' ? '⭐ แนะนำ · ' : '') + reason + ` (คะแนน ${score})`, follow_up: followUp || null,
-      references: refs,
-      // evidence = ชิปในการ์ด: ข้อมูลอ้างอิง (ค่าจริงจากข้อมูล) ก่อน แล้วคะแนน / Reviewer / ช่วงข้อมูล
-      evidence: [...refs.map(r => ({ label: r.label + (r.period_th ? ' ' + r.period_th : ''), value: r.text })), { label: 'คะแนน', value: String(score) }, { label: 'Reviewer', value: String(rv.comment_th || '').slice(0, 200) }, { label: 'ช่วงข้อมูล', value: `${data.period?.from || '?'} ถึง ${data.period?.to || '?'}` }] };
-    (tier === 'discard' ? discarded : cards).push(out);
+    const done = finishCard({
+      p, card, nums, C, changePct, clicks, review: reviewOf.get(index), period: data.period,
+      refs: resolveRefs(p.references, { c, k, terms, newTerms, t, days, g: g || (k ? agMap.get(k.ad_group_id) : null), a: ad }),
+      extra: p.type === 'pause_campaign' ? [[20, 'หยุดทั้งแคมเปญ (ผลกระทบใหญ่)']] : [],
+      risk: p.type === 'pause_campaign' ? 'high' : p.type === 'pause_ad_group' ? 'medium' : (p.type === 'set_campaign_budget' || p.type === 'set_keyword_bid') ? (changePct > C.big_change_pct ? 'medium' : 'low') : 'low',
+      base: { type: p.type, level: LEVEL_OF[p.type], platform: 'google', customer_id: cid }
+    });
+    if (done.error) return reject(done.error);
+    seen.add(target);
+    found.push(done.card);
   });
-  cards.sort((a, b) => b.score - a.score);
-  const overflow = cards.splice(C.max_cards);
-  discarded.push(...overflow.map(x => ({ ...x, tier: 'discard', discard_reason: `เกินจำนวนการ์ดสูงสุด ${C.max_cards} ใบต่อรอบ` })));
-  return { cards, discarded, rejected };
+  return { ...rankCards(found, C), rejected };
 }
 
-if (typeof module !== 'undefined') module.exports = { groupThemes, fitGroup, buildAiInput, checkProposals, numbersIn, ALLOWED_TYPES, LEVEL_OF, REF_SOURCES };
+if (typeof module !== 'undefined') module.exports = { groupThemes, fitGroup, buildAiInput, checkProposals, numbersIn, ALLOWED_TYPES, LEVEL_OF, REF_SOURCES, r2, isId, DEFAULTS, resolveRefs, finishCard, rankCards, periodDays };

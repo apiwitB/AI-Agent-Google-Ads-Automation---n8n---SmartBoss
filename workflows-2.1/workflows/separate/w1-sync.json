@@ -101,7 +101,7 @@
         300
       ],
       "parameters": {
-        "jsCode": "// ช่วงวันที่ (เวลาไทย นับถึงเมื่อวาน) · หน้าเปรียบเทียบต้องมีข้อมูลย้อนหลังอย่างน้อย 31 วัน\nconst cfg = $('Workflow Config').first().json;\nconst customer_id = String(cfg.customer_id || '').replace(/-/g, '');\nif (!/^\\d{10}$/.test(customer_id)) throw new Error('ใส่ customer_id 10 หลักใน Workflow Config ก่อน');\nconst days = Math.max(31, Number(cfg.sync_days) || 35);\nconst today = $now.setZone('Asia/Bangkok').startOf('day');\nconst hdays = Math.max(days, Number(cfg.history_days) || 180);\nreturn [{ json: { customer_id, login_customer_id: String(cfg.login_customer_id || '').replace(/-/g, ''), history_from: today.minus({ days: hdays }).toFormat('yyyy-MM-dd'), sync_from: today.minus({ days }).toFormat('yyyy-MM-dd'), sync_to: today.minus({ days: 1 }).toFormat('yyyy-MM-dd'), started_at: $now.toISO() } }];"
+        "jsCode": "// ช่วงวันที่ (เวลาไทย นับถึงเมื่อวาน) · หน้าเปรียบเทียบต้องมีข้อมูลย้อนหลังอย่างน้อย 31 วัน\nconst cfg = $('Workflow Config').first().json;\nconst customer_id = String(cfg.customer_id || '').replace(/-/g, '');\nif (!/^\\d{10}$/.test(customer_id)) throw new Error('ใส่ customer_id 10 หลักใน Workflow Config ก่อน');\nconst days = Math.max(31, Number(cfg.sync_days) || 35);\nconst today = $now.setZone('Asia/Bangkok').startOf('day');\nconst hdays = Math.max(days, Number(cfg.history_days) || 180);\nreturn [{ json: { customer_id, login_customer_id: String(cfg.login_customer_id || '').replace(/-/g, ''), changes_from: today.minus({ days: 28 }).toFormat('yyyy-MM-dd'), changes_to: today.plus({ days: 1 }).toFormat('yyyy-MM-dd'), history_from: today.minus({ days: hdays }).toFormat('yyyy-MM-dd'), sync_from: today.minus({ days }).toFormat('yyyy-MM-dd'), sync_to: today.minus({ days: 1 }).toFormat('yyyy-MM-dd'), started_at: $now.toISO() } }];"
       }
     },
     {
@@ -168,7 +168,7 @@
         "jsonHeaders": "={{ JSON.stringify($('Run Context').first().json.login_customer_id ? { 'login-customer-id': $('Run Context').first().json.login_customer_id } : {}) }}",
         "sendBody": true,
         "specifyBody": "json",
-        "jsonBody": "={{ JSON.stringify({ query: \"SELECT customer.id, customer.descriptive_name, customer.currency_code, customer.time_zone FROM customer\".replace('{HFROM}', $('Run Context').first().json.history_from).replace('{FROM}', $('Run Context').first().json.sync_from).replace('{TO}', $('Run Context').first().json.sync_to) }) }}",
+        "jsonBody": "={{ JSON.stringify({ query: \"SELECT customer.id, customer.descriptive_name, customer.currency_code, customer.time_zone FROM customer\".replace('{CFROM}', $('Run Context').first().json.changes_from).replace('{CTO}', $('Run Context').first().json.changes_to).replace('{HFROM}', $('Run Context').first().json.history_from).replace('{FROM}', $('Run Context').first().json.sync_from).replace('{TO}', $('Run Context').first().json.sync_to) }) }}",
         "options": {}
       },
       "alwaysOutputData": true,
@@ -238,7 +238,7 @@
         "jsonHeaders": "={{ JSON.stringify($('Run Context').first().json.login_customer_id ? { 'login-customer-id': $('Run Context').first().json.login_customer_id } : {}) }}",
         "sendBody": true,
         "specifyBody": "json",
-        "jsonBody": "={{ JSON.stringify({ query: \"SELECT campaign.id, campaign.name, campaign.status, campaign.advertising_channel_type, campaign.primary_status, campaign.bidding_strategy_type, campaign.campaign_budget, campaign_budget.amount_micros, campaign_budget.reference_count, campaign_budget.explicitly_shared, segments.date, metrics.impressions, metrics.clicks, metrics.cost_micros, metrics.conversions, metrics.conversions_value, metrics.search_impression_share, metrics.search_budget_lost_impression_share, metrics.search_rank_lost_impression_share, metrics.top_impression_percentage, metrics.absolute_top_impression_percentage FROM campaign WHERE segments.date BETWEEN '{HFROM}' AND '{TO}'\".replace('{HFROM}', $('Run Context').first().json.history_from).replace('{FROM}', $('Run Context').first().json.sync_from).replace('{TO}', $('Run Context').first().json.sync_to) }) }}",
+        "jsonBody": "={{ JSON.stringify({ query: \"SELECT campaign.id, campaign.name, campaign.status, campaign.advertising_channel_type, campaign.primary_status, campaign.bidding_strategy_type, campaign.campaign_budget, campaign_budget.amount_micros, campaign_budget.reference_count, campaign_budget.explicitly_shared, segments.date, metrics.impressions, metrics.clicks, metrics.cost_micros, metrics.conversions, metrics.conversions_value, metrics.search_impression_share, metrics.search_budget_lost_impression_share, metrics.search_rank_lost_impression_share, metrics.top_impression_percentage, metrics.absolute_top_impression_percentage FROM campaign WHERE segments.date BETWEEN '{HFROM}' AND '{TO}'\".replace('{CFROM}', $('Run Context').first().json.changes_from).replace('{CTO}', $('Run Context').first().json.changes_to).replace('{HFROM}', $('Run Context').first().json.history_from).replace('{FROM}', $('Run Context').first().json.sync_from).replace('{TO}', $('Run Context').first().json.sync_to) }) }}",
         "options": {}
       },
       "alwaysOutputData": true,
@@ -309,7 +309,7 @@
         "jsonHeaders": "={{ JSON.stringify($('Run Context').first().json.login_customer_id ? { 'login-customer-id': $('Run Context').first().json.login_customer_id } : {}) }}",
         "sendBody": true,
         "specifyBody": "json",
-        "jsonBody": "={{ JSON.stringify({ query: \"SELECT ad_group.id, ad_group.name, ad_group.status, campaign.id, segments.date, metrics.impressions, metrics.clicks, metrics.cost_micros, metrics.conversions, metrics.conversions_value, metrics.top_impression_percentage, metrics.absolute_top_impression_percentage FROM ad_group WHERE segments.date BETWEEN '{FROM}' AND '{TO}'\".replace('{HFROM}', $('Run Context').first().json.history_from).replace('{FROM}', $('Run Context').first().json.sync_from).replace('{TO}', $('Run Context').first().json.sync_to) }) }}",
+        "jsonBody": "={{ JSON.stringify({ query: \"SELECT ad_group.id, ad_group.name, ad_group.status, campaign.id, segments.date, metrics.impressions, metrics.clicks, metrics.cost_micros, metrics.conversions, metrics.conversions_value, metrics.top_impression_percentage, metrics.absolute_top_impression_percentage FROM ad_group WHERE segments.date BETWEEN '{FROM}' AND '{TO}'\".replace('{CFROM}', $('Run Context').first().json.changes_from).replace('{CTO}', $('Run Context').first().json.changes_to).replace('{HFROM}', $('Run Context').first().json.history_from).replace('{FROM}', $('Run Context').first().json.sync_from).replace('{TO}', $('Run Context').first().json.sync_to) }) }}",
         "options": {}
       },
       "alwaysOutputData": true,
@@ -380,7 +380,7 @@
         "jsonHeaders": "={{ JSON.stringify($('Run Context').first().json.login_customer_id ? { 'login-customer-id': $('Run Context').first().json.login_customer_id } : {}) }}",
         "sendBody": true,
         "specifyBody": "json",
-        "jsonBody": "={{ JSON.stringify({ query: \"SELECT ad_group_criterion.criterion_id, ad_group_criterion.keyword.text, ad_group_criterion.keyword.match_type, ad_group_criterion.status, ad_group_criterion.effective_cpc_bid_micros, ad_group.id, campaign.id, segments.date, metrics.impressions, metrics.clicks, metrics.cost_micros, metrics.conversions, metrics.conversions_value FROM keyword_view WHERE segments.date BETWEEN '{FROM}' AND '{TO}' AND metrics.impressions > 0\".replace('{HFROM}', $('Run Context').first().json.history_from).replace('{FROM}', $('Run Context').first().json.sync_from).replace('{TO}', $('Run Context').first().json.sync_to) }) }}",
+        "jsonBody": "={{ JSON.stringify({ query: \"SELECT ad_group_criterion.criterion_id, ad_group_criterion.keyword.text, ad_group_criterion.keyword.match_type, ad_group_criterion.status, ad_group_criterion.effective_cpc_bid_micros, ad_group.id, campaign.id, segments.date, metrics.impressions, metrics.clicks, metrics.cost_micros, metrics.conversions, metrics.conversions_value FROM keyword_view WHERE segments.date BETWEEN '{FROM}' AND '{TO}' AND metrics.impressions > 0\".replace('{CFROM}', $('Run Context').first().json.changes_from).replace('{CTO}', $('Run Context').first().json.changes_to).replace('{HFROM}', $('Run Context').first().json.history_from).replace('{FROM}', $('Run Context').first().json.sync_from).replace('{TO}', $('Run Context').first().json.sync_to) }) }}",
         "options": {}
       },
       "alwaysOutputData": true,
@@ -451,7 +451,7 @@
         "jsonHeaders": "={{ JSON.stringify($('Run Context').first().json.login_customer_id ? { 'login-customer-id': $('Run Context').first().json.login_customer_id } : {}) }}",
         "sendBody": true,
         "specifyBody": "json",
-        "jsonBody": "={{ JSON.stringify({ query: \"SELECT search_term_view.search_term, ad_group.id, campaign.id, segments.date, metrics.impressions, metrics.clicks, metrics.cost_micros, metrics.conversions, metrics.conversions_value FROM search_term_view WHERE segments.date BETWEEN '{FROM}' AND '{TO}' AND metrics.impressions > 0\".replace('{HFROM}', $('Run Context').first().json.history_from).replace('{FROM}', $('Run Context').first().json.sync_from).replace('{TO}', $('Run Context').first().json.sync_to) }) }}",
+        "jsonBody": "={{ JSON.stringify({ query: \"SELECT search_term_view.search_term, ad_group.id, campaign.id, segments.date, metrics.impressions, metrics.clicks, metrics.cost_micros, metrics.conversions, metrics.conversions_value FROM search_term_view WHERE segments.date BETWEEN '{FROM}' AND '{TO}' AND metrics.impressions > 0\".replace('{CFROM}', $('Run Context').first().json.changes_from).replace('{CTO}', $('Run Context').first().json.changes_to).replace('{HFROM}', $('Run Context').first().json.history_from).replace('{FROM}', $('Run Context').first().json.sync_from).replace('{TO}', $('Run Context').first().json.sync_to) }) }}",
         "options": {}
       },
       "alwaysOutputData": true,
@@ -522,7 +522,7 @@
         "jsonHeaders": "={{ JSON.stringify($('Run Context').first().json.login_customer_id ? { 'login-customer-id': $('Run Context').first().json.login_customer_id } : {}) }}",
         "sendBody": true,
         "specifyBody": "json",
-        "jsonBody": "={{ JSON.stringify({ query: \"SELECT ad_group_ad.ad.id, ad_group_ad.ad.name, ad_group_ad.ad.type, ad_group_ad.ad.final_urls, ad_group_ad.ad.responsive_search_ad.headlines, ad_group_ad.ad.responsive_search_ad.descriptions, ad_group_ad.ad_strength, ad_group_ad.status, ad_group.id, campaign.id, segments.date, metrics.impressions, metrics.clicks, metrics.cost_micros, metrics.conversions, metrics.conversions_value FROM ad_group_ad WHERE segments.date BETWEEN '{FROM}' AND '{TO}' AND metrics.impressions > 0\".replace('{HFROM}', $('Run Context').first().json.history_from).replace('{FROM}', $('Run Context').first().json.sync_from).replace('{TO}', $('Run Context').first().json.sync_to) }) }}",
+        "jsonBody": "={{ JSON.stringify({ query: \"SELECT ad_group_ad.ad.id, ad_group_ad.ad.name, ad_group_ad.ad.type, ad_group_ad.ad.final_urls, ad_group_ad.ad.responsive_search_ad.headlines, ad_group_ad.ad.responsive_search_ad.descriptions, ad_group_ad.ad_strength, ad_group_ad.status, ad_group.id, campaign.id, segments.date, metrics.impressions, metrics.clicks, metrics.cost_micros, metrics.conversions, metrics.conversions_value FROM ad_group_ad WHERE segments.date BETWEEN '{FROM}' AND '{TO}' AND metrics.impressions > 0\".replace('{CFROM}', $('Run Context').first().json.changes_from).replace('{CTO}', $('Run Context').first().json.changes_to).replace('{HFROM}', $('Run Context').first().json.history_from).replace('{FROM}', $('Run Context').first().json.sync_from).replace('{TO}', $('Run Context').first().json.sync_to) }) }}",
         "options": {}
       },
       "alwaysOutputData": true,
@@ -614,6 +614,80 @@
       }
     },
     {
+      "id": "74326478-ecf8-e976-da86-34d4e4802935",
+      "name": "Fetch Change History",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.4,
+      "position": [
+        5280,
+        120
+      ],
+      "parameters": {
+        "method": "POST",
+        "url": "=https://googleads.googleapis.com/{{ $('Workflow Config').first().json.ads_api_version }}/customers/{{ $('Run Context').first().json.customer_id }}/googleAds:searchStream",
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "googleApi",
+        "sendHeaders": true,
+        "specifyHeaders": "json",
+        "jsonHeaders": "={{ JSON.stringify($('Run Context').first().json.login_customer_id ? { 'login-customer-id': $('Run Context').first().json.login_customer_id } : {}) }}",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ query: \"SELECT change_event.resource_name, change_event.change_date_time, change_event.user_email, change_event.client_type, change_event.change_resource_type, change_event.change_resource_name, change_event.resource_change_operation, change_event.changed_fields, change_event.old_resource, change_event.new_resource, change_event.campaign, change_event.ad_group, campaign.name, ad_group.name FROM change_event WHERE change_event.change_date_time >= '{CFROM}' AND change_event.change_date_time <= '{CTO}' ORDER BY change_event.change_date_time DESC LIMIT 5000\".replace('{CFROM}', $('Run Context').first().json.changes_from).replace('{CTO}', $('Run Context').first().json.changes_to).replace('{HFROM}', $('Run Context').first().json.history_from).replace('{FROM}', $('Run Context').first().json.sync_from).replace('{TO}', $('Run Context').first().json.sync_to) }) }}",
+        "options": {}
+      },
+      "alwaysOutputData": true,
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 3000,
+      "executeOnce": true,
+      "credentials": {
+        "googleApi": {
+          "name": "Google Service Account account"
+        }
+      },
+      "onError": "continueRegularOutput"
+    },
+    {
+      "id": "9b48fde6-5372-df42-a448-ce16cb6ca5a2",
+      "name": "Map Change History",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        5500,
+        120
+      ],
+      "parameters": {
+        "jsCode": "// แปลงให้อ่านได้: ช่องไหน เปลี่ยนจากอะไร เป็นอะไร · เงินแปลงเป็นบาท\nconst cid = $('Run Context').first().json.customer_id;\nconst items = $input.all().map(i => i.json);\nconst err = items.map(j => j.error).find(Boolean);\nif (err) return [{ json: { customer_id: cid, error: String(err.message || err.description || (typeof err === 'string' ? err : JSON.stringify(err))).slice(0, 300), rows: [] } }];\nconst camel = t => String(t || '').toLowerCase().replace(/_([a-z0-9])/g, (_, c) => c.toUpperCase());\nconst last = v => (v ? String(v).split('/').pop().split('~').pop() : null);\nconst get = (o, p) => p.split('.').reduce((x, k) => (x === undefined || x === null ? undefined : x[k]), o);\nconst show = (f, v) => (v === undefined || v === null ? null : /Micros$/.test(f) ? Number(v) / 1e6 : typeof v === 'object' ? JSON.stringify(v).slice(0, 300) : v);\nconst rows = items.flatMap(j => (Array.isArray(j.results) ? j.results : [])).map(r => {\n  const e = r.changeEvent || {}, key = camel(e.changeResourceType);\n  const before = (e.oldResource || {})[key] || {}, after = (e.newResource || {})[key] || {};\n  // REST ส่ง changedFields เป็นข้อความคั่นด้วย , (บาง client ส่งเป็น { paths }) · ชื่อช่องเป็นได้ทั้ง snake_case และ camelCase\n  const paths = (typeof e.changedFields === 'string' ? e.changedFields.split(',') : (e.changedFields || {}).paths || []).map(p => p.trim().split('.').map(k => (k.includes('_') ? camel(k) : k)).join('.')).map(p => (p.startsWith(key + '.') ? p.slice(key.length + 1) : p)).filter(p => p && p !== 'resourceName');\n  const changes = paths.map(field => ({ field, from: show(field, get(before, field)), to: show(field, get(after, field)) })).filter(c => c.from !== null || c.to !== null);\n  const text = o => o.name || (o.keyword || {}).text || ((o.ad || {}).name) || null;\n  return { event_id: e.resourceName, changed_at: e.changeDateTime, user_email: e.userEmail || null, client_type: e.clientType || null, resource_type: e.changeResourceType || null, operation: e.resourceChangeOperation || null,\n    resource_name: e.changeResourceName || null, campaign_id: last(e.campaign) || (key === 'campaign' ? last(e.changeResourceName) : null), campaign_name: (r.campaign || {}).name || null,\n    ad_group_id: last(e.adGroup), ad_group_name: (r.adGroup || {}).name || null, item_name: text(after) || text(before), changes: changes.slice(0, 20) };\n}).filter(r => r.event_id && r.changed_at);\nreturn [{ json: { customer_id: cid, rows } }];"
+      },
+      "onError": "continueRegularOutput"
+    },
+    {
+      "id": "f0c08c28-cefe-b4f7-aa24-0c729d0253f4",
+      "name": "Send Change History",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.4,
+      "position": [
+        5720,
+        120
+      ],
+      "parameters": {
+        "method": "POST",
+        "url": "={{ $('Workflow Config').first().json.smartboss_base_url }}/api/agent/ads/ingest/google-changes",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify($json) }}",
+        "options": {}
+      },
+      "credentials": {
+        "httpHeaderAuth": {
+          "name": "Smartboss Ads API"
+        }
+      },
+      "onError": "continueRegularOutput"
+    },
+    {
       "id": "a04fdebe-b812-3564-0b8a-58fa4908f0c6",
       "name": "Note Config",
       "type": "n8n-nodes-base.stickyNote",
@@ -639,8 +713,8 @@
         -120
       ],
       "parameters": {
-        "content": "## 🟦 W1 Sync: อ่าน Google Ads อย่างเดียว → เว็บ workflows 2.1 (Postgres) · ไม่มี AI · ไม่มี mutate\naccounts → campaigns → ad-groups → keywords → search-terms → ads (โฆษณา) → **/ingest/complete** · พอเรียก complete เว็บจะเทียบวันล่าสุดกับค่าเฉลี่ย 7/14/30 วัน แล้วโพสต์แจ้งเตือนเข้าแชทเอง (ไม่ต้องมี workflow เปรียบเทียบแยก)\nถ้า Google ตอบ error workflow หยุดตรงนั้น → W5 Error ตั้ง sync failed และแจ้งแชท · credential: Google (googleApi) + Smartboss Ads API (Header Auth)",
-        "width": 4420,
+        "content": "## 🟦 W1 Sync: อ่าน Google Ads อย่างเดียว → เว็บ workflows 2.1 (Postgres) · ไม่มี AI · ไม่มี mutate\naccounts → campaigns → ad-groups → keywords → search-terms → ads (โฆษณา) → **/ingest/complete** · พอเรียก complete เว็บจะเทียบวันล่าสุดกับค่าเฉลี่ย 7/14/30 วัน แล้วโพสต์แจ้งเตือนเข้าแชทเอง (ไม่ต้องมี workflow เปรียบเทียบแยก)\nท้ายแถว: **ประวัติการแก้ไข** 28 วันล่าสุด (ใครหยุด/ปรับอะไร เมื่อไหร่) → เว็บ แท็บ \"ประวัติการแก้ไข\" · ดึงไม่ได้ก็ไม่ทำให้ sync ล้ม\nถ้า Google ตอบ error workflow หยุดตรงนั้น → W5 Error ตั้ง sync failed และแจ้งแชท · credential: Google (googleApi) + Smartboss Ads API (Header Auth)",
+        "width": 5080,
         "height": 220,
         "color": 5
       }
@@ -1060,6 +1134,54 @@
         "height": 100,
         "color": 5
       }
+    },
+    {
+      "id": "e8a91db0-6fa2-5303-056f-a426afca7df7",
+      "name": "Note: Fetch Change History",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        5270,
+        250
+      ],
+      "parameters": {
+        "content": "📜 ถาม Google ว่า 28 วันล่าสุดใครแก้อะไรในบัญชี เช่น หยุดแคมเปญ ปรับงบ (อ่านอย่างเดียว)",
+        "width": 210,
+        "height": 100,
+        "color": 5
+      }
+    },
+    {
+      "id": "0ff7420e-7106-931b-403f-161baff156db",
+      "name": "Note: Map Change History",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        5490,
+        250
+      ],
+      "parameters": {
+        "content": "🧹 จัดให้อ่านง่าย: ใคร เมื่อไหร่ เปลี่ยนจากอะไรเป็นอะไร",
+        "width": 210,
+        "height": 100,
+        "color": 5
+      }
+    },
+    {
+      "id": "a07fa674-f01d-3ad4-83bf-2b3c8051ca28",
+      "name": "Note: Send Change History",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        5710,
+        250
+      ],
+      "parameters": {
+        "content": "📤 ส่งประวัติไปเก็บที่เว็บ (แท็บประวัติการแก้ไข) ไม่ส่งให้ AI",
+        "width": 210,
+        "height": 100,
+        "color": 5
+      }
     }
   ],
   "connections": {
@@ -1328,6 +1450,39 @@
         [
           {
             "node": "Complete Sync",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Complete Sync": {
+      "main": [
+        [
+          {
+            "node": "Fetch Change History",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Fetch Change History": {
+      "main": [
+        [
+          {
+            "node": "Map Change History",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Map Change History": {
+      "main": [
+        [
+          {
+            "node": "Send Change History",
             "type": "main",
             "index": 0
           }

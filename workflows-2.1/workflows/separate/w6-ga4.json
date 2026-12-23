@@ -1,0 +1,881 @@
+{
+  "name": "Smartboss Ads 2.1 - W6 GA4 Sync",
+  "nodes": [
+    {
+      "id": "4ab2c497-f99d-0ba7-8187-f02286c15ccf",
+      "name": "Manual Run (GA4)",
+      "type": "n8n-nodes-base.manualTrigger",
+      "typeVersion": 1,
+      "position": [
+        0,
+        200
+      ],
+      "parameters": {}
+    },
+    {
+      "id": "7fe0e883-a98e-a9c0-fa5b-b2c01056d024",
+      "name": "Daily 07:00 (GA4)",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.2,
+      "position": [
+        0,
+        400
+      ],
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "triggerAtHour": 7
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "b2dde9f9-21f7-a479-8d2d-537096af92b8",
+      "name": "Workflow Config",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        220,
+        300
+      ],
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "cfg0",
+              "name": "smartboss_base_url",
+              "value": "http://smartboss-web:8080",
+              "type": "string"
+            },
+            {
+              "id": "cfg1",
+              "name": "ga4_property_id",
+              "value": "",
+              "type": "string"
+            },
+            {
+              "id": "cfg2",
+              "name": "ga4_days",
+              "value": 30,
+              "type": "number"
+            },
+            {
+              "id": "cfg3",
+              "name": "line_customer_links",
+              "value": "o7yzJOxL,N6sR3zf",
+              "type": "string"
+            },
+            {
+              "id": "cfg4",
+              "name": "line_link_names",
+              "value": "o7yzJOxL=ลูกค้าจองที่พัก,N6sR3zf=ติดต่อแอดมิน,g32rYE9=เจ้าของที่พักลงประกาศ",
+              "type": "string"
+            },
+            {
+              "id": "cfg5",
+              "name": "gtm_container_id",
+              "value": "",
+              "type": "string"
+            },
+            {
+              "id": "cfg6",
+              "name": "enable_ga4",
+              "value": true,
+              "type": "boolean"
+            }
+          ]
+        },
+        "includeOtherFields": true,
+        "options": {}
+      }
+    },
+    {
+      "id": "9d82380c-7a7f-ed64-476f-fec83ed05fa3",
+      "name": "GA4 Run Context",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        440,
+        300
+      ],
+      "parameters": {
+        "jsCode": "// ดึงย้อนหลัง ga4_days วันถึงเมื่อวาน (เวลาไทย) ซ้ำทุกรอบ เพราะ GA4 ยังปรับตัวเลขได้อีก 1-2 วัน\nconst cfg = $('Workflow Config').first().json;\nconst property_id = String(cfg.ga4_property_id || '').replace(/^properties\\//, '').trim();\nif (cfg.enable_ga4 && !/^\\d+$/.test(property_id)) throw new Error('ใส่ ga4_property_id (ตัวเลขล้วน) ใน Workflow Config ก่อน');\nconst today = $now.setZone('Asia/Bangkok').startOf('day');\nconst days = Math.max(1, Number(cfg.ga4_days) || 7);\nreturn [{ json: { property_id, from: today.minus({ days }).toFormat('yyyy-MM-dd'), to: today.minus({ days: 1 }).toFormat('yyyy-MM-dd') } }];"
+      }
+    },
+    {
+      "id": "1870bf89-9626-b466-4c74-7ce95903bb90",
+      "name": "GA4 Enabled?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        660,
+        300
+      ],
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "g4",
+              "leftValue": "={{ $('Workflow Config').first().json.enable_ga4 }}",
+              "rightValue": true,
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      }
+    },
+    {
+      "id": "940ddebf-1824-4fce-4348-eb30345ce15e",
+      "name": "GA4 Disabled",
+      "type": "n8n-nodes-base.noOp",
+      "typeVersion": 1,
+      "position": [
+        880,
+        500
+      ],
+      "parameters": {}
+    },
+    {
+      "id": "c7a19b8a-1854-7eee-f637-51f82c84985d",
+      "name": "Fetch GA4 Report",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.4,
+      "position": [
+        880,
+        300
+      ],
+      "parameters": {
+        "method": "POST",
+        "url": "=https://analyticsdata.googleapis.com/v1beta/properties/{{ $('GA4 Run Context').first().json.property_id }}:batchRunReports",
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "googleApi",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ requests: [['sessionGoogleAdsCampaignId','landingPage'], ['eventName'], ['deviceCategory'], ['newVsReturning'], ['region','city']].map((extra, i) => ({ dateRanges: [{ startDate: $('GA4 Run Context').first().json.from, endDate: $('GA4 Run Context').first().json.to }], dimensions: ['date','hostName','sessionSourceMedium', ...extra].map(name => ({ name })), metrics: (i === 1 ? ['keyEvents'] : ['sessions','engagedSessions','keyEvents','userEngagementDuration']).map(name => ({ name })), limit: '100000' })) }) }}",
+        "options": {}
+      },
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 3000,
+      "credentials": {
+        "googleApi": {
+          "name": "Google Service Account account 2 GA4"
+        }
+      }
+    },
+    {
+      "id": "dac961ec-b2fd-59fb-215f-d49c3552354f",
+      "name": "Map GA4 Rows",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1100,
+        300
+      ],
+      "parameters": {
+        "jsCode": "const ctx = $('GA4 Run Context').first().json;\nconst reports = $input.first().json.reports || [];\nif (reports.length !== 5) throw new Error('GA4 ตอบกลับมาไม่ครบ 5 รายงาน');\nfor (const r of reports) if (Number(r.rowCount || 0) > (r.rows || []).length) throw new Error('GA4 มี ' + r.rowCount + ' แถว เกินที่ดึงได้ในครั้งเดียว ให้ลด ga4_days');\nconst read = r => (r.rows || []).map(x => {\n  const d = x.dimensionValues.map(v => v.value);\n  return { d: d.slice(3), m: x.metricValues.map(v => Number(v.value) || 0), base: { date: d[0].slice(0, 4) + '-' + d[0].slice(4, 6) + '-' + d[0].slice(6, 8), host: d[1], source_medium: d[2] } };\n});\nconst stats = m => ({ sessions: m[0], engaged_sessions: m[1], key_events: m[2], engagement_seconds: m[3] });\nconst rows = read(reports[0]).map(x => ({ ...x.base, campaign_id: x.d[0], landing_page: x.d[1], ...stats(x.m) }));\nconst breakdowns = [\n  // event: เก็บเฉพาะที่ตั้งเป็น key event (ค่า > 0)\n  ...read(reports[1]).filter(x => x.m[0] > 0).map(x => ({ ...x.base, kind: 'event', value: x.d[0], key_events: x.m[0] })),\n  ...read(reports[2]).map(x => ({ ...x.base, kind: 'device', value: x.d[0], ...stats(x.m) })),\n  ...read(reports[3]).map(x => ({ ...x.base, kind: 'visitor', value: x.d[0] || '(not set)', ...stats(x.m) })),\n  ...read(reports[4]).map(x => ({ ...x.base, kind: 'area', value: x.d[0] + ' · ' + x.d[1], ...stats(x.m) }))\n];\nconst out = [];\nfor (let i = 0; i < Math.max(rows.length, breakdowns.length, 1); i += 5000) out.push({ json: { property_id: ctx.property_id, rows: rows.slice(i, i + 5000), breakdowns: breakdowns.slice(i, i + 5000) } });\nreturn out;"
+      }
+    },
+    {
+      "id": "91a4fa8f-cd5d-4637-db31-d294d611af9f",
+      "name": "Send GA4 Rows",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.4,
+      "position": [
+        1320,
+        300
+      ],
+      "parameters": {
+        "method": "POST",
+        "url": "={{ $('Workflow Config').first().json.smartboss_base_url }}/api/agent/ads/ingest/ga4",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify($json) }}",
+        "options": {}
+      },
+      "credentials": {
+        "httpHeaderAuth": {
+          "name": "Smartboss Ads API"
+        }
+      }
+    },
+    {
+      "id": "a788f9c9-2b41-5a12-86b2-6b8febc7e602",
+      "name": "Fetch LINE Clicks",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.4,
+      "position": [
+        1540,
+        300
+      ],
+      "parameters": {
+        "method": "POST",
+        "url": "=https://analyticsdata.googleapis.com/v1beta/properties/{{ $('GA4 Run Context').first().json.property_id }}:runReport",
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "googleApi",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ dateRanges: [{ startDate: $('GA4 Run Context').first().json.from, endDate: $('GA4 Run Context').first().json.to }], dimensions: ['date','sessionSourceMedium','landingPage','linkUrl'].map(name => ({ name })), metrics: [{ name: 'eventCount' }], dimensionFilter: { andGroup: { expressions: [{ filter: { fieldName: 'eventName', stringFilter: { matchType: 'EXACT', value: 'click' } } }, { filter: { fieldName: 'linkUrl', stringFilter: { matchType: 'CONTAINS', value: 'lin.ee/' } } }] } }, limit: '100000' }) }}",
+        "options": {}
+      },
+      "executeOnce": true,
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 3000,
+      "credentials": {
+        "googleApi": {
+          "name": "Google Service Account account 2 GA4"
+        }
+      }
+    },
+    {
+      "id": "b3c1ad71-ddbd-0ca8-d430-2794844f41d5",
+      "name": "Map LINE Clicks",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1760,
+        300
+      ],
+      "parameters": {
+        "jsCode": "const cfg = $('Workflow Config').first().json, ctx = $('GA4 Run Context').first().json, res = $input.first().json;\nconst split = v => String(v || '').split(',').map(x => x.trim()).filter(Boolean);\nconst customer = new Set(split(cfg.line_customer_links)), names = new Map(split(cfg.line_link_names).map(x => [x.slice(0, x.indexOf('=')), x.slice(x.indexOf('=') + 1)]));\nif (!customer.size) throw new Error('ใส่ line_customer_links ใน Workflow Config (ท้ายลิงก์ lin.ee/ คั่นด้วยจุลภาค)');\nif (Number(res.rowCount || 0) > (res.rows || []).length) throw new Error('GA4 มียอดกด LINE เกินที่ดึงได้ในครั้งเดียว ให้ลด ga4_days');\nconst rows = (res.rows || []).map(r => {\n  const [d, source_medium, landing_page, link_url] = r.dimensionValues.map(v => v.value), code = (link_url.match(/lin\\.ee\\/([\\w-]+)/) || [])[1] || '';\n  return { date: d.slice(0, 4) + '-' + d.slice(4, 6) + '-' + d.slice(6, 8), source_medium, landing_page, link_url, link_name: names.get(code) || null, is_customer: customer.has(code), clicks: Number(r.metricValues[0].value) || 0 };\n});\nconst out = [];\nfor (let i = 0; i < rows.length; i += 5000) out.push({ json: { property_id: ctx.property_id, rows: rows.slice(i, i + 5000) } });\nreturn out.length ? out : [{ json: { property_id: ctx.property_id, rows: [] } }];"
+      }
+    },
+    {
+      "id": "f6d8e151-4aa7-e4d1-c7d1-5805eccd89a4",
+      "name": "Send LINE Clicks",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.4,
+      "position": [
+        1980,
+        300
+      ],
+      "parameters": {
+        "method": "POST",
+        "url": "={{ $('Workflow Config').first().json.smartboss_base_url }}/api/agent/ads/ingest/ga4-line",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify($json) }}",
+        "options": {}
+      },
+      "credentials": {
+        "httpHeaderAuth": {
+          "name": "Smartboss Ads API"
+        }
+      }
+    },
+    {
+      "id": "53bba518-0b78-eb6f-308c-db27c4d8a497",
+      "name": "Has GTM Container?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        2200,
+        300
+      ],
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "gt",
+              "leftValue": "={{ !!$('Workflow Config').first().json.gtm_container_id }}",
+              "rightValue": true,
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "executeOnce": true
+    },
+    {
+      "id": "53e1b66a-7000-3db8-dd59-dda5b2db5fa7",
+      "name": "Find GTM Container",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.4,
+      "position": [
+        2420,
+        300
+      ],
+      "parameters": {
+        "method": "GET",
+        "url": "=https://tagmanager.googleapis.com/tagmanager/v2/accounts/containers:lookup?tagId={{ encodeURIComponent(String($('Workflow Config').first().json.gtm_container_id).trim()) }}",
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "googleApi",
+        "options": {}
+      },
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 3000,
+      "credentials": {
+        "googleApi": {
+          "name": "Google Service Account account 2 GA4"
+        }
+      }
+    },
+    {
+      "id": "55d67dbd-6f39-232b-c8ea-ca3406974733",
+      "name": "Fetch Live Tags",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.4,
+      "position": [
+        2640,
+        300
+      ],
+      "parameters": {
+        "method": "GET",
+        "url": "=https://tagmanager.googleapis.com/tagmanager/v2/{{ $json.path }}/versions:live",
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "googleApi",
+        "options": {}
+      },
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 3000,
+      "credentials": {
+        "googleApi": {
+          "name": "Google Service Account account 2 GA4"
+        }
+      }
+    },
+    {
+      "id": "af4ff01a-1f99-9f1c-b151-1c50f7321cfe",
+      "name": "Map Tags",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        2860,
+        300
+      ],
+      "parameters": {
+        "jsCode": "const live = $input.first().json;\nif (!live.containerVersionId) throw new Error('อ่านรุ่นที่ใช้อยู่ของ Tag Manager ไม่ได้');\n// ตัวกระตุ้นที่ Google มีให้ในตัว ไม่มีชื่อในคำตอบ\nconst BUILT_IN = { 2147479553: 'เปิดทุกหน้า', 2147479572: 'เริ่มขอความยินยอม', 2147479573: 'เริ่มโหลดทุกหน้า' };\nconst triggers = new Map((live.trigger || []).map(t => [t.triggerId, t.name]));\nconst constants = new Map((live.variable || []).filter(v => v.type === 'c').map(v => [v.name, (v.parameter || []).find(p => p.key === 'value')?.value]));\nconst fill = v => (v === undefined ? null : String(v).replace(/\\{\\{([^}]+)\\}\\}/g, (m, name) => constants.get(name) ?? m));\nconst tags = (live.tag || []).map(t => {\n  const p = k => fill((t.parameter || []).find(x => x.key === k)?.value);\n  const destination = t.type === 'awct' ? 'AW-' + p('conversionId') + (p('conversionLabel') ? '/' + p('conversionLabel') : '') : p('measurementIdOverride') || p('tagId') || p('measurementId');\n  return { tag_id: t.tagId, name: t.name, type: t.type, destination: destination || null, event_name: p('eventName'), paused: t.paused === true, triggers: (t.firingTriggerId || []).map(i => triggers.get(i) || BUILT_IN[i] || i) };\n});\nreturn [{ json: { container_id: live.container?.publicId, container_name: live.container?.name || null, version: String(live.containerVersionId), tags } }];"
+      }
+    },
+    {
+      "id": "e4f31d1f-2274-a5ef-4315-6adf03005178",
+      "name": "Send Tags",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.4,
+      "position": [
+        3080,
+        300
+      ],
+      "parameters": {
+        "method": "POST",
+        "url": "={{ $('Workflow Config').first().json.smartboss_base_url }}/api/agent/ads/ingest/gtm",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify($json) }}",
+        "options": {}
+      },
+      "credentials": {
+        "httpHeaderAuth": {
+          "name": "Smartboss Ads API"
+        }
+      }
+    },
+    {
+      "id": "c64d8c98-88f2-3cb6-7e82-21b6f03d0617",
+      "name": "Note GA4",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        -40,
+        -140
+      ],
+      "parameters": {
+        "content": "## ⚙️ W6 GA4 Sync (แยกจาก Google Ads · อ่านอย่างเดียว · ไม่มี AI)\nก่อนรันต้องมี 4 อย่าง: 1) **ga4_property_id** ใน Workflow Config 2) เพิ่มอีเมล service account เป็น **Viewer** ใน GA4 property 3) เปิด **Google Analytics Data API** ใน Cloud project 4) credential แยกชื่อ **Google Service Account account 2 GA4** (Google Service Account API) ใส่ key ของ service account ที่มีสิทธิ์ GA4 · เปิด Set up for use in HTTP Request node · scope `https://www.googleapis.com/auth/analytics.readonly`\n**กด LINE:** นับลูกค้าเฉพาะลิงก์ใน **line_customer_links** · มีลิงก์ LINE ใหม่บนเว็บต้องเพิ่มที่นี่\n**Tag บนเว็บ (ไม่บังคับ):** ใส่ **gtm_container_id** (GTM-XXXX) · เพิ่ม scope `https://www.googleapis.com/auth/tagmanager.readonly` ใน credential เดิม (คั่นด้วยเว้นวรรค) · service account ต้องมีสิทธิ์อ่าน container · เปิด Tag Manager API\nตั้ง Error Workflow เป็น W5 Error · ปิดงานด้วย **enable_ga4** = false\nข้อมูลเข้าเว็บหน้า GA4 เท่านั้น ไม่รวมกับยอด Ads และไม่ส่งให้ AI",
+        "width": 3300,
+        "height": 300,
+        "color": 4
+      }
+    },
+    {
+      "id": "82d7b615-91ec-69e2-3633-495ac8d9d215",
+      "name": "Note: Manual Run (GA4)",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        -10,
+        80
+      ],
+      "parameters": {
+        "content": "▶️ กดเพื่อดึงข้อมูล GA4 ตอนนี้เลย",
+        "width": 210,
+        "height": 100,
+        "color": 5
+      }
+    },
+    {
+      "id": "07ef6cb1-ecca-aa6f-c670-e6ff0f4f6de7",
+      "name": "Note: Daily 07:00 (GA4)",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        -10,
+        530
+      ],
+      "parameters": {
+        "content": "⏰ ดึงข้อมูล GA4 อัตโนมัติทุกวันตอน 7 โมงเช้า",
+        "width": 210,
+        "height": 100,
+        "color": 5
+      }
+    },
+    {
+      "id": "7ce94513-68b6-63f1-f724-f1dca60ee531",
+      "name": "Note: Workflow Config",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        210,
+        430
+      ],
+      "parameters": {
+        "content": "⚙️ ตั้งค่า: เลข GA4 property, ดึงย้อนหลังกี่วัน, ที่อยู่เว็บ · เปิด/ปิดด้วย enable_ga4",
+        "width": 210,
+        "height": 100,
+        "color": 4
+      }
+    },
+    {
+      "id": "ce5347db-88a6-699c-ce33-2468a8d1a7c2",
+      "name": "Note: GA4 Run Context",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        430,
+        430
+      ],
+      "parameters": {
+        "content": "📅 คำนวณช่วงวันที่จะดึง และเช็คว่าใส่เลข property แล้ว",
+        "width": 210,
+        "height": 100,
+        "color": 5
+      }
+    },
+    {
+      "id": "7060fff7-6aab-97d4-c0a9-b513d9e6f0b8",
+      "name": "Note: GA4 Enabled?",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        650,
+        430
+      ],
+      "parameters": {
+        "content": "🚦 ถ้าปิดไว้จะหยุดตรงนี้",
+        "width": 210,
+        "height": 100,
+        "color": 5
+      }
+    },
+    {
+      "id": "7f428d6b-f2f4-2473-5140-59ef9cbd264b",
+      "name": "Note: GA4 Disabled",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        870,
+        630
+      ],
+      "parameters": {
+        "content": "⏸️ งานถูกปิดไว้ ไม่ได้ดึงข้อมูล",
+        "width": 210,
+        "height": 100,
+        "color": 5
+      }
+    },
+    {
+      "id": "b7171864-a1c1-c2ae-d6ce-84245dfb6816",
+      "name": "Note: Fetch GA4 Report",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        870,
+        180
+      ],
+      "parameters": {
+        "content": "📥 ถาม Google Analytics ว่าคนเข้าเว็บกี่ครั้ง มาจากไหน เข้าหน้าไหนก่อน กดปุ่มอะไร ใช้มือถือหรือคอม อยู่จังหวัดไหน (อ่านอย่างเดียว)",
+        "width": 210,
+        "height": 100,
+        "color": 5
+      }
+    },
+    {
+      "id": "b39fd3a5-5944-2fbb-90d5-f8afa90385cc",
+      "name": "Note: Map GA4 Rows",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        1090,
+        430
+      ],
+      "parameters": {
+        "content": "🧹 จัดตัวเลขจาก GA4 ให้อยู่ในรูปแบบที่เว็บเข้าใจ",
+        "width": 210,
+        "height": 100,
+        "color": 5
+      }
+    },
+    {
+      "id": "54c31069-cd13-7682-586e-22f19da7ee0f",
+      "name": "Note: Send GA4 Rows",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        1310,
+        430
+      ],
+      "parameters": {
+        "content": "📤 ส่งไปเก็บที่เว็บ (หน้า GA4) ไม่รวมกับยอดโฆษณา",
+        "width": 210,
+        "height": 100,
+        "color": 5
+      }
+    },
+    {
+      "id": "42b803bf-7c7c-4ef8-0524-210db89f2585",
+      "name": "Note: Fetch LINE Clicks",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        1530,
+        430
+      ],
+      "parameters": {
+        "content": "📥 ถาม Google Analytics ว่าคนกดลิงก์ LINE ไหน กี่ครั้ง จากหน้าไหน (อ่านอย่างเดียว)",
+        "width": 210,
+        "height": 100,
+        "color": 5
+      }
+    },
+    {
+      "id": "01c73ec6-3f80-cbf9-1834-6e3ac6065692",
+      "name": "Note: Map LINE Clicks",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        1750,
+        430
+      ],
+      "parameters": {
+        "content": "🧹 แยกว่าลิงก์ไหนเป็นของลูกค้า ลิงก์ไหนเป็นของเจ้าของที่พัก",
+        "width": 210,
+        "height": 100,
+        "color": 5
+      }
+    },
+    {
+      "id": "80b89b16-511d-18ba-190d-eb729bc2d50b",
+      "name": "Note: Send LINE Clicks",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        1970,
+        430
+      ],
+      "parameters": {
+        "content": "📤 ส่งยอดกด LINE ไปเก็บที่เว็บ",
+        "width": 210,
+        "height": 100,
+        "color": 5
+      }
+    },
+    {
+      "id": "8f093c19-27c5-c1df-5700-bfa24bacc825",
+      "name": "Note: Has GTM Container?",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        2190,
+        430
+      ],
+      "parameters": {
+        "content": "🚦 ถ้าไม่ได้ใส่รหัส Tag Manager (gtm_container_id) จะจบตรงนี้ ไม่ดึง tag",
+        "width": 210,
+        "height": 100,
+        "color": 5
+      }
+    },
+    {
+      "id": "de1f6be4-204c-8a40-7fab-1f38a333ba3a",
+      "name": "Note: Find GTM Container",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        2410,
+        430
+      ],
+      "parameters": {
+        "content": "🔎 หาว่ารหัส GTM-XXXX อยู่ตรงไหนใน Google Tag Manager (อ่านอย่างเดียว)",
+        "width": 210,
+        "height": 100,
+        "color": 5
+      }
+    },
+    {
+      "id": "611b4012-a948-b0ac-5904-4622bb2a18be",
+      "name": "Note: Fetch Live Tags",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        2630,
+        430
+      ],
+      "parameters": {
+        "content": "📥 อ่านรายการ tag รุ่นที่เว็บใช้อยู่ตอนนี้ (อ่านอย่างเดียว ไม่แก้อะไร)",
+        "width": 210,
+        "height": 100,
+        "color": 5
+      }
+    },
+    {
+      "id": "909d97fb-93da-d687-655a-4941792864c1",
+      "name": "Note: Map Tags",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        2850,
+        430
+      ],
+      "parameters": {
+        "content": "🧹 สรุปว่าแต่ละ tag ทำหน้าที่อะไร ส่งไปที่ไหน ทำงานเมื่อไร หยุดอยู่ไหม",
+        "width": 210,
+        "height": 100,
+        "color": 5
+      }
+    },
+    {
+      "id": "9e9cc760-0751-0766-22b1-2c8cb6f0f181",
+      "name": "Note: Send Tags",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        3070,
+        430
+      ],
+      "parameters": {
+        "content": "📤 ส่งรายการ tag ไปแทนชุดเดิมที่เว็บ",
+        "width": 210,
+        "height": 100,
+        "color": 5
+      }
+    }
+  ],
+  "connections": {
+    "Manual Run (GA4)": {
+      "main": [
+        [
+          {
+            "node": "Workflow Config",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Daily 07:00 (GA4)": {
+      "main": [
+        [
+          {
+            "node": "Workflow Config",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Workflow Config": {
+      "main": [
+        [
+          {
+            "node": "GA4 Run Context",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "GA4 Run Context": {
+      "main": [
+        [
+          {
+            "node": "GA4 Enabled?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "GA4 Enabled?": {
+      "main": [
+        [
+          {
+            "node": "Fetch GA4 Report",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "GA4 Disabled",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Fetch GA4 Report": {
+      "main": [
+        [
+          {
+            "node": "Map GA4 Rows",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Map GA4 Rows": {
+      "main": [
+        [
+          {
+            "node": "Send GA4 Rows",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Send GA4 Rows": {
+      "main": [
+        [
+          {
+            "node": "Fetch LINE Clicks",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Fetch LINE Clicks": {
+      "main": [
+        [
+          {
+            "node": "Map LINE Clicks",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Map LINE Clicks": {
+      "main": [
+        [
+          {
+            "node": "Send LINE Clicks",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Send LINE Clicks": {
+      "main": [
+        [
+          {
+            "node": "Has GTM Container?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Has GTM Container?": {
+      "main": [
+        [
+          {
+            "node": "Find GTM Container",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Find GTM Container": {
+      "main": [
+        [
+          {
+            "node": "Fetch Live Tags",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Fetch Live Tags": {
+      "main": [
+        [
+          {
+            "node": "Map Tags",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Map Tags": {
+      "main": [
+        [
+          {
+            "node": "Send Tags",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1",
+    "timezone": "Asia/Bangkok"
+  },
+  "pinData": {},
+  "meta": {
+    "templateCredsSetupCompleted": false
+  },
+  "tags": []
+}

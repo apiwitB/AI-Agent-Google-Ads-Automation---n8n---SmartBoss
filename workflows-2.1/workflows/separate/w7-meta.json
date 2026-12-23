@@ -1,0 +1,738 @@
+{
+  "name": "Smartboss Ads 2.1 - W7 Meta Sync",
+  "nodes": [
+    {
+      "id": "9478582b-8dbc-5b27-c3f2-158282809d45",
+      "name": "Manual Run (Meta)",
+      "type": "n8n-nodes-base.manualTrigger",
+      "typeVersion": 1,
+      "position": [
+        0,
+        200
+      ],
+      "parameters": {}
+    },
+    {
+      "id": "1d94a087-bb7c-8952-2ae0-9f0815579587",
+      "name": "Daily 07:30 (Meta)",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.2,
+      "position": [
+        0,
+        400
+      ],
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "triggerAtHour": 7,
+              "triggerAtMinute": 30
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "61af98a5-86d9-e65c-896d-d4af367ab2bf",
+      "name": "Workflow Config",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        220,
+        300
+      ],
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "cfg0",
+              "name": "smartboss_base_url",
+              "value": "http://smartboss-web:8080",
+              "type": "string"
+            },
+            {
+              "id": "cfg1",
+              "name": "meta_ad_account_ids",
+              "value": "",
+              "type": "string"
+            },
+            {
+              "id": "cfg2",
+              "name": "meta_api_version",
+              "value": "v27.0",
+              "type": "string"
+            },
+            {
+              "id": "cfg3",
+              "name": "meta_days",
+              "value": 30,
+              "type": "number"
+            },
+            {
+              "id": "cfg4",
+              "name": "meta_currency_offset",
+              "value": 100,
+              "type": "number"
+            },
+            {
+              "id": "cfg5",
+              "name": "meta_result_action_types",
+              "value": "onsite_conversion.messaging_conversation_started_7d",
+              "type": "string"
+            },
+            {
+              "id": "cfg6",
+              "name": "meta_value_action_types",
+              "value": "",
+              "type": "string"
+            },
+            {
+              "id": "cfg7",
+              "name": "enable_meta_details",
+              "value": true,
+              "type": "boolean"
+            },
+            {
+              "id": "cfg8",
+              "name": "enable_meta",
+              "value": true,
+              "type": "boolean"
+            }
+          ]
+        },
+        "includeOtherFields": true,
+        "options": {}
+      }
+    },
+    {
+      "id": "32b1589d-f531-582b-735c-c97ef64e210b",
+      "name": "Meta Run Context",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        440,
+        300
+      ],
+      "parameters": {
+        "jsCode": "// 1 รายการต่อ 1 บัญชีโฆษณา · ดึงย้อนหลัง meta_days วันถึงเมื่อวาน\nconst cfg = $('Workflow Config').first().json;\nconst ids = [...new Set(String(cfg.meta_ad_account_ids || '').split(/[\\s,]+/).map(x => x.replace(/^act_/, '')).filter(Boolean))];\nif (cfg.enable_meta && (!ids.length || ids.some(x => !/^\\d+$/.test(x)))) throw new Error('ใส่ meta_ad_account_ids ใน Workflow Config (เลขบัญชีคั่นด้วยจุลภาค)');\nif (!/^v\\d+\\.0$/.test(String(cfg.meta_api_version))) throw new Error('meta_api_version ต้องเป็นรูปแบบ v27.0');\nconst today = $now.setZone('Asia/Bangkok').startOf('day');\nconst days = Math.min(90, Math.max(1, Number(cfg.meta_days) || 30));\nconst range = { from: today.minus({ days }).toFormat('yyyy-MM-dd'), to: today.minus({ days: 1 }).toFormat('yyyy-MM-dd') };\nreturn (ids.length ? ids : ['0']).map(account_id => ({ json: { account_id, ...range } }));"
+      }
+    },
+    {
+      "id": "af42fcd5-d7ab-d5cc-4245-b6f3ac814cbb",
+      "name": "Meta Enabled?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        660,
+        300
+      ],
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "mt",
+              "leftValue": "={{ $('Workflow Config').first().json.enable_meta }}",
+              "rightValue": true,
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      }
+    },
+    {
+      "id": "fa8e3158-36d4-a807-19be-3e2aa8bde337",
+      "name": "Meta Disabled",
+      "type": "n8n-nodes-base.noOp",
+      "typeVersion": 1,
+      "position": [
+        880,
+        500
+      ],
+      "parameters": {}
+    },
+    {
+      "id": "4c4cebd7-65a7-bdc0-e00a-1860c35b665a",
+      "name": "Build Meta Requests",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        880,
+        300
+      ],
+      "parameters": {
+        "jsCode": "const cfg = $('Workflow Config').first().json;\nconst BASE = 'impressions,clicks,inline_link_clicks,spend,actions';\nconst out = [], back = (ymd, n) => { const d = new Date(ymd + 'T00:00:00Z'); d.setUTCDate(d.getUTCDate() - n); return d.toISOString().slice(0, 10); };\nfor (const { json: a } of $('Meta Run Context').all()) {\n  const time_range = JSON.stringify({ since: a.from, until: a.to });\n  const base = { time_increment: '1', limit: '500', use_unified_attribution_setting: 'true' };\n  const add = (kind, edge, params, more) => out.push({ json: { account_id: a.account_id, kind, edge, params, ...more } });\n  // ช่วงยาวแบ่งถามทีละ 30 วัน ไม่ให้คำตอบใหญ่เกินที่ Meta ยอม\n  const windows = [];\n  for (let until = a.to; until >= a.from; until = back(until, 30)) windows.push({ since: back(until, 29) > a.from ? back(until, 29) : a.from, until });\n  const addDaily = (kind, params) => { for (const w of windows) add(kind, 'insights', { ...base, time_range: JSON.stringify(w), ...params }); };\n  add('adsets', 'adsets', { fields: 'id,account_id,effective_status,daily_budget,lifetime_budget,campaign{id,daily_budget,lifetime_budget}', limit: '200' });\n  addDaily('insights', { level: 'adset', fields: 'account_id,account_name,campaign_id,campaign_name,adset_id,adset_name,reach,action_values,' + BASE });\n  if (!cfg.enable_meta_details) continue;\n  add('ads', 'ads', { fields: 'id,name,effective_status,creative{title,body,thumbnail_url}', limit: '100' });\n  // การตั้งค่า: แยกจากชุด adsets / ads เดิม ถ้า Meta ไม่ให้ ยอดหลักยังเข้า\n  add('campaigns', 'campaigns', { fields: 'id,objective,bid_strategy,buying_type,effective_status', limit: '200' });\n  add('adset_setup', 'adsets', { fields: 'id,optimization_goal,bid_strategy,billing_event,destination_type,learning_stage_info,targeting', limit: '100' });\n  add('ad_creative', 'ads', { fields: 'id,creative{object_type,call_to_action_type,effective_object_story_id,object_story_spec,asset_feed_spec}', limit: '50' });\n  // จำนวนคนที่เห็นบวกข้ามวันไม่ได้ จึงถามเป็นช่วงให้ตรงกับปุ่ม 7 / 30 / 90 วันบนเว็บ\n  for (const level of ['campaign', 'adset']) for (const days of [7, 30, 90]) add('reach', 'insights', { level, limit: '500', time_range: JSON.stringify({ since: back(a.to, days - 1), until: a.to }), fields: level + '_id,reach,frequency,impressions' }, { level, days, date_to: a.to });\n  addDaily('ad_insights', { level: 'ad', fields: 'ad_id,ad_name,campaign_id,campaign_name,adset_name,' + BASE });\n  addDaily('ad_video', { level: 'ad', fields: 'ad_id,video_play_actions,video_p25_watched_actions,video_p50_watched_actions,video_p75_watched_actions,video_p100_watched_actions,video_thruplay_watched_actions' });\n  add('ad_quality', 'insights', { limit: '500', time_range, level: 'ad', fields: 'ad_id,quality_ranking,engagement_rate_ranking,conversion_rate_ranking' });\n  addDaily('age_gender', { level: 'account', breakdowns: 'age,gender', fields: BASE });\n  addDaily('placement', { level: 'account', breakdowns: 'publisher_platform,platform_position', fields: BASE });\n  addDaily('region', { level: 'account', breakdowns: 'region', fields: BASE });\n  addDaily('hour', { level: 'account', breakdowns: 'hourly_stats_aggregated_by_advertiser_time_zone', fields: BASE });\n}\nreturn out;"
+      }
+    },
+    {
+      "id": "056e2b09-10b4-9b15-e638-b1df398b5d11",
+      "name": "Fetch Meta Data",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.4,
+      "position": [
+        1100,
+        300
+      ],
+      "parameters": {
+        "method": "GET",
+        "url": "=https://graph.facebook.com/{{ $('Workflow Config').first().json.meta_api_version }}/act_{{ $json.account_id }}/{{ $json.edge }}",
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "facebookGraphApi",
+        "sendQuery": true,
+        "specifyQuery": "json",
+        "jsonQuery": "={{ JSON.stringify($json.params) }}",
+        "options": {
+          "pagination": {
+            "pagination": {
+              "paginationMode": "updateAParameterInEachRequest",
+              "parameters": {
+                "parameters": [
+                  {
+                    "type": "qs",
+                    "name": "after",
+                    "value": "={{ $response.body.paging?.cursors?.after }}"
+                  }
+                ]
+              },
+              "paginationCompleteWhen": "other",
+              "completeExpression": "={{ !$response.body.paging?.next }}",
+              "limitPagesFetched": true,
+              "maxRequests": 50
+            }
+          },
+          "batching": {
+            "batch": {
+              "batchSize": 1,
+              "batchInterval": 300
+            }
+          }
+        }
+      },
+      "onError": "continueRegularOutput",
+      "credentials": {
+        "facebookGraphApi": {
+          "name": "Facebook Graph account"
+        }
+      }
+    },
+    {
+      "id": "8df74a1a-d671-c284-6c1a-0badefe54f7a",
+      "name": "Map Meta Rows",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1320,
+        300
+      ],
+      "parameters": {
+        "jsCode": "const metaError = e => {\n  let m = e && e.error !== undefined ? e.error : e;\n  if (typeof m === 'string') { try { m = JSON.parse(m); } catch {} }\n  m = m?.error || m;\n  if (typeof m === 'string') return m;\n  const code = [m?.code, m?.error_subcode].filter(Boolean).join('/');\n  return (m?.message || m?.description || e?.message || JSON.stringify(m)) + (code ? ' (รหัส ' + code + ')' : '');\n};\nconst cfg = $('Workflow Config').first().json, accounts = $('Meta Run Context').all().map(x => x.json);\nconst offset = Number(cfg.meta_currency_offset) || 100;\nconst types = v => String(v || '').split(',').map(x => x.trim()).filter(Boolean);\nconst resultTypes = types(cfg.meta_result_action_types), valueTypes = types(cfg.meta_value_action_types);\nconst toMap = list => Object.fromEntries((list || []).map(a => [a.action_type, Number(a.value) || 0]));\nconst sum = (m, keys) => keys.reduce((s, k) => s + (m[k] || 0), 0);\n// จับคู่คำตอบกับคำขอ (บัญชี + ชุดข้อมูล) · ที่ดึงไม่ได้ไม่ทำให้ชุดอื่นล้มตาม แต่ต้องรายงานว่ารอบนี้ไม่ครบ\nconst reqs = $('Build Meta Requests').all().map(x => x.json);\n// ต้องอ่านจาก $('Fetch Meta Data') ไม่ใช่ $input: n8n เขียน pairedItem ของข้อมูลขาเข้าใหม่เป็นลำดับของ node นี้เอง\nconst errors = [], got = $('Fetch Meta Data').all().map(x => {\n  const p = Array.isArray(x.pairedItem) ? x.pairedItem[0] : x.pairedItem, q = reqs[typeof p === 'number' ? p : p?.item];\n  if (!q) throw new Error('จับคู่คำตอบของ Meta กับบัญชีไม่ได้');\n  // กันยอดลงผิดบัญชี: เลขบัญชีในคำตอบต้องตรงกับที่ถาม\n  const wrong = (Array.isArray(x.json.data) ? x.json.data : []).find(r => r.account_id && String(r.account_id) !== q.account_id);\n  if (wrong) throw new Error('คำตอบของ Meta เป็นของบัญชี ' + wrong.account_id + ' แต่ถามบัญชี ' + q.account_id + ' (หยุดไว้ก่อน ไม่ส่งเข้าเว็บ)');\n  const e = x.json.error;\n  if (e) errors.push(q.account_id + ' ' + q.kind + ': ' + metaError(e).slice(0, 140));\n  return { ...q, data: e ? [] : x.json.data || [] };\n});\nconst of = kind => got.filter(g => g.kind === kind).flatMap(g => g.data);\nconst info = new Map(of('adsets').map(a => {\n  const own = a.daily_budget !== undefined, camp = a.campaign?.daily_budget !== undefined;\n  const raw = own ? a.daily_budget : camp ? a.campaign.daily_budget : null;\n  return [String(a.id), { status: a.effective_status || null, daily_budget: raw === null ? null : Number(raw) / offset, budget_level: own ? 'adset' : camp ? 'campaign' : a.lifetime_budget || a.campaign?.lifetime_budget ? 'lifetime' : 'none' }];\n}));\n// การตั้งค่าของแคมเปญและกลุ่ม → เก็บคู่กับยอด (หน้าเว็บใช้ค่าล่าสุด)\nconst campSet = new Map(of('campaigns').map(c => [String(c.id), c])), adsetSet = new Map(of('adset_setup').map(a => [String(a.id), a]));\nconst names = l => (l || []).map(x => x.name || x.key || x).filter(Boolean);\nconst audience = t => {\n  if (!t) return null;\n  const g = t.geo_locations || {}, sex = (t.genders || []).length === 1 ? (t.genders[0] === 1 ? 'ชาย' : 'หญิง') : null;\n  const places = [...names(g.countries), ...names(g.regions), ...names(g.cities)], picks = (t.flexible_spec || []).flatMap(s => Object.values(s).flatMap(names));\n  const cut = (l, k) => l.slice(0, k).join(', ') + (l.length > k ? ' +' + (l.length - k) : '');\n  return [t.age_min ? 'อายุ ' + t.age_min + '–' + (t.age_max || 65) : null, sex, places.length ? cut(places, 4) : null, picks.length ? 'สนใจ ' + cut(picks, 4) : null, (t.custom_audiences || []).length ? 'กลุ่มที่กำหนดเอง ' + t.custom_audiences.length : null, t.targeting_automation?.advantage_audience ? 'ให้ Meta ขยายกลุ่มเอง' : null].filter(Boolean).join(' · ') || null;\n};\nconst setupOf = r => {\n  const c = campSet.get(String(r.campaign_id)), a = adsetSet.get(String(r.adset_id)), o = {};\n  if (c) Object.assign(o, { objective: c.objective || null, campaign_bid_strategy: c.bid_strategy || null, campaign_status: c.effective_status || null });\n  if (a) Object.assign(o, { optimization_goal: a.optimization_goal || null, bid_strategy: a.bid_strategy || c?.bid_strategy || null, destination_type: a.destination_type || null, learning: a.learning_stage_info?.status || null, audience: audience(a.targeting) });\n  return o;\n};\nconst byAccount = new Map();\nfor (const r of of('insights')) {\n  const actions = toMap(r.actions), extra = info.get(String(r.adset_id)) || { status: null, daily_budget: null, budget_level: null };\n  const row = { date: r.date_start, campaign_id: r.campaign_id, campaign_name: r.campaign_name, adset_id: r.adset_id, adset_name: r.adset_name, ...extra,\n    impressions: Number(r.impressions) || 0, reach: Number(r.reach) || 0, clicks: Number(r.clicks) || 0, link_clicks: Number(r.inline_link_clicks) || 0,\n    spend: Number(r.spend) || 0, results: sum(actions, resultTypes), results_value: sum(toMap(r.action_values), valueTypes), account_name: r.account_name || null, actions, ...setupOf(r) };\n  if (!byAccount.has(r.account_id)) byAccount.set(r.account_id, []);\n  byAccount.get(r.account_id).push(row);\n}\nconst out = [];\nfor (const [account_id, rows] of byAccount) for (let i = 0; i < rows.length; i += 2000) out.push({ json: { platform: 'meta', account_id, rows: rows.slice(i, i + 2000), errors } });\nreturn out.length ? out : [{ json: { platform: 'meta', account_id: accounts[0].account_id, rows: [], errors } }];"
+      }
+    },
+    {
+      "id": "298e5bd4-8110-9e90-b1ab-550449ecf603",
+      "name": "Send Meta Rows",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.4,
+      "position": [
+        1540,
+        300
+      ],
+      "parameters": {
+        "method": "POST",
+        "url": "={{ $('Workflow Config').first().json.smartboss_base_url }}/api/agent/ads/ingest/meta/adsets",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ platform: $json.platform, account_id: $json.account_id, rows: $json.rows }) }}",
+        "options": {}
+      },
+      "credentials": {
+        "httpHeaderAuth": {
+          "name": "Smartboss Ads API"
+        }
+      }
+    },
+    {
+      "id": "062f19ab-d56e-b784-a48a-54ca2d9a1cee",
+      "name": "Map Meta Details",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1760,
+        300
+      ],
+      "parameters": {
+        "jsCode": "const metaError = e => {\n  let m = e && e.error !== undefined ? e.error : e;\n  if (typeof m === 'string') { try { m = JSON.parse(m); } catch {} }\n  m = m?.error || m;\n  if (typeof m === 'string') return m;\n  const code = [m?.code, m?.error_subcode].filter(Boolean).join('/');\n  return (m?.message || m?.description || e?.message || JSON.stringify(m)) + (code ? ' (รหัส ' + code + ')' : '');\n};\nconst resultTypes = String($('Workflow Config').first().json.meta_result_action_types || '').split(',').map(x => x.trim()).filter(Boolean);\nconst reqs = $('Build Meta Requests').all().map(x => x.json);\nconst got = $('Fetch Meta Data').all().map(x => { const p = Array.isArray(x.pairedItem) ? x.pairedItem[0] : x.pairedItem; const e = x.json.error; return { ...reqs[typeof p === 'number' ? p : p?.item], error: e ? metaError(e).slice(0, 200) : null, data: e ? [] : x.json.data || [] }; });\n// ข้อความ ลิงก์ และปุ่มของโฆษณา อยู่คนละที่ตามชนิด (รูป/ลิงก์, วิดีโอ, สไลด์, แบบให้ Meta ผสมเอง)\nconst creative = c => {\n  if (!c) return {};\n  const s = c.object_story_spec || {}, l = s.link_data || {}, v = s.video_data || {}, f = c.asset_feed_spec || {}, first = x => (x || []).map(y => y.text || y.website_url).find(Boolean);\n  const cta = l.call_to_action || v.call_to_action || s.photo_data?.call_to_action || {}, slides = (l.child_attachments || []).length;\n  return { title: l.name || v.title || first(f.titles) || null, body: l.message || v.message || s.photo_data?.caption || first(f.bodies) || null, link_url: l.link || cta.value?.link || first(f.link_urls) || null,\n    cta: c.call_to_action_type || cta.type || (f.call_to_action_types || [])[0] || null, post_id: c.effective_object_story_id || null,\n    format: slides > 1 ? 'CAROUSEL' : (f.videos || []).length || (f.images || []).length ? 'DYNAMIC' : v.video_id ? 'VIDEO' : s.photo_data ? 'PHOTO' : c.object_type || null };\n};\nconst stat = r => ({ impressions: Number(r.impressions) || 0, clicks: Number(r.clicks) || 0, cost: Number(r.spend) || 0, link_clicks: Number(r.inline_link_clicks) || 0, conversions: (r.actions || []).filter(a => resultTypes.includes(a.action_type)).reduce((s, a) => s + (Number(a.value) || 0), 0) });\nconst total = list => (list || []).reduce((s, a) => s + (Number(a.value) || 0), 0);\nconst LABEL = {\n  age_gender: r => (r.age || 'unknown') + ' · ' + (r.gender || 'unknown'),\n  placement: r => (r.publisher_platform || 'unknown') + ' · ' + (r.platform_position || 'unknown'),\n  region: r => r.region || 'unknown',\n  hour: r => String(r.hourly_stats_aggregated_by_advertiser_time_zone || 'unknown')\n};\nconst out = [];\nfor (const account_id of [...new Set(reqs.map(r => r.account_id))]) {\n  const of = kind => got.filter(g => g.account_id === account_id && g.kind === kind).flatMap(g => g.data);\n  const video = new Map(of('ad_video').map(r => [r.ad_id + '|' + r.date_start, { video_plays: total(r.video_play_actions), video_p25: total(r.video_p25_watched_actions), video_p50: total(r.video_p50_watched_actions), video_p75: total(r.video_p75_watched_actions), video_p100: total(r.video_p100_watched_actions), video_thruplay: total(r.video_thruplay_watched_actions) }]));\n  const ad_rows = of('ad_insights').map(r => ({ ad_id: r.ad_id, date: r.date_start, ...stat(r), ...(video.get(r.ad_id + '|' + r.date_start) || {}) }));\n  // ข้อมูลโฆษณา: เฉพาะชิ้นที่มียอดในช่วงนี้\n  const meta = new Map(of('ads').map(a => [a.id, a])), made = new Map(of('ad_creative').map(a => [a.id, creative(a.creative)])), rank = new Map(of('ad_quality').map(r => [r.ad_id, r]));\n  const known = v => (v && v !== 'UNKNOWN' ? v : null);\n  const ads = [...new Map(of('ad_insights').map(r => [r.ad_id, r])).values()].map(r => { const a = meta.get(r.ad_id), q = rank.get(r.ad_id), m = made.get(r.ad_id) || {}; return { ad_id: r.ad_id, name: r.ad_name || a?.name || null, campaign_id: r.campaign_id || null, campaign_name: r.campaign_name || null, adset_name: r.adset_name || null, status: a?.effective_status || null, title: a?.creative?.title || m.title || null, body: a?.creative?.body || m.body || null, format: m.format || null, cta: m.cta || null, link_url: m.link_url || null, post_id: m.post_id || null, thumbnail_url: a?.creative?.thumbnail_url || null, quality_ranking: known(q?.quality_ranking), engagement_ranking: known(q?.engagement_rate_ranking), conversion_ranking: known(q?.conversion_rate_ranking) }; });\n  const breakdowns = Object.entries(LABEL).flatMap(([kind, label]) => of(kind).map(r => ({ date: r.date_start, kind, value: label(r), ...stat(r) })));\n  const reach = got.filter(g => g.account_id === account_id && g.kind === 'reach').flatMap(g => g.data.map(r => ({ level: g.level, entity_id: r[g.level + '_id'], days: g.days, date_to: g.date_to, reach: Number(r.reach) || 0, frequency: Number(r.frequency) || 0 })));\n  for (let i = 0; i < Math.max(ads.length, ad_rows.length, breakdowns.length, reach.length); i += 2000) out.push({ json: { account_id, ads: ads.slice(i, i + 2000), ad_rows: ad_rows.slice(i, i + 2000), breakdowns: breakdowns.slice(i, i + 2000), reach: reach.slice(i, i + 2000) } });\n}\nif (!out.length) out.push({ json: { account_id: reqs[0].account_id, ads: [], ad_rows: [], breakdowns: [], reach: [] } });\n// ---------- ตรวจว่าข้อมูลไหนได้จริง ----------\n// นับเฉพาะแคมเปญ/กลุ่ม/โฆษณาที่มียอดในช่วงนี้ · total 0 = ไม่มีอะไรให้ตรวจ · error = Meta ปฏิเสธชุดนั้น\nconst all = kind => got.filter(g => g.kind === kind).flatMap(g => g.data);\nconst ins = all('insights'), used = k => new Set(ins.map(r => String(r[k])));\nconst C = all('campaigns').filter(c => used('campaign_id').has(String(c.id))), A = all('adset_setup').filter(a => used('adset_id').has(String(a.id)));\nconst adIds = new Set(all('ad_insights').map(r => String(r.ad_id))), D = all('ad_creative').filter(a => adIds.has(String(a.id))).map(a => creative(a.creative)), O = all('ads').filter(a => adIds.has(String(a.id))), Q = all('ad_quality');\nconst V = all('ad_video'), R = kind => all(kind), hasChat = r => (r.actions || []).some(a => resultTypes.includes(a.action_type)), rk = f => r => r[f] && r[f] !== 'UNKNOWN';\nconst checks = [\n  ['แคมเปญ', 'เป้าหมายแคมเปญ (objective)', 'campaigns', C, c => c.objective], ['แคมเปญ', 'วิธีประมูล', 'campaigns', C, c => c.bid_strategy || A.some(a => a.bid_strategy)],\n  ['แคมเปญ', 'จำนวนคนที่เห็นและความถี่', 'reach', got.filter(g => g.kind === 'reach' && g.level === 'campaign').flatMap(g => g.data), r => Number(r.reach) > 0],\n  ['กลุ่มโฆษณา', 'หาคนแบบไหน (optimization goal)', 'adset_setup', A, a => a.optimization_goal], ['กลุ่มโฆษณา', 'สถานะเรียนรู้', 'adset_setup', A, a => a.learning_stage_info?.status], ['กลุ่มโฆษณา', 'กลุ่มเป้าหมาย', 'adset_setup', A, a => a.targeting], ['กลุ่มโฆษณา', 'พาคนไปที่ไหน (destination)', 'adset_setup', A, a => a.destination_type && a.destination_type !== 'UNDEFINED'],\n  ['โฆษณา', 'รูปตัวอย่าง', 'ads', O, a => a.creative?.thumbnail_url], ['โฆษณา', 'หัวข้อ', 'ad_creative', D, d => d.title], ['โฆษณา', 'ข้อความ', 'ad_creative', D, d => d.body], ['โฆษณา', 'รูปแบบ (รูป / วิดีโอ / สไลด์)', 'ad_creative', D, d => d.format], ['โฆษณา', 'ปุ่ม (call to action)', 'ad_creative', D, d => d.cta], ['โฆษณา', 'ลิงก์ปลายทาง', 'ad_creative', D, d => d.link_url], ['โฆษณา', 'โพสต์ต้นทาง', 'ad_creative', D, d => d.post_id],\n  ['โฆษณา', 'คะแนนคุณภาพ', 'ad_quality', Q, rk('quality_ranking')], ['โฆษณา', 'คะแนนความน่าสนใจ', 'ad_quality', Q, rk('engagement_rate_ranking')], ['โฆษณา', 'คะแนนทำให้เกิดผล', 'ad_quality', Q, rk('conversion_rate_ranking')], ['โฆษณา', 'การดูวิดีโอ', 'ad_video', V, r => total(r.video_play_actions) > 0],\n  ['ยอด', 'คลิกลิงก์', 'insights', ins, r => Number(r.inline_link_clicks) > 0], ['ยอด', 'มูลค่าเป็นเงิน (ใช้คิด ROAS)', 'insights', ins, r => (r.action_values || []).length],\n  ['แชทแยกตาม', 'อายุและเพศ', 'age_gender', R('age_gender'), hasChat], ['แชทแยกตาม', 'ตำแหน่งที่แสดง', 'placement', R('placement'), hasChat], ['แชทแยกตาม', 'จังหวัด', 'region', R('region'), hasChat], ['แชทแยกตาม', 'ช่วงเวลา', 'hour', R('hour'), hasChat]\n];\nout[0].json.coverage = checks.map(([group, label, kind, rows, ok]) => ({ group, label, have: rows.filter(ok).length, total: rows.length, error: got.find(g => g.kind === kind && g.error)?.error || null }));\nreturn out;"
+      },
+      "executeOnce": true
+    },
+    {
+      "id": "2f3ec1cf-533c-a4f6-7698-06e81d6f4da7",
+      "name": "Send Meta Details",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.4,
+      "position": [
+        1980,
+        300
+      ],
+      "parameters": {
+        "method": "POST",
+        "url": "={{ $('Workflow Config').first().json.smartboss_base_url }}/api/agent/ads/ingest/meta/details",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify($json) }}",
+        "options": {}
+      },
+      "credentials": {
+        "httpHeaderAuth": {
+          "name": "Smartboss Ads API"
+        }
+      }
+    },
+    {
+      "id": "98f6a9d9-33ab-6319-1238-e2c5dce48560",
+      "name": "Summarize Meta Sync",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        2200,
+        300
+      ],
+      "parameters": {
+        "jsCode": "const sent = $('Map Meta Rows').all().map(x => x.json), ctx = $('Meta Run Context').first().json, errors = sent[0]?.errors || [];\n// ทุกคำขอพลาดด้วยเหตุเดียวกัน (เช่น Meta ปิดกั้นแอป) → บอกครั้งเดียว ไม่ไล่ทีละชุด\nconst why = [...new Set(errors.map(x => x.slice(x.indexOf(': ') + 2)))], allFailed = errors.length === $('Build Meta Requests').all().length && why.length === 1;\nconst text = allFailed ? 'Meta ปฏิเสธทุกคำขอ (' + errors.length + ' ชุด): ' + why[0] + (/access blocked/i.test(why[0]) ? ' · Meta ปิดกั้นแอปหรือ token ให้ดูแจ้งเตือนใน App Dashboard ก่อนรันใหม่' : '') : 'ดึงไม่ครบ ' + errors.length + ' ชุด · ' + errors.slice(0, 6).join(' | ');\nreturn [{ json: { platform: 'meta', account_id: '', from: ctx.from, to: ctx.to, status: errors.length ? 'failed' : 'success', error: errors.length ? text : null, rows_upserted: sent.reduce((s, x) => s + x.rows.length, 0) } }];"
+      },
+      "executeOnce": true
+    },
+    {
+      "id": "389c2a67-7341-d8da-17d2-6dc7a39965d0",
+      "name": "Complete Meta Sync",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.4,
+      "position": [
+        2420,
+        300
+      ],
+      "parameters": {
+        "method": "POST",
+        "url": "={{ $('Workflow Config').first().json.smartboss_base_url }}/api/agent/ads/ingest/complete",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify($json) }}",
+        "options": {}
+      },
+      "credentials": {
+        "httpHeaderAuth": {
+          "name": "Smartboss Ads API"
+        }
+      }
+    },
+    {
+      "id": "1bf2d7a2-2610-c2bb-a044-02a69c733554",
+      "name": "Note Meta",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        -40,
+        -160
+      ],
+      "parameters": {
+        "content": "## ⚙️ W7 Meta Sync · บัญชีจริง อ่านอย่างเดียว (ทุกคำขอไป Meta เป็น GET ห้ามเปลี่ยนเป็น POST)\nก่อนรัน: 1) credential **Facebook Graph account** (Facebook Graph API) ใส่ System User token ที่มีแค่ **ads_read** 2) **meta_ad_account_ids** = เลขบัญชีคั่นด้วยจุลภาค (ใส่ใน n8n เท่านั้น ไม่เขียนลง repo) 3) ตั้ง Error Workflow เป็น W5\n- **meta_result_action_types** = action ที่นับเป็น Results (ค่าเริ่มต้น: เริ่มแชท) · ดูชื่อ action จริงได้ที่หน้าเว็บ ข้อมูลโฆษณา → Meta\n- **enable_meta_details** = ดึงการตั้งค่าแคมเปญ โฆษณาแต่ละชิ้น จำนวนคนที่เห็น อายุ/เพศ ตำแหน่ง จังหวัด ช่วงเวลา คุณภาพ วิดีโอ ด้วย (ปิดได้ถ้าช้าหรือชน rate limit)\n- ชุดไหนหรือบัญชีไหนดึงไม่ได้ ที่เหลือยังเข้าเว็บ และรอบนั้นขึ้นว่าไม่สำเร็จพร้อมชื่อชุด · ปิดงานด้วย **enable_meta** = false",
+        "width": 2640,
+        "height": 320,
+        "color": 4
+      }
+    },
+    {
+      "id": "4d9ad327-3080-d354-89c0-60b46159c907",
+      "name": "Note: Manual Run (Meta)",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        -10,
+        80
+      ],
+      "parameters": {
+        "content": "▶️ กดเพื่อดึงข้อมูลโฆษณา Facebook / Instagram ตอนนี้เลย",
+        "width": 210,
+        "height": 100,
+        "color": 5
+      }
+    },
+    {
+      "id": "11e858b7-9754-7fa7-1c5f-ff81c21fff4a",
+      "name": "Note: Daily 07:30 (Meta)",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        -10,
+        530
+      ],
+      "parameters": {
+        "content": "⏰ ดึงข้อมูล Meta อัตโนมัติทุกวันตอน 7 โมงครึ่ง",
+        "width": 210,
+        "height": 100,
+        "color": 5
+      }
+    },
+    {
+      "id": "e59a1354-f75a-32d5-6804-9080e1a9d873",
+      "name": "Note: Workflow Config",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        210,
+        430
+      ],
+      "parameters": {
+        "content": "⚙️ ตั้งค่า: เลขบัญชีโฆษณาทุกบัญชี, ดึงย้อนหลังกี่วัน, นับการกระทำไหนเป็นผลลัพธ์ · เปิด/ปิดด้วย enable_meta",
+        "width": 210,
+        "height": 100,
+        "color": 4
+      }
+    },
+    {
+      "id": "42050321-31ee-7c7c-41a4-d9cf80734a47",
+      "name": "Note: Meta Run Context",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        430,
+        430
+      ],
+      "parameters": {
+        "content": "📅 แยกเป็นทีละบัญชี คำนวณช่วงวันที่ และเช็คว่าใส่เลขบัญชีถูก",
+        "width": 210,
+        "height": 100,
+        "color": 5
+      }
+    },
+    {
+      "id": "c235f96b-d149-3591-5aa4-ee16bb2e7a2c",
+      "name": "Note: Meta Enabled?",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        650,
+        430
+      ],
+      "parameters": {
+        "content": "🚦 ถ้าปิดไว้จะหยุดตรงนี้",
+        "width": 210,
+        "height": 100,
+        "color": 5
+      }
+    },
+    {
+      "id": "e9f90d3c-6931-43af-33ea-9ede5aa87f4e",
+      "name": "Note: Meta Disabled",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        870,
+        630
+      ],
+      "parameters": {
+        "content": "⏸️ งานถูกปิดไว้ ไม่ได้ดึงข้อมูล",
+        "width": 210,
+        "height": 100,
+        "color": 5
+      }
+    },
+    {
+      "id": "b1c3c307-b3d6-7a5e-ef2b-420cc873488e",
+      "name": "Note: Build Meta Requests",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        870,
+        180
+      ],
+      "parameters": {
+        "content": "📝 เขียนรายการสิ่งที่จะถาม Meta ของแต่ละบัญชี: ยอดชุดโฆษณา โฆษณาแต่ละชิ้น อายุ/เพศ ตำแหน่ง จังหวัด ช่วงเวลา",
+        "width": 210,
+        "height": 100,
+        "color": 5
+      }
+    },
+    {
+      "id": "652e3f25-6a0f-e7dd-ed03-151352df1387",
+      "name": "Note: Fetch Meta Data",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        1090,
+        430
+      ],
+      "parameters": {
+        "content": "📥 ถาม Meta ทีละรายการ (อ่านอย่างเดียว ไม่แก้อะไร) รายการไหนไม่ได้ก็ข้ามไปทำรายการถัดไป",
+        "width": 210,
+        "height": 100,
+        "color": 5
+      }
+    },
+    {
+      "id": "3d417939-2749-6c95-4495-537dbccfa501",
+      "name": "Note: Map Meta Rows",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        1310,
+        430
+      ],
+      "parameters": {
+        "content": "🧹 รวมยอดกับงบ แยกตามบัญชี และจดว่าบัญชีไหนดึงไม่ได้",
+        "width": 210,
+        "height": 100,
+        "color": 5
+      }
+    },
+    {
+      "id": "a917b4df-192f-7bf9-3765-f928c568c7c4",
+      "name": "Note: Send Meta Rows",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        1530,
+        430
+      ],
+      "parameters": {
+        "content": "📤 ส่งไปเก็บที่เว็บ ทีละบัญชี",
+        "width": 210,
+        "height": 100,
+        "color": 5
+      }
+    },
+    {
+      "id": "af6c5062-1b98-e4cc-1ef0-26e1d35e226c",
+      "name": "Note: Map Meta Details",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        1750,
+        430
+      ],
+      "parameters": {
+        "content": "🧹 จัดข้อมูลโฆษณาแต่ละชิ้น และยอดแยกตามคน สถานที่ เวลา",
+        "width": 210,
+        "height": 100,
+        "color": 5
+      }
+    },
+    {
+      "id": "8653b39c-1a70-e5ee-8821-24825ebc3f4d",
+      "name": "Note: Send Meta Details",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        1970,
+        430
+      ],
+      "parameters": {
+        "content": "📤 ส่งรายละเอียดไปเก็บที่เว็บ ทีละบัญชี",
+        "width": 210,
+        "height": 100,
+        "color": 5
+      }
+    },
+    {
+      "id": "23a58cb5-3798-a5da-7754-304cf0dcc85b",
+      "name": "Note: Summarize Meta Sync",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        2190,
+        430
+      ],
+      "parameters": {
+        "content": "🧾 สรุปว่ารอบนี้ได้กี่แถว ครบทุกบัญชีไหม",
+        "width": 210,
+        "height": 100,
+        "color": 5
+      }
+    },
+    {
+      "id": "a0080353-0f7c-95fd-d412-b482308ba497",
+      "name": "Note: Complete Meta Sync",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        2410,
+        430
+      ],
+      "parameters": {
+        "content": "✅ บอกเว็บว่าดึง Meta เสร็จแล้ว (ถ้าไม่ครบจะแจ้งในแชท)",
+        "width": 210,
+        "height": 100,
+        "color": 5
+      }
+    }
+  ],
+  "connections": {
+    "Manual Run (Meta)": {
+      "main": [
+        [
+          {
+            "node": "Workflow Config",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Daily 07:30 (Meta)": {
+      "main": [
+        [
+          {
+            "node": "Workflow Config",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Workflow Config": {
+      "main": [
+        [
+          {
+            "node": "Meta Run Context",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Meta Run Context": {
+      "main": [
+        [
+          {
+            "node": "Meta Enabled?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Meta Enabled?": {
+      "main": [
+        [
+          {
+            "node": "Build Meta Requests",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Meta Disabled",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Build Meta Requests": {
+      "main": [
+        [
+          {
+            "node": "Fetch Meta Data",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Fetch Meta Data": {
+      "main": [
+        [
+          {
+            "node": "Map Meta Rows",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Map Meta Rows": {
+      "main": [
+        [
+          {
+            "node": "Send Meta Rows",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Send Meta Rows": {
+      "main": [
+        [
+          {
+            "node": "Map Meta Details",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Map Meta Details": {
+      "main": [
+        [
+          {
+            "node": "Send Meta Details",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Send Meta Details": {
+      "main": [
+        [
+          {
+            "node": "Summarize Meta Sync",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Summarize Meta Sync": {
+      "main": [
+        [
+          {
+            "node": "Complete Meta Sync",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1",
+    "timezone": "Asia/Bangkok",
+    "saveDataSuccessExecution": "none"
+  },
+  "pinData": {},
+  "meta": {
+    "templateCredsSetupCompleted": false
+  },
+  "tags": []
+}

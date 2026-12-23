@@ -2,7 +2,7 @@ FROM node:24-alpine
 WORKDIR /app
 COPY package.json package-lock.json ./
 RUN npm ci --omit=dev --no-audit --no-fund
-COPY server.js schemas.js ./
+COPY server.js schemas.js ga4.js meta.js google-history.js weekly-review.js ./
 COPY public ./public
 ENV PORT=8080 NODE_ENV=production
 EXPOSE 8080

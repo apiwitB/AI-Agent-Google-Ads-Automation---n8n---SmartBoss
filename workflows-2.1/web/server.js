@@ -6,6 +6,10 @@ const http = require('node:http');
 const crypto = require('node:crypto');
 const zlib = require('node:zlib');
 const { check } = require('./schemas');
+const ga4 = require('./ga4');
+const meta = require('./meta');
+const gHistory = require('./google-history');
+const { weeklyReview } = require('./weekly-review');
 const fs = require('node:fs');
 const path = require('node:path');
 const { AsyncLocalStorage } = require('node:async_hooks');
@@ -67,7 +71,7 @@ function schemaSql() {
     return `CREATE TABLE IF NOT EXISTS ${spec.table} (${all.join(', ')}, PRIMARY KEY (${spec.pk.join(', ')}));
     CREATE INDEX IF NOT EXISTS ${spec.table}_date ON ${spec.table}(date, customer_id);`;
   }).join('\n');
-  return ads + `
+  return ads + ga4.SCHEMA + meta.SCHEMA + gHistory.SCHEMA + `
   CREATE TABLE IF NOT EXISTS kv (key TEXT PRIMARY KEY, value TEXT NOT NULL);
   CREATE TABLE IF NOT EXISTS accounts (customer_id TEXT PRIMARY KEY, name TEXT, currency_code TEXT, time_zone TEXT, extra TEXT, updated_at TEXT NOT NULL);
   CREATE TABLE IF NOT EXISTS ingest_runs (id TEXT PRIMARY KEY, platform TEXT, customer_id TEXT, date_from TEXT, date_to TEXT, status TEXT, error TEXT, rows_upserted BIGINT, duration_ms BIGINT, received_at TEXT NOT NULL);
@@ -402,23 +406,109 @@ async function searchTerms(q) {
   return { ok: true, period: { from, to }, total: list.length, search_terms: list.slice(0, limit) };
 }
 
-// Meta / TikTok: ขอบเขต = campaign_id (ยอดรวม) · กรองแถว = status, q, conv
+// Meta / TikTok: รูปแบบเดียวกับ buildReport · ขอบเขต = campaign_id, ad_group_id (= entity_id ของชุดโฆษณา) · กรองแถว = status, q, conv
+const isActive = s => ['ACTIVE', 'ENABLE'].includes(String(s || '').toUpperCase());
+const byName = (a, b) => String(a.name).localeCompare(String(b.name), 'th');
+// สถานะแคมเปญ: มีชุดโฆษณาไหนเปิดอยู่ = ACTIVE ไม่งั้นใช้สถานะล่าสุดของชุดที่ใช้เงินมากสุด · sets = แถวรายวันแยกตามชุด
+function socialStatus(sets) {
+  if (sets.some(rs => isActive(rs.at(-1).status))) return 'ACTIVE';
+  const cost = rs => rs.reduce((n, r) => n + num(r.cost), 0);
+  return [...sets].sort((a, b) => cost(b) - cost(a))[0].at(-1).status || null;
+}
+// งบ/วันของแคมเปญ: งบระดับแคมเปญมาซ้ำในทุกชุด จึงนับครั้งเดียว (ค่าล่าสุด) · งบระดับชุด = รวมชุดที่เปิดอยู่ (ไม่มีชุดเปิด = รวมทุกชุด)
+function socialBudget(sets) {
+  const latest = sets.map(rs => rs.at(-1)).map(r => ({ ...r, level: pj(r.extra)?.budget_level }));
+  const has = r => r.daily_budget !== null && r.daily_budget !== undefined;
+  const camp = latest.filter(r => r.level === 'campaign' && has(r)).sort((a, b) => b.date.localeCompare(a.date))[0];
+  if (camp) return camp.daily_budget;
+  const adset = latest.filter(r => r.level === 'adset');
+  const active = adset.filter(r => isActive(r.status));
+  const use = (active.length ? active : adset).filter(has);
+  return use.length ? round(use.reduce((n, r) => n + num(r.daily_budget), 0)) : null;
+}
 async function socialReport(platform, q) {
+  const s = settings();
   const { from, to } = defaultPeriod(q);
+  const days = daysBetween(from, to);
   const F = reportFilters(q);
-  const all = await S('SELECT * FROM social_daily WHERE platform = ? AND date BETWEEN ? AND ? ORDER BY date').all(platform, from, to);
+  // ชุดโฆษณาที่เลือก (ชื่อ/แคมเปญล่าสุด) ใช้หาแคมเปญให้ และจับคู่โฆษณาของ Meta ด้วยชื่อชุด
+  const entity = F.ad_group_id ? await S('SELECT name, campaign_id FROM social_daily WHERE platform = ? AND entity_id = ? ORDER BY date DESC LIMIT 1').get(platform, F.ad_group_id) : null;
+  if (F.ad_group_id && !F.campaign_id) F.campaign_id = String(entity?.campaign_id || '');
+  const inScope = r => (!F.campaign_id || r.campaign_id === F.campaign_id) && (!F.ad_group_id || r.entity_id === F.ad_group_id);
+  const period = async (a, b) => S('SELECT * FROM social_daily WHERE platform = ? AND date BETWEEN ? AND ? ORDER BY date').all(platform, a, b);
+  const all = await period(from, to);
+  const setsOf = rs => [...groupBy(rs, r => r.customer_id + '|' + r.entity_id).values()];
+  const campGroups = rs => [...groupBy(rs.filter(r => r.campaign_id), r => r.customer_id + '|' + r.campaign_id).values()];
+  const campStatus = Object.fromEntries(campGroups(all).map(rs => [rs[0].campaign_id, socialStatus(setsOf(rs))]));
   const options = {
-    campaigns: lastBy(all.filter(r => r.campaign_id), 'campaign_id').map(r => ({ id: r.campaign_id, name: r.campaign_name || r.campaign_id })).sort((a, b) => String(a.name).localeCompare(String(b.name), 'th')),
+    campaigns: lastBy(all.filter(r => r.campaign_id), 'campaign_id').map(r => ({ id: r.campaign_id, name: r.campaign_name || r.campaign_id, status: campStatus[r.campaign_id] })).sort(byName),
+    ad_groups: lastBy(all, 'entity_id').map(r => ({ id: r.entity_id, name: r.name || r.campaign_name || r.entity_id, campaign_id: r.campaign_id, status: r.status || null })).sort(byName),
     statuses: [...new Set(all.map(r => r.status).filter(Boolean))].sort()
   };
-  const rows = all.filter(r => !F.campaign_id || r.campaign_id === F.campaign_id);
-  const itemsAll = [...groupBy(rows, r => r.customer_id + '|' + r.entity_id)].map(([, rs]) => {
-    const last = rs[rs.length - 1];
-    return { id: last.entity_id, account_id: last.customer_id, campaign_id: last.campaign_id, campaign_name: last.campaign_name, name: last.name || last.campaign_name, status: last.status, daily_budget: last.daily_budget ?? null, ...sumMetrics(rs) };
+  const rows = all.filter(inScope);
+  const compare = { from: addDays(from, -days), to: addDays(from, -1) };
+  // คลิกลิงก์ (Meta) อยู่ใน extra · ไม่มีเลย = null ไม่ใช่ 0
+  const withLinks = rs => { const x = sumMetrics(rs), l = rs.map(r => pj(r.extra)?.link_clicks).filter(v => v !== undefined && v !== null); return { ...x, ...meta.linkRates({ ...x, link_clicks: l.length ? l.reduce((a, v) => a + num(v), 0) : null }) }; };
+  const reachOf = platform === 'meta' ? await meta.reachFor(S, from, to) : () => ({});
+  const totals = withLinks(rows);
+  const prev = withLinks((await period(compare.from, compare.to)).filter(inScope));
+  // ช่วงก่อนหน้าเริ่มก่อนวันแรกที่มีข้อมูล = เทียบไม่ได้ (ไม่งั้นยอดจะดูพุ่งเกินจริง)
+  const firstDate = (await S('SELECT MIN(date) AS d FROM social_daily WHERE platform = ?').get(platform))?.d;
+  const prevFull = !!firstDate && firstDate <= compare.from;
+  totals.previous = prev;
+  totals.change_pct = {};
+  for (const f of ['impressions', 'clicks', 'cost', 'conversions', 'conversions_value', 'ctr', 'cpc', 'cpa', 'cvr', 'roas', 'link_clicks', 'link_ctr', 'link_cpc', 'link_cvr']) totals.change_pct[f] = !prevFull || prev[f] === null ? null : pctChange(totals[f] ?? 0, prev[f]);
+  const daily = [...groupBy(rows, r => r.date)].sort(([a], [b]) => a.localeCompare(b)).map(([date, rs]) => ({ date, ...sumMetrics(rs) }));
+
+  // เป้า CPA แยกตามแพลตฟอร์ม ห้ามใช้เป้าของ Google เพราะ conversion คนละแบบ
+  const goal = { target_cpa: num(s.goal?.[platform + '_target_cpa']) || null };
+  const status = m => kpiStatus(m, { ...s, goal });
+  const itemsAll = setsOf(rows).map(rs => {
+    const last = rs[rs.length - 1]; const m = withLinks(rs), ex = pj(last.extra) || {};
+    return { id: last.entity_id, account_id: last.customer_id, campaign_id: last.campaign_id, campaign_name: last.campaign_name, account_name: pj(last.extra)?.account_name || null, name: last.name || last.campaign_name, status: last.status, daily_budget: last.daily_budget ?? null, budget_level: ex.budget_level || null, optimization_goal: ex.optimization_goal || null, bid_strategy: ex.bid_strategy || null, destination_type: ex.destination_type || null, learning: ex.learning || null, audience: ex.audience || null, ...reachOf('adset', last.entity_id), ...m, ...status(m) };
   }).sort((a, b) => b.cost - a.cost);
-  const items = itemsAll.filter(rowFilter(F, ['name', 'id', 'campaign_name']));
+  const items = itemsAll.filter(rowFilter(F, ['name', 'id', 'campaign_name', 'account_name', 'account_id']));
+  const campaignsAll = campGroups(rows).map(rs => {
+    const last = rs[rs.length - 1]; const m = withLinks(rs), ex = pj(last.extra) || {}; const sets = setsOf(rs);
+    return { campaign_id: last.campaign_id, account_id: last.customer_id, account_name: pj(last.extra)?.account_name || null, name: last.campaign_name || last.campaign_id, status: socialStatus(sets), daily_budget: socialBudget(sets), budget_level: ex.budget_level || null, ad_sets: sets.length, objective: ex.objective || null, bid_strategy: ex.campaign_bid_strategy || ex.bid_strategy || null, ...reachOf('campaign', last.campaign_id), ...m, ...status(m) };
+  }).sort((a, b) => b.cost - a.cost);
+  const campaigns = campaignsAll.filter(rowFilter(F, ['name', 'campaign_id', 'account_name']));
+  const accounts = [...groupBy(rows, r => r.customer_id)].map(([id, rs]) => ({ id, name: pj(rs[rs.length - 1].extra)?.account_name || id, synced_at: rs.reduce((m, r) => (r.updated_at > m ? r.updated_at : m), ''), ...withLinks(rs) })).sort((a, b) => b.cost - a.cost);
+  const acts = {};
+  for (const r of rows) for (const [t, v] of Object.entries(pj(r.extra)?.actions || {})) acts[t] = (acts[t] || 0) + num(v);
+  const actions = Object.entries(acts).map(([type, count]) => ({ type, count })).sort((a, b) => b.count - a.count).slice(0, 30);
   const last_sync = await S('SELECT status, error, rows_upserted, date_from, date_to, received_at FROM ingest_runs WHERE platform = ? ORDER BY received_at DESC LIMIT 1').get(platform) || null;
-  return { platform, period: { from, to }, last_sync, coverage: await coverage('social_daily', from, to, 'AND platform = ?', [platform]), scope: F.campaign_id ? 'campaign' : 'account', filters: F, options, totals: sumMetrics(rows), items, row_counts: { items: [items.length, itemsAll.length] } };
+  let details = null, adCounts = null;
+  if (platform === 'meta') {
+    const { shown, total, ...d } = await meta.report(S, from, to, F, F.ad_group_id ? entity?.name ?? null : undefined);
+    details = { ...d, coverage: kvGet('meta_coverage', null) }; adCounts = [shown, total];
+  }
+
+  const findings = [];
+  const on = id => (s.rules.find(r => r.id === id) || {}).enabled !== false;
+  const minCost = s.kpi.wasted_min_cost;
+  if (on('social_no_result')) for (const i of items.filter(i => i.conversions === 0 && i.cost >= minCost).slice(0, 10))
+    findings.push({ rule: 'social_no_result', level: 'bad', entity: 'ad_group', ad_group_id: i.id, campaign_id: i.campaign_id, name: i.name, value: i.cost, threshold: minCost, message: `ชุดโฆษณา "${i.name}" ใช้ ฿${i.cost} คลิก ${i.clicks} ไม่มีผลลัพธ์` });
+  for (const c of campaigns) {
+    if (on('social_cpa_high') && c.conversions >= 3 && totals.cpa !== null && c.cpa > 1.5 * totals.cpa)
+      findings.push({ rule: 'social_cpa_high', level: 'warn', entity: 'campaign', campaign_id: c.campaign_id, name: c.name, value: c.cpa, threshold: round(1.5 * totals.cpa), message: `${c.name} ต้นทุนต่อผลลัพธ์ ฿${c.cpa} สูงกว่าค่าเฉลี่ย ฿${totals.cpa} เกิน 1.5 เท่า` });
+    if (on('cpa_over_target') && (c.cpa_status === 'bad' || c.cpa_status === 'warn') && c.cost > 0)
+      findings.push({ rule: 'cpa_over_target', level: c.cpa_status === 'bad' ? 'bad' : 'warn', entity: 'campaign', campaign_id: c.campaign_id, name: c.name, value: c.cpa, threshold: goal.target_cpa, message: c.cpa === null ? `${c.name} ใช้ ฿${c.cost} แต่ไม่มี conversion` : `${c.name} CPA ฿${c.cpa} สูงกว่าเป้า ฿${goal.target_cpa}` });
+  }
+  if (details && on('social_quality')) for (const ad of details.ads.filter(a => a.cost >= minCost && String(a.quality_ranking || '').startsWith('BELOW_AVERAGE')).slice(0, 5))
+    findings.push({ rule: 'social_quality', level: 'warn', entity: 'ad', ad_id: ad.ad_id, campaign_id: ad.campaign_id, name: ad.name || ad.ad_id, value: ad.cost, threshold: minCost, message: `โฆษณา "${ad.name || ad.ad_id}" ใช้ ฿${round(ad.cost)} คุณภาพแย่สุด ${ad.quality_ranking.split('_').pop()}% เมื่อเทียบกับโฆษณาที่แย่งคนกลุ่มเดียวกัน` });
+  // กลุ่มที่ไม่ได้ตั้งให้หาคนทักแชท: ราคาต่อแชทแพงเป็นปกติ อย่าเอาไปตัดสินว่าโฆษณาแย่
+  const other = items.filter(i => i.optimization_goal && !/CONVERSATION|MESSAGING/.test(i.optimization_goal));
+  if (platform === 'meta' && on('social_goal') && other.length) {
+    const cost = round(other.reduce((a, i) => a + i.cost, 0));
+    findings.push({ rule: 'social_goal', level: 'warn', entity: 'ad_group', value: 0, count: other.length, message: `${other.length} จาก ${items.length} กลุ่ม (฿${cost}) ไม่ได้ตั้งให้ Meta หาคนทักแชท ราคาต่อแชทจึงแพงเป็นปกติ ดูช่อง "หาคนแบบไหน" ในแท็บกลุ่มโฆษณา` });
+  }
+  const rank = f => ({ bad: 0, warn: 1 })[f.level] ?? 2;
+  findings.sort((a, b) => rank(a) - rank(b) || num(b.value) - num(a.value));
+
+  const scope = F.ad_group_id ? 'ad_group' : F.campaign_id ? 'campaign' : 'account';
+  return { platform, details, period: { from, to }, last_sync, coverage: await coverage('social_daily', from, to, 'AND platform = ?', [platform]), scope, filters: F, options, goal, benchmarks: s.kpi, totals, daily, campaigns, accounts, actions, items, rule_findings: findings,
+    row_counts: { items: [items.length, itemsAll.length], campaigns: [campaigns.length, campaignsAll.length], ...(adCounts ? { ads: adCounts } : {}) } };
 }
 
 // ---------- เปรียบเทียบ (แทนการวิเคราะห์) ----------
@@ -598,6 +688,7 @@ const SOCIAL_TYPES = {
   meta_set_adset_budget: { level: 'adset' },
   meta_set_campaign_budget: { level: 'campaign' },
   meta_pause_adset: { level: 'adset', status: ['ACTIVE', 'PAUSED'] },
+  meta_pause_ad: { level: 'ad', status: ['ACTIVE', 'PAUSED'] },
   tiktok_set_adgroup_budget: { level: 'adgroup' },
   tiktok_set_campaign_budget: { level: 'campaign' },
   tiktok_pause_adgroup: { level: 'adgroup', status: ['ENABLE', 'DISABLE'] }
@@ -710,9 +801,32 @@ async function createProposal(b) {
   return ok({ id: p.id, code: p.code, status: p.status, expires_at: p.expires_at, group_members: group().members.length });
 }
 
+// หน้ารายละเอียดของคำขอ Meta: รูปแบบเดียวกับของ Google (ชุดโฆษณา = ad_group) เพื่อใช้หน้าเดียวกัน
+// conversions = คนเริ่มแชท · clicks = คลิกลิงก์ (ไม่รวมกดไลก์) ให้ตรงกับตัวเลขที่ AI ใช้
+async function metaContext(prop) {
+  const m = (prop.evidence || []).map(e => String(e.value).match(/(\d{4}-\d{2}-\d{2}) ถึง (\d{4}-\d{2}-\d{2})/)).find(Boolean);
+  const to = m ? m[2] : addDays(String(prop.created_at).slice(0, 10), -1), from = m ? m[1] : addDays(to, -29);
+  const rep = await socialReport('meta', { from, to });
+  const latest = (await S("SELECT MAX(date) AS d FROM social_daily WHERE platform = 'meta' AND customer_id = ?").get(prop.customer_id))?.d || to, chartTo = latest > to ? latest : to;
+  const view = x => ({ ...x, clicks: x.link_clicks ?? null, ctr: x.link_ctr ?? null, cpc: x.link_cpc ?? null, cvr: x.link_cvr ?? null });
+  const setId = String(prop.ad_group_id || (prop.target_level === 'adset' ? prop.target_id : '') || ''), cid = String(prop.campaign_id || '');
+  const camp = rep.campaigns.find(c => c.campaign_id === cid), sets = rep.items.filter(i => i.campaign_id === cid).map(i => ({ ...view(i), ad_group_id: i.id }));
+  const adGroup = sets.find(s => s.id === setId) || null;
+  const ads = rep.details.ads.filter(a => a.campaign_id === cid && (!adGroup || a.adset_name === adGroup.name)).map(a => ({ ...view(a), ad_group_id: adGroup?.id || null, ad_group_name: a.adset_name }));
+  const rows = await S("SELECT * FROM social_daily WHERE platform = 'meta' AND campaign_id = ? AND date BETWEEN ? AND ? ORDER BY date").all(cid, from, chartTo);
+  const daily = rs => [...groupBy(rs, r => r.date)].map(([date, x]) => ({ date, ...sumMetrics(x) }));
+  const acct = rep.accounts.find(a => a.id === prop.customer_id);
+  return { proposal: publicProposal(prop), period: { from, to, latest: chartTo }, account_totals: acct ? view(acct) : null, last_sync: rep.last_sync,
+    campaign: camp ? view(camp) : null, campaign_daily: daily(rows), coverage: await coverage('social_daily', from, to, "AND platform = 'meta' AND campaign_id = ?", [cid]),
+    keyword: null, keyword_daily: [], search_terms: [], campaign_keywords: [],
+    ad: prop.type === 'meta_pause_ad' ? ads.find(a => a.ad_id === String(prop.target_id)) || null : null, ad_daily: [],
+    ad_group: adGroup, ad_group_daily: adGroup ? daily(rows.filter(r => r.entity_id === setId)) : [], ad_group_ads: adGroup ? ads : [], campaign_ads: ads, campaign_ad_groups: sets };
+}
+
 async function proposalContext(id) {
   const prop = await findProposal(id);
   if (!prop) { const e = new Error('ไม่พบคำขอ'); e.status = 404; throw e; }
+  if (prop.platform === 'meta') return metaContext(prop);
   const cid = cleanId(prop.customer_id || '');
   // ช่วงที่ AI ใช้ (จาก evidence "ช่วงข้อมูล") ถ้าไม่มีใช้ 30 วันเต็มก่อนวันที่สร้างคำขอ
   const m = (prop.evidence || []).map(e => String(e.value).match(/(\d{4}-\d{2}-\d{2}) ถึง (\d{4}-\d{2}-\d{2})/)).find(Boolean);
@@ -810,8 +924,8 @@ async function result(p, b) {
   p.executed_at = nowIso(); p.updated_at = nowIso();
   history(p, st, 'n8n', b.error);
   await saveProposal(p);
-  if (st === 'applied') await postMessage({ from: 'bot', reply_to_message_id: p.chat_message_id, text: `✅ ปรับสำเร็จ ${p.code} · ${describe(p)}` });
-  else if (st === 'simulated') await postMessage({ from: 'bot', reply_to_message_id: p.chat_message_id, text: `🧪 จำลองสำเร็จ ${p.code} · ${describe(p)}\nไม่ได้แก้ Google Ads จริง (โหมดจำลอง: บัญชีมีสิทธิ์อ่านอย่างเดียว)${b.result?.current_value !== undefined ? '\nค่าจริงตอนนี้ตรงกับก่อนปรับ ถ้าเปิดโหมดจริงจะยิงคำสั่งที่บันทึกไว้' : ''}` });
+  if (st === 'applied') await postMessage({ from: 'bot', reply_to_message_id: p.chat_message_id, text: `✅ ปรับสำเร็จ ${p.code} · ${describe(p)}${b.result?.warning ? '\n⚠️ ' + b.result.warning : ''}` });
+  else if (st === 'simulated') await postMessage({ from: 'bot', reply_to_message_id: p.chat_message_id, text: `🧪 จำลองสำเร็จ ${p.code} · ${describe(p)}\nไม่ได้แก้ ${PLATFORM_TH[p.platform] || p.platform} จริง (${b.result?.validated ? 'ส่งให้ Meta ตรวจแล้ว คำสั่งผ่าน' : 'โหมดจำลอง'})${b.result?.current_value !== undefined ? '\nค่าจริงตอนนี้ตรงกับก่อนปรับ ถ้าเปิดโหมดจริงจะยิงคำสั่งที่บันทึกไว้' : ''}` });
   else await postMessage({ from: 'bot', reply_to_message_id: p.chat_message_id, mention_user_ids: p.decided_by ? [p.decided_by] : [], text: `${st === 'stale' ? '⚠️ ไม่ได้ยิง (ค่าเปลี่ยนไปแล้ว)' : '⚠️ ปรับไม่สำเร็จ'} ${p.code}\n${b.error || ''}` });
   return ok({ id: p.id, status: p.status });
 }
@@ -844,6 +958,10 @@ function describe(p) {
   const v = p.approved || p.proposed || {};
   switch (p.type) {
     case 'set_campaign_budget': return `งบ ${p.campaign_name || p.campaign_id}: ${fmtMoney(p.before?.amount)} → ${fmtMoney(v.amount)}/วัน`;
+    case 'meta_set_campaign_budget': return `งบแคมเปญ ${p.campaign_name || p.campaign_id}: ${fmtMoney(p.before?.amount)} → ${fmtMoney(v.amount)}/วัน`;
+    case 'meta_set_adset_budget': return `งบชุดโฆษณา ${p.target_name || p.target_id}: ${fmtMoney(p.before?.amount)} → ${fmtMoney(v.amount)}/วัน`;
+    case 'meta_pause_adset': return `หยุดชุดโฆษณา ${p.target_name || p.target_id}`;
+    case 'meta_pause_ad': return `หยุดโฆษณา "${p.target_name || p.target_id}"`;
     case 'set_keyword_bid': return `bid "${p.target_name || p.target_id}": ${fmtMoney(p.before?.cpc_bid)} → ${fmtMoney(v.cpc_bid)}`;
     case 'add_negative_keywords': return `เพิ่ม negative ${(v.keywords || []).length} คำ (${v.level || (p.ad_group_id ? 'ad_group' : 'campaign')}): ${(v.keywords || []).map(k => typeof k === 'string' ? k : k.text).slice(0, 5).join(', ')}`;
     case 'pause_keyword': return `หยุดคีย์เวิร์ด "${p.target_name || p.target_id}"`;
@@ -859,7 +977,7 @@ function describe(p) {
 // การ์ดจาก W3 2.1 มี plan / references / follow_up (ค่าอ้างอิงเติมจากข้อมูลจริงโดยโค้ด ไม่ใช่ AI)
 // "ค่าใช้จ่ายคีย์เวิร์ด 338.91 บาท ใน 30 วัน" · คำขอรุ่นก่อนเก็บ label แบบ "... 28 วัน" แปลงให้อ่านแบบเดียวกัน
 function refSentence(r) { if (r.sentence) return String(r.sentence).replace(/(-?[\d,]+(?:\.\d+)?) บาท/g, '฿$1'); const m = String(r.label).match(/^(.*) (\d+) วัน$/); const t = String(r.text).replace(/^(-?[\d,]+(?:\.\d+)?) บาท$/, '฿$1'); return m ? `${m[1]} ${t} ใน ${m[2]} วัน` : `${r.label} ${t}`; }
-function cardText(p) { return `🔔 คำแนะนำปรับ ${p.platform === 'google' ? 'Google Ads' : p.platform}\n${describe(p)}${p.plan ? '\nแผน: ' + p.plan : ''}\nเหตุผล: ${p.reason}${(p.references || []).length ? '\nอ้างอิง:\n' + p.references.map(r => '• ' + refSentence(r)).join('\n') : ''}${p.follow_up ? '\nติดตาม: ' + p.follow_up : ''}${p.simulated ? '\n🧪 จำลอง: ยังไม่ได้ให้ Google ตรวจคำสั่ง (บัญชีมีสิทธิ์อ่านอย่างเดียว)' : ''}`; }
+function cardText(p) { return `🔔 คำแนะนำปรับ ${PLATFORM_TH[p.platform] || p.platform}\n${describe(p)}${p.plan ? '\nแผน: ' + p.plan : ''}\nเหตุผล: ${p.reason}${(p.references || []).length ? '\nอ้างอิง:\n' + p.references.map(r => '• ' + refSentence(r)).join('\n') : ''}${p.follow_up ? '\nติดตาม: ' + p.follow_up : ''}${p.simulated ? `\n🧪 จำลอง: ยังไม่ได้ให้ ${PLATFORM_TH[p.platform] || p.platform} ตรวจคำสั่ง (บัญชีมีสิทธิ์อ่านอย่างเดียว)` : ''}`; }
 
 // ---------- webhook (Smartboss → n8n) ----------
 async function sendWebhook(event, data) {
@@ -952,7 +1070,7 @@ async function handleApi(req, url, rawBody) {
   if (M === 'POST' && p === '/heartbeat') return ok({ server_time: nowIso() });
   // ตรวจชนิดข้อมูลด้วย zod ก่อนเข้าแต่ละ endpoint (schemas.js) · /proposals ตรวจใน validateProposal
   if (M === 'POST') {
-    const name = p === '/accounts' ? 'accounts' : p === '/ingest/complete' ? 'ingestComplete' : p.startsWith('/ingest/') ? 'ingest'
+    const name = p === '/accounts' ? 'accounts' : p === '/ingest/ga4' ? 'ga4' : p === '/ingest/gtm' ? 'gtm' : p === '/ingest/ga4-line' ? 'ga4Line' : p === '/ingest/meta/details' ? 'metaDetails' : p === '/ingest/google-changes' ? 'googleChanges' : p === '/ingest/complete' ? 'ingestComplete' : p.startsWith('/ingest/') ? 'ingest'
       : p === '/summaries' ? 'summary' : p === '/analyses' ? 'analysis' : p === '/messages' ? 'message'
       : /^\/proposals\/[^/]+\/result$/.test(p) ? 'result' : /^\/proposals\/[^/]+\/measurement$/.test(p) ? 'measurement' : null;
     const bad = name && check(name, body);
@@ -969,13 +1087,26 @@ async function handleApi(req, url, rawBody) {
     }
   }
   if (M === 'POST' && p === '/ingest/complete') return ingestComplete(body);
+  if (M === 'POST' && p === '/ingest/meta/details') { const r = await meta.ingest(S, tx, body); if (r.error) return fail(400, r.error); if (body.coverage) kvSet('meta_coverage', { at: nowIso(), items: body.coverage }); return ok(r); }
+  // ประวัติการแก้ไข Google Ads · error = Google ไม่ยอมให้อ่าน (เก็บไว้บอกบนหน้าเว็บ ไม่ทำให้ sync ล้ม)
+  if (M === 'POST' && p === '/ingest/google-changes') {
+    if (body.error) { kvSet('google_changes_sync', { at: nowIso(), error: String(body.error).slice(0, 300) }); return ok({ rows_upserted: 0 }); }
+    const r = await gHistory.ingest(S, tx, body); if (r.error) return fail(400, r.error);
+    kvSet('google_changes_sync', { at: nowIso(), error: null, rows: r.rows_upserted }); return ok(r);
+  }
+  if (M === 'POST' && p === '/ingest/ga4-line') { const r = await ga4.ingestLine(S, tx, body); return r.error ? fail(400, r.error) : ok(r); }
+  if (M === 'POST' && p === '/ingest/gtm') { const r = await ga4.ingestTags(S, tx, body); return r.error ? fail(400, r.error) : ok(r); }
+  if (M === 'POST' && p === '/ingest/ga4') { const r = await ga4.ingest(S, tx, body); return r.error ? fail(400, r.error) : ok(r); }
   if (M === 'POST' && p.startsWith('/ingest/')) {
     const kind = p.slice('/ingest/'.length);
     if (INGEST[kind]) return ingest(kind, body);
     if (kind === 'meta') return ingest('meta/adsets', body);
     if (kind === 'tiktok') return ingest('tiktok/adgroups', body);
   }
-  if (M === 'GET' && p === '/report') return { status: 200, body: await buildReport(q) };
+  // platform=meta → รายงานของ Meta (W8 ใช้) · ไม่ระบุ = Google เหมือนเดิม
+  if (M === 'GET' && p === '/report') return { status: 200, body: q.platform === 'meta' ? { ok: true, ...await socialReport('meta', q) } : await buildReport(q) };
+  // ผลของ AI 2 ฝั่งในรอบนี้ + การ์ดที่รออนุมัติ + ยอดรวม (W9 ตัวแนะนำรวม)
+  if (M === 'GET' && p === '/weekly-review') return { status: 200, body: await weeklyReview({ S, buildReport, socialReport, expireOld, ga4 }, q) };
   if (M === 'GET' && p === '/compare') return { status: 200, body: await buildCompare(q) };
   if (M === 'GET' && p === '/search-terms') return { status: 200, body: await searchTerms(q) };
   if (M === 'GET' && p === '/settings') return ok({ ...settings() });
@@ -1086,7 +1217,7 @@ async function handleUi(req, url, rawBody) {
       connection: { ...conn, online: !!last && Date.now() - last < OFFLINE_MS },
       accounts: await listAccounts(),
       ingest_runs: (await S('SELECT * FROM ingest_runs ORDER BY received_at DESC LIMIT 20').all()).map(runRow),
-      counts, pending, by_status: byStatus,
+      counts, pending, by_status: byStatus, google_changes_at: kvGet('google_changes_sync', null)?.at || null,
       proposals: (await queryProposals({ limit: 100 })).list,
       summaries: (await S('SELECT * FROM summaries ORDER BY created_at DESC LIMIT 30').all()).map(r => ({ ...(pj(r.data) || {}), id: r.id, customer_id: r.customer_id, chat_message_id: r.chat_message_id, created_at: r.created_at })),
       summary_count: (await S('SELECT COUNT(*) AS n FROM summaries').get()).n,
@@ -1102,9 +1233,20 @@ async function handleUi(req, url, rawBody) {
   }
   if (M === 'GET' && p === '/report') return { status: 200, body: await buildReport(q) };
   // ยอดรวมรายวันแบบเบา (สำหรับกราฟแนวโน้ม) · กรองแคมเปญ/กลุ่มได้ · ไม่คำนวณคีย์เวิร์ด/คำค้น
+  if (M === 'GET' && p === '/google/changes') { const { from, to } = defaultPeriod(q); return ok(await gHistory.report(S, { from, to, campaign_id: String(q.campaign_id || ''), ad_group_id: String(q.ad_group_id || '') }, kvGet('google_changes_sync', null))); }
+  if (M === 'GET' && p === '/ga4') return ok({ ...await ga4.report(S, Math.min(90, Math.max(1, num(q.days) || 28))), tags: await ga4.tagReport(S) });
   if (M === 'GET' && p === '/daily') {
     const cid = cleanId(q.customer_id || ''), from = String(q.from || ''), to = String(q.to || '');
     if (!/^\d{4}-\d{2}-\d{2}$/.test(from) || !/^\d{4}-\d{2}-\d{2}$/.test(to)) return fail(400, 'ต้องส่ง from และ to เป็น YYYY-MM-DD');
+    // platform=meta|tiktok → อ่าน social_daily (ad_group_id = entity_id · ไม่มีงบรายวัน)
+    if (q.platform === 'meta' || q.platform === 'tiktok') {
+      const who = cid ? ' AND customer_id = ?' : '', args = cid ? [q.platform, cid] : [q.platform];
+      const rows = (await S('SELECT * FROM social_daily WHERE platform = ?' + who + ' AND date BETWEEN ? AND ? ORDER BY date').all(...args, from, to))
+        .filter(r => q.ad_group_id ? r.entity_id === String(q.ad_group_id) : !q.campaign_id || r.campaign_id === String(q.campaign_id));
+      const daily = [...groupBy(rows, r => r.date)].map(([date, rs]) => ({ date, ...sumMetrics(rs), daily_budget: null }));
+      const all = await S('SELECT MIN(date) AS first, MAX(date) AS last FROM social_daily WHERE platform = ?' + who).get(...args);
+      return ok({ from, to, daily, first: all?.first || null, last: all?.last || null });
+    }
     const rows = q.ad_group_id ? (await rowsIn('ad_group_daily', cid, from, to)).filter(r => r.ad_group_id === String(q.ad_group_id))
       : (await rowsIn('campaign_daily', cid, from, to)).filter(r => !q.campaign_id || r.campaign_id === String(q.campaign_id));
     // daily_budget = งบ/วันรวมของแคมเปญในขอบเขต (ระดับกลุ่มโฆษณาไม่มีงบ → null)
@@ -1178,9 +1320,9 @@ async function handleUi(req, url, rawBody) {
   }
   if (M === 'POST' && p === '/clear') {
     const what = body.what;
-    const sets = { ads: [...AD_TABLES, 'accounts', 'ingest_runs'], analyses: ['analyses'], proposals: ['proposals'], chat: ['messages'], summaries: ['summaries'], logs: ['api_log', 'webhooks'] };
+    const sets = { ads: [...AD_TABLES, ...meta.TABLES, ...gHistory.TABLES, 'accounts', 'ingest_runs'], ga4: ['ga4_daily', 'ga4_breakdown', 'ga4_line_clicks', 'gtm_tags'], analyses: ['analyses'], proposals: ['proposals'], chat: ['messages'], summaries: ['summaries'], logs: ['api_log', 'webhooks'] };
     const tables = what === 'all' ? Object.values(sets).flat() : sets[what];
-    if (!tables) return fail(400, 'what ต้องเป็น ads | analyses | proposals | chat | summaries | logs | all');
+    if (!tables) return fail(400, 'what ต้องเป็น ads | ga4 | analyses | proposals | chat | summaries | logs | all');
     await tx(async () => { for (const t of tables) await S(`DELETE FROM ${t}`).run(); });
     if (what === 'all') { kvSet('connection', { last_seen: null, last_heartbeat: null, heartbeat_body: null, ip: null }); kvSet('seq', {}); }
     return ok({ cleared: tables });
@@ -1194,6 +1336,12 @@ const clip = s => (s.length > 3000 ? s.slice(0, 3000) + `… (${s.length.toLocal
 const server = http.createServer(async (req, res) => {
   const url = new URL(req.url, 'http://localhost');
   const t0 = Date.now();
+  // header ความปลอดภัยทุกคำตอบ: ห้ามเว็บอื่นฝังหน้าเรา (กันหลอกให้กดอนุมัติ) · ห้ามเดาชนิดไฟล์ · ไม่ส่ง URL เราไปเว็บอื่น
+  // ใช้ same-origin ไม่ใช่ no-referrer: no-referrer ทำให้ POST จากหน้าเราเองส่ง Origin: null แล้วโดน uiBlocked
+  res.setHeader('x-content-type-options', 'nosniff');
+  res.setHeader('x-frame-options', 'DENY');
+  res.setHeader('content-security-policy', "frame-ancestors 'none'; base-uri 'none'; object-src 'none'");
+  res.setHeader('referrer-policy', 'same-origin');
   try {
     if (url.pathname === '/health') return send(res, 200, { ok: true });
     const isApi = url.pathname.startsWith(PREFIX + '/') || url.pathname === PREFIX;
