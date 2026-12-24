@@ -556,10 +556,12 @@ const PLAT = {
 const platTag = k => `<span class="plat p-${k}">${ic(PLAT[k].icon)} ${PLAT[k].short}</span>`;
 // สถานะของฝั่งหนึ่ง ดูจากวันที่ใช้เงินล่าสุด ไม่ดูสถานะแคมเปญ: แคมเปญที่ไม่มียอดมานานจะค้างสถานะเก่าไว้
 const stoppedAt = (lastSpend, synced) => lastSpend && synced && lastSpend < addDaysC(synced, -1) ? addDaysC(lastSpend, 1) : null;
-function platStatus(lastSpend, synced) {
+// yest = เมื่อวาน · จะบอกว่ากำลังแสดงได้ต้องเห็นเงินใน 2-3 วันนี้จริง · รอบดึงล่าสุดไม่ครบหรือข้อมูลเก่า = บอกไม่ได้ ห้ามเดาว่าเปิดอยู่
+function platStatus(lastSpend, synced, yest) {
   const off = stoppedAt(lastSpend, synced);
   if (off) return { k: 'stopped', tone: 'warn', text: `หยุดแสดงตั้งแต่ ${thDate(off)}` };
-  if (lastSpend) return { k: 'on', tone: 'good', text: 'กำลังแสดง' };
+  if (lastSpend && lastSpend >= addDaysC(yest, -2)) return { k: 'on', tone: 'good', text: 'กำลังแสดง' };
+  if (lastSpend) return { k: 'unknown', tone: 'warn', text: `ยังไม่รู้ว่าเปิดหรือหยุด · ใช้เงินล่าสุด ${thDate(lastSpend)}` };
   return synced ? { k: 'stopped', tone: 'warn', text: 'ไม่มีการใช้เงิน' } : { k: 'nodata', tone: 'none', text: 'ยังไม่มีข้อมูล' };
 }
 const lastSpendOf = daily => (daily || []).filter(d => d.cost > 0).at(-1)?.date || null;
@@ -588,7 +590,7 @@ async function renderOverview() {
 }
 function ovPlatform(key, r, d90, from, to) {
   const synced = syncedTo(key), lastSpend = lastSpendOf(d90.daily);
-  return { key, ...PLAT[key], r, t: r.totals, c: r.totals.change_pct || {}, synced, lastSpend, st: platStatus(lastSpend, synced), goal: Number(r.goal?.target_cpa) || 0,
+  return { key, ...PLAT[key], r, t: r.totals, c: r.totals.change_pct || {}, synced, lastSpend, st: platStatus(lastSpend, synced, to), goal: Number(r.goal?.target_cpa) || 0,
     days: fillZero(fillDays(r.daily, from, to), d90.first, synced) };
 }
 // แท่งเล็กรายวันของค่าใช้จ่าย (มีตัวเลขเต็มในหน้าของแต่ละฝั่ง)
@@ -611,14 +613,16 @@ function platCard(p) {
   </article>`;
 }
 function ovBanner(ps, hist) {
-  const has = ps.filter(p => p.st.k !== 'nodata'), off = has.filter(p => p.st.k !== 'on'), names = a => a.map(p => p.name).join(' และ ');
+  const has = ps.filter(p => p.st.k !== 'nodata'), off = has.filter(p => p.st.k === 'stopped'), unsure = has.filter(p => p.st.k === 'unknown'), names = a => a.map(p => p.name).join(' และ ');
   if (!has.length) return `<section class="panel story t-none"><h2>${dot('none')} ยังไม่มีข้อมูลโฆษณา</h2><p>กด <b>Daily 06:00</b> (Google) และ <b>Daily 07:30 (Meta)</b> ใน n8n เพื่อดึงข้อมูลครั้งแรก</p></section>`;
   const late = has.filter(p => p.synced && p.synced < period().to);
   const lateText = late.length ? ` <b>ข้อมูลยังไม่ถึงเมื่อวาน:</b> ${late.map(p => `${p.name} มีถึง ${esc(thDate(p.synced))}`).join(' · ')}` : '';
+  const unsureText = unsure.length ? `<b>${esc(names(unsure))}:</b> ดึงข้อมูลล่าสุดไม่ครบ จึงยังไม่รู้ว่าโฆษณาเปิดหรือหยุด ใช้เงินล่าสุด ${unsure.map(p => esc(thDate(p.lastSpend))).join(' และ ')} · ดูสาเหตุในแชท Ads Agent` : '';
+  if (!off.length && unsure.length) return `<section class="panel story t-warn"><h2>${dot('warn')} ยังไม่รู้ว่า ${esc(names(unsure))} เปิดหรือหยุดอยู่</h2><p>${unsureText}${lateText}</p></section>`;
   if (!off.length) return `<section class="panel story t-${late.length ? 'warn' : 'good'}"><h2>${dot(late.length ? 'warn' : 'good')} ${esc(names(has))} กำลังแสดงโฆษณาอยู่</h2><p>ตัวเลขด้านล่างเทียบกับ ${days} วันก่อนหน้า${lateText}</p></section>`;
   const last = off.filter(p => p.lastSpend).map(p => `${p.name} ${esc(thDate(p.lastSpend))}`).join(' · ');
   return `<section class="panel story t-warn"><h2>${dot('warn')} ${esc(names(off))} หยุดแสดงโฆษณาอยู่</h2>
-    <p>${last ? `วันสุดท้ายที่ใช้เงิน: <b>${last}</b> · วันหลังจากนั้นนับเป็น ฿0 ` : ''}ถ้าไม่ได้ตั้งใจหยุด ให้ตรวจสถานะแคมเปญในบัญชีโฆษณา${lateText}${off.some(p => p.key === 'google') ? pauseLine(hist).replace('<br>', '<br><b>Google:</b> ') : ''}</p></section>`;
+    <p>${last ? `วันสุดท้ายที่ใช้เงิน: <b>${last}</b> · วันหลังจากนั้นนับเป็น ฿0 ` : ''}ถ้าไม่ได้ตั้งใจหยุด ให้ตรวจสถานะแคมเปญในบัญชีโฆษณา${lateText}${off.some(p => p.key === 'google') ? pauseLine(hist).replace('<br>', '<br><b>Google:</b> ') : ''}${unsureText ? '<br>' + unsureText : ''}</p></section>`;
 }
 const ovTrendOpts = () => {
   const p = ovData.plats.find(x => x.key === ovPlat);
@@ -695,7 +699,8 @@ function period() {
 const periodText = (from, to) => `${days} วันล่าสุด (${thRange(from, to)}) นับถึงเมื่อวาน · ลูกศรเทียบกับ ${days} วันก่อนหน้า`;
 // ป้ายบอกว่าฝั่งนี้หยุดอยู่ (แสดงบนสุดของหน้า)
 function stopNote(r) {
-  const last = lastSpendOf(r.daily), off = r.scope === 'account' && stoppedAt(last, syncedTo(platform));
+  const last = lastSpendOf(r.daily), synced = syncedTo(platform), off = r.scope === 'account' && stoppedAt(last, synced);
+  if (r.scope === 'account' && platStatus(last, synced, period().to).k === 'unknown') return `<div class="note warn">${dot('warn')} <b>ยังไม่รู้ว่า ${PLAT[platform].name} เปิดหรือหยุดอยู่</b> · ดึงข้อมูลล่าสุดไม่ครบ ใช้เงินล่าสุด ${esc(thDate(last))} · ดูสาเหตุในแชท Ads Agent</div>`;
   return off ? `<div class="note warn">${dot('warn')} <b>${PLAT[platform].name} หยุดแสดงโฆษณาตั้งแต่ ${esc(thDate(off))}</b> · วันที่หยุดนับเป็น ฿0${platform === 'google' ? pauseLine(r.history) : ''}</div>` : '';
 }
 async function loadData() {
