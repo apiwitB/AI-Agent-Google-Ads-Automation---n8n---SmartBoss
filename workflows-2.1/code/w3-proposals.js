@@ -287,6 +287,7 @@ function checkProposals(input, proposals, reviews, cfg = {}) {
     if (reason.length < 10) return reject('ไม่มีเหตุผลภาษาไทย');
     const c = camp.get(String(p.campaign_id || ''));
     if (!c) return reject(`ไม่พบแคมเปญ ${p.campaign_id} ในข้อมูล`);
+    if (String(c.status || 'ENABLED') !== 'ENABLED') return reject('แคมเปญนี้ไม่ได้เปิดอยู่');
 
     const l7 = c.last_7d_avg_per_day || {};
     let card, target, k = null, terms = null, newTerms = null, g = null, ad = null, changePct = 0, nums = [...accountNums, c.cost, c.clicks, c.conversions, c.cpa, c.daily_budget, c.ctr_pct, c.budget_lost_is_pct, l7.cost, l7.conversions, l7.cpa];
@@ -304,7 +305,6 @@ function checkProposals(input, proposals, reviews, cfg = {}) {
       card = { campaign_id: c.campaign_id, campaign_name: c.name, before: { amount: before }, proposed: { amount: after },
         validate: { collection: 'campaignBudgets', operations: [{ update: { resourceName: (input.budget_resources || {})[c.campaign_id], amountMicros: String(Math.round(after * 1e6)) }, updateMask: 'amount_micros' }] } };
     } else if (p.type === 'pause_campaign') {
-      if (String(c.status || 'ENABLED') !== 'ENABLED') return reject('แคมเปญนี้ไม่ได้เปิดอยู่');
       if (enabledCampaigns < 2) return reject('เป็นแคมเปญเดียวที่เปิดอยู่ หยุดแล้วโฆษณาจะไม่ขึ้นเลย');
       target = 'campaign-status:' + c.campaign_id;
       card = { campaign_id: c.campaign_id, campaign_name: c.name, before: { status: 'ENABLED' }, proposed: { status: 'PAUSED' },

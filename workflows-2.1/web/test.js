@@ -219,6 +219,33 @@ const step = async (name, fn) => { await fn(); pass++; console.log('  ✓', name
     assert.equal((await call('POST', A + '/typing')).body.ok, true);
   });
   await step('แชทจากหน้าเว็บ → webhook bot.message', async () => { await call('POST', '/ui/chat', { user_id: 'u-002', text: 'สรุปยอดเมื่อวาน' }, null); const w = received.at(-1); assert.equal(w.event, 'bot.message'); assert.equal(w.body.data.text, 'สรุปยอดเมื่อวาน'); assert.equal(w.valid, true); });
+  await step('บอทตอบแชท: สรุปยอดเมื่อวาน = ตัวเลขจริง · วันที่ไม่มีข้อมูลบอกตรงๆ · คำอื่นบอกว่าถามอะไรได้', async () => {
+    const ask = async text => { const id = (await call('POST', '/ui/chat', { user_id: 'u-002', text }, null)).body.message.message_id; return (await call('GET', '/ui/state', null, null)).body.messages.find(m => m.from === 'bot' && m.reply_to_message_id === id)?.text || ''; };
+    const yesterday = await ask('สรุปยอดเมื่อวาน');
+    assert.match(yesterday, /Google Ads/); assert.match(yesterday, /฿1,955/); assert.match(yesterday, /320 คลิก/); assert.match(yesterday, /25 conversion/); assert.match(yesterday, /฿78\.2/); assert.match(yesterday, /Meta Ads: ใช้ไป ฿980\.5 .* 4 คนทักแชท/);
+    assert.match(await ask('สรุปยอดวันนี้'), /Google Ads: ยังไม่มีข้อมูล/);
+    assert.match(await ask('สรุปยอดเดือนนี้'), /ไม่เข้าใจ/);
+    assert.match(await ask('ยอด 7 วัน'), /ข้อมูลเริ่ม/);
+    assert.match(await ask('หยุดแคมเปญ Pattaya'), /ยังสั่ง.*ทางแชทไม่ได้/);
+  });
+  await step('บอทตอบแชท: ไม่เข้าใจช่วงเวลา/คำสั่ง = บอกตรงๆ ไม่ตอบยอดเมื่อวานแทน · แยก ฿0 กับยังไม่ได้ดึง', async () => {
+    const { chatReply } = require('./chat-reply.js');
+    const addDays = (d, n) => new Date(Date.parse(d) + n * 864e5).toISOString().slice(0, 10);
+    const none = { daily: [], totals: {} }, two = { daily: [{ date: '2026-12-17' }, { date: '2026-12-18' }], totals: { cost: 200, clicks: 10, conversions: 2, cpa: 100 } };
+    const ask = (text, { rep = none, span = { first: '2026-11-18', synced: '2026-12-23', lastSpend: '2026-12-18' } } = {}) => { const seen = []; return chatReply(text, { today: '2026-12-24', addDays, buildReport: async q => { seen.push(q); return rep; }, socialReport: async (_, q) => { seen.push(q); return rep; }, spanOf: async () => span }).then(r => ({ ...r, seen })); };
+    for (const t of ['สรุปยอดเดือนนี้', 'สรุปยอดสัปดาห์นี้', 'สรุปยอดวันที่ 15 ธ.ค.', 'สรุปยอดแคมเปญพัทยา', 'สรุปยอดเมื่อวานกับวันนี้', 'สรุปยอด 2 วันที่แล้ว', 'สรุปยอด 0 วัน', 'สรุปยอด 365 วัน'])
+      { const r = await ask(t); assert.equal(r.summary, false, t); assert.equal(r.seen.length, 0, t); }
+    for (const t of ['เพิ่มงบแคมเปญ Y 20% เพราะยอดดี', 'หยุดแคมเปญ X แล้วสรุปให้ด้วย']) { const r = await ask(t); assert.equal(r.summary, false, t); assert.match(r.text, /ทางแชทไม่ได้/, t); }
+    for (const [t, from, to] of [['สรุปยอดเมื่อวาน', '2026-12-23', '2026-12-23'], ['ขอยอดเมื่อวานหน่อยครับ', '2026-12-23', '2026-12-23'], ['เมื่อวานใช้เงินไปเท่าไหร่', '2026-12-23', '2026-12-23'], ['สรุปยอดเมื่อวานซืน', '2026-12-22', '2026-12-22'], ['สรุปยอดโฆษณา 7 วันที่ผ่านมา', '2026-12-17', '2026-12-23'], ['สรุปยอด', '2026-12-23', '2026-12-23']])
+      { const r = await ask(t); assert.equal(r.summary, true, t); assert.deepEqual([r.seen[0].from, r.seen[0].to], [from, to], t); }
+    const meta = (await ask('สรุปยอด Meta เมื่อวาน')).text; assert.match(meta, /Meta Ads/); assert.doesNotMatch(meta, /Google Ads/);
+    assert.match((await ask('สรุปยอดเมื่อวาน')).text, /Google Ads: ฿0 ไม่มีการใช้เงิน · ใช้เงินล่าสุด 18 ธ\.ค\./);
+    const late = (await ask('สรุปยอดเมื่อวาน', { span: { first: '2026-11-18', synced: '2026-12-22', lastSpend: '2026-12-18' } })).text;
+    assert.match(late, /ยังไม่มีข้อมูล.*22 ธ\.ค\./); assert.doesNotMatch(late, /฿0/);
+    assert.match((await ask('สรุปยอดเมื่อวาน', { span: { first: null, synced: null, lastSpend: null } })).text, /ยังไม่มีข้อมูล/);
+    const full = (await ask('สรุปยอด 7 วัน', { rep: two })).text; assert.match(full, /ใช้ไป ฿200/); assert.doesNotMatch(full, /ข้อมูลถึง|ข้อมูลเริ่ม/); assert.match(full, /ใช้เงิน 2 จาก 7 วัน/);
+    assert.match((await ask('สรุปยอด 7 วัน', { rep: two, span: { first: '2026-11-18', synced: '2026-12-20', lastSpend: '2026-12-18' } })).text, /ข้อมูลถึง 20 ธ\.ค\./);
+  });
   await step('หน้าเว็บ: header ความปลอดภัย + ไอคอนแท็บ', async () => {
     for (const p of ['/', '/app.js', '/ui/state', '/health']) {
       const h = (await fetch(base + p)).headers;
@@ -338,6 +365,33 @@ const step = async (name, fn) => { await fn(); pass++; console.log('  ✓', name
     assert.ok((await span('2025-03-11', '2025-03-12')).change_pct, 'ข้อมูลครบช่วง เทียบได้');
     const short = await span('2025-03-12', '2025-03-14'); assert.equal(short.last_data, '2025-03-12'); assert.equal(short.change_pct, null);
     assert.equal((await call('GET', '/api/agent/ads/weekly-review', null, null)).status, 401);
+  });
+
+  await step('อนุมัติแล้วไม่ค้างถาวร: ส่ง n8n ซ้ำตามรอบ · เกิน 24 ชม. หมดอายุ · จองแล้วเงียบ 30 นาที = ไม่สำเร็จ (ผลที่มาช้ายังรับ)', async () => {
+    const { resendApproved } = require('./server.js'), sql = (q, a) => pool.query(q, a);
+    const make = async id => { const r = await call('POST', A + '/proposals', { customer_id: '1234567890', type: 'set_campaign_budget', campaign_id: id, campaign_name: 'C' + id, before: { amount: 100 }, proposed: { amount: 110 }, reason: 'x' }); assert.equal(r.status, 200, JSON.stringify(r.body)); return r.body.id; };
+    const age = async (id, min) => { const t = new Date(Date.now() - min * 6e4).toISOString(); await sql("UPDATE proposals SET updated_at = $2, data = (data::jsonb || jsonb_build_object('decided_at', $2::text, 'claimed_at', $2::text))::text WHERE id = $1", [id, t]); };
+    const get = async id => (await call('GET', `${A}/proposals/${id}`)).body.proposal, chat = async () => (await call('GET', '/ui/state', null, null)).body.messages;
+    const sent = id => received.filter(w => w.event === 'proposal.approved' && w.body.data.id === id).length;
+    // n8n ล่มตอนกดอนุมัติ → บอกในแชท แล้วส่งซ้ำเอง
+    const good = process.env.N8N_WEBHOOK_URL, a = await make('7001');
+    await call('POST', '/ui/config', { webhook_url: 'http://127.0.0.1:1/x' }, null);
+    await call('POST', `/ui/proposals/${a}/approve`, { user_id: 'u-001' }, null);
+    assert.match((await chat()).at(-1).text, /ส่งซ้ำให้เอง/); assert.equal((await get(a)).status, 'approved');
+    await call('POST', '/ui/config', { webhook_url: good }, null);
+    await resendApproved(); assert.equal(sent(a), 0, 'ยังไม่ถึงเวลา');
+    await age(a, 6); await resendApproved(); assert.equal(sent(a), 1); await resendApproved(); assert.equal(sent(a), 1, 'ไม่ส่งรัว');
+    await age(a, 31); await resendApproved(); assert.equal(sent(a), 2);
+    // เกินเวลา = หมดอายุ จองไม่ได้ ไม่ส่งซ้ำ และสร้างคำขอแบบเดิมได้อีก
+    await age(a, 25 * 60); await resendApproved(); assert.equal(sent(a), 2);
+    assert.equal((await call('POST', `${A}/proposals/${a}/claim`)).status, 409); assert.equal((await get(a)).status, 'expired'); assert.match((await chat()).at(-1).text, /หมดอายุ/);
+    const b = await make('7001');
+    await call('POST', `/ui/proposals/${b}/approve`, { user_id: 'u-001' }, null); assert.equal((await call('POST', `${A}/proposals/${b}/claim`)).status, 200);
+    await age(b, 29); assert.equal((await get(b)).status, 'executing');
+    await age(b, 31); const s = await get(b); assert.equal(s.status, 'failed'); assert.match(s.error, /ไม่รู้ว่า.*แล้วหรือยัง/);
+    assert.equal((await chat()).filter(m => /ไม่รู้ว่า/.test(m.text)).length, 1, 'แจ้งครั้งเดียว');
+    assert.equal((await call('POST', `${A}/proposals/${b}/result`, { status: 'applied', result: {} })).body.status, 'applied');
+    assert.equal((await call('POST', `${A}/proposals/${b}/result`, { status: 'failed', result: {} })).status, 409);
   });
 
   console.log(`\nผ่าน ${pass} ข้อ`);
