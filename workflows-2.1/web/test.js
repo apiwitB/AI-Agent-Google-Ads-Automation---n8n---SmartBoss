@@ -228,6 +228,14 @@ const step = async (name, fn) => { await fn(); pass++; console.log('  ✓', name
     const icon = await fetch(base + '/favicon.svg'); assert.equal(icon.status, 200); assert.equal(icon.headers.get('content-type'), 'image/svg+xml');
     assert.ok((await (await fetch(base + '/')).text()).includes('href="/favicon.svg"'));
   });
+  await step('หน้าเว็บ: ดึงไม่ครบ/ข้อมูลเก่า = บอกว่ายังไม่รู้ ไม่เดาว่ากำลังแสดง', async () => {
+    const js = await (await fetch(base + '/app.js')).text(), pick = re => js.match(re)[0];
+    const st = new Function([/^const addDaysC = .*$/m, /^const thDate = .*$/m, /^const stoppedAt = .*$/m, /^function platStatus[\s\S]*?^}/m].map(pick).join('\n') + '\nreturn platStatus;')();
+    const k = (last, synced) => st(last, synced, '2026-12-22').k;
+    assert.equal(k('2026-12-18', null), 'unknown', 'ไม่เคยดึงสำเร็จ แต่มียอดเก่า'); assert.equal(k('2026-12-10', '2026-12-10'), 'unknown', 'ดึงสำเร็จครั้งสุดท้ายนานแล้ว');
+    assert.equal(k('2026-12-18', '2026-12-22'), 'stopped'); assert.equal(k('2026-12-22', '2026-12-22'), 'on'); assert.equal(k('2026-12-21', '2026-12-21'), 'on'); assert.equal(k('2026-12-22', null), 'on');
+    assert.equal(k(null, null), 'nodata'); assert.equal(k(null, '2026-12-22'), 'stopped');
+  });
   await step('หน้าเว็บโหลดได้', async () => { const r = await fetch(base + '/'); assert.equal(r.status, 200); assert.ok((await r.text()).includes('Smartboss Ads')); });
   await step('ingest ซ้ำ = upsert ทับ ไม่เพิ่มแถว', async () => {
     await call('POST', A + '/ingest/campaigns', { customer_id: '1234567890', rows: [{ campaign_id: '2214', name: 'Pattaya', date: y, impressions: 4000, clicks: 300, cost_micros: 1500000000, conversions: 25 }] });
