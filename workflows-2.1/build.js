@@ -471,8 +471,28 @@ return [{ json: { platform: 'google', customer_id: cid, period_from: p.from, per
 {
   const W = workflow('wf21-w4', 'Smartboss Ads 2.1 - W4 Execute');
   const Y = 300;
-  W.node('Smartboss Webhook', 'n8n-nodes-base.webhook', 2.1, [0, Y], { httpMethod: 'POST', path: WEBHOOK_PATH, options: { rawBody: true } }, { webhookId: W.id('webhook') });
-  W.node('Verify Signature', 'n8n-nodes-base.code', 2, [220, Y], fromV7('Verify Signature'), { notes: 'HMAC-SHA256 บน "<timestamp>.<raw body>" ด้วย $env.SMARTBOSS_WEBHOOK_SECRET · เก่าเกิน 5 นาทีไม่รับ' });
+  W.node('Smartboss Webhook', 'n8n-nodes-base.webhook', 2.1, [-680, Y], { httpMethod: 'POST', path: WEBHOOK_PATH, options: { rawBody: true } }, { webhookId: W.id('webhook') });
+  // ตรวจลายเซ็นโดยไม่ใช้ require('crypto') หรือ $env: n8n บางเครื่องปิดทั้งสองอย่าง · secret อยู่ใน credential ของ node Crypto
+  W.node('Read Signed Message', 'n8n-nodes-base.code', 2, [-460, Y], { jsCode: `// ลายเซ็นคิดจาก "<timestamp>.<body ตามที่ส่งมาจริง>"
+const item = $input.first();
+const h = item.json.headers || {};
+const raw = item.binary && item.binary.data
+  ? (await this.helpers.getBinaryDataBuffer(0, 'data')).toString('utf8')
+  : JSON.stringify(item.json.body);
+const timestamp = String(h['x-smartboss-timestamp'] || '');
+return [{ json: { raw, timestamp, signature: String(h['x-smartboss-signature'] || ''), signed_text: timestamp + '.' + raw } }];` });
+  W.node('Compute Signature', 'n8n-nodes-base.crypto', 2, [-240, Y], { action: 'hmac', binaryData: false, type: 'SHA256', value: '={{ $json.signed_text }}', dataPropertyName: 'expected', encoding: 'hex' },
+    { credentials: { crypto: { name: 'Smartboss Webhook Secret' } }, notes: 'Hmac Secret ต้องเป็นค่าเดียวกับ SMARTBOSS_WEBHOOK_SECRET ของเว็บ · ไม่ใส่ = node นี้หยุด ไม่ทำต่อ' });
+  W.node('Verify Signature', 'n8n-nodes-base.code', 2, [220, Y], { jsCode: `const m = $input.first().json;
+const got = String(m.signature || ''), want = 'sha256=' + String(m.expected || '');
+if (!/^sha256=[0-9a-f]{64}$/.test(want)) throw new Error('คำนวณลายเซ็นไม่ได้ ให้เช็ก credential ของ Compute Signature');
+// เทียบครบทุกตัวอักษรเสมอ ไม่หยุดกลางทาง (กันการเดาลายเซ็นจากเวลาที่ใช้)
+let diff = got.length ^ want.length;
+for (let i = 0; i < want.length; i++) diff |= (got.charCodeAt(i) || 0) ^ want.charCodeAt(i);
+if (diff !== 0) throw new Error('ลายเซ็น webhook ไม่ถูกต้อง ให้เช็กว่า Hmac Secret ตรงกับ SMARTBOSS_WEBHOOK_SECRET ของเว็บ');
+if (!(Math.abs(Date.now() / 1000 - Number(m.timestamp || NaN)) <= 300)) throw new Error('webhook เก่าเกิน 5 นาที');
+const body = JSON.parse(m.raw);
+return [{ json: { event: body.event, org_id: body.org_id, data: body.data || {} } }];` }, { notes: 'เทียบลายเซ็นที่คำนวณได้กับที่ส่งมา · เก่าเกิน 5 นาทีไม่รับ' });
   W.node('Workflow Config', 'n8n-nodes-base.set', 3.4, [440, Y], config([
     ['smartboss_base_url', BASE_URL, 'string'],
     ['login_customer_id', '', 'string'],
@@ -622,7 +642,7 @@ else if (c.dry_run) { ok = false; error = '`]]);
   W.sb('Report Result', [3300, Y], 'POST', 'proposals/{{ $json.proposal_id }}/result',
     "={{ JSON.stringify({ status: $json.status, error: $json.status === 'applied' ? null : $json.error, result: { resource_names: $json.resource_names, before: $json.before_value || $json.before_amount, after: $json.after_value || $json.after_amount, request: $('Check Current Value').item.json.mutate ?? null, dry_run: $('Check Current Value').item.json.dry_run } }) }}",
     { retryOnFail: true, maxTries: 3, waitBetweenTries: 2000 });
-  W.chain('Smartboss Webhook', 'Verify Signature', 'Workflow Config', 'Approved Event?');
+  W.chain('Smartboss Webhook', 'Read Signed Message', 'Compute Signature', 'Verify Signature', 'Workflow Config', 'Approved Event?');
   W.link('Approved Event?', 'Kill Switch Off?', 0); W.link('Approved Event?', 'Other Event', 1);
   W.link('Kill Switch Off?', 'Claim Proposal', 0); W.link('Kill Switch Off?', 'Post Kill Switch Notice', 1);
   W.link('Claim Proposal', 'Google Proposal?', 0); W.link('Claim Proposal', 'Claim Refused', 1);
@@ -643,7 +663,7 @@ else if (c.dry_run) { ok = false; error = '`]]);
 - **google_write_mode** = \`simulate\` (ค่าเริ่มต้น ตอนนี้สิทธิ์อ่านอย่างเดียว) ไม่ยิง Mutate เลย · \`google\` = ใช้ execute_mode
 - **execute_mode** = \`validate_only\` (ค่าเริ่มต้น: Google แค่ตรวจ ไม่แก้จริง) · \`live\` = แก้จริง เฉพาะบัญชีใน **allowed_customer_ids** (คั่นด้วย ,) · ช่วงเดโมใช้ test account เท่านั้น
 - **kill_switch** = true → ไม่ claim ไม่แตะ Google Ads (อย่าใช้ปิด node แทน)
-- n8n ต้องตั้ง \`SMARTBOSS_WEBHOOK_SECRET\` และ \`NODE_FUNCTION_ALLOW_BUILTIN=crypto\``);
+- **Compute Signature** ต้องเลือก credential ชนิด **Crypto** ที่ช่อง Hmac Secret เป็นค่าเดียวกับ \`SMARTBOSS_WEBHOOK_SECRET\` ของเว็บ`);
   W.sticky('Note Simulate W4', [2380, -820], 720, 300, 2, `## 🧪 โหมดจำลอง (google_write_mode)
 ตอนนี้ service account มี**สิทธิ์อ่านอย่างเดียว** เขียน Google Ads ไม่ได้ (แม้ validateOnly จะได้ 403 ACTION_NOT_PERMITTED)
 - \`simulate\` (ค่าเริ่มต้น) = ข้าม node ที่เขียน Google ทั้งหมด ผลติดป้าย 🧪 ในเว็บ/แชท
@@ -1172,9 +1192,19 @@ return [{ json: { ...r.summary, dropped: r.dropped } }];` });
   built.w9 = W.done('w9-advisor.json');
 }
 
+// เว็บแผนฟรีหลับเมื่อไม่มีคนใช้ 15 นาที แล้วตอบ 502/503 ระหว่างตื่น · ปลุกให้ตื่นก่อนเริ่มงาน ไม่งั้นงานตั้งเวลาล้มทุกรอบ
+const WAKE = { jsCode: `const url = ${CFG}.smartboss_base_url + '/health', stop = Date.now() + 150000;
+while (true) {
+  try { const r = await this.helpers.httpRequest({ method: 'GET', url, json: true, timeout: 60000 }); if (r && r.ok) break; } catch (e) {}
+  // ปลุกไม่ขึ้นก็ปล่อยให้งานทำต่อ จะได้เห็น error จริงที่ node ที่ส่งข้อมูล
+  if (Date.now() > stop) break;
+  await new Promise(done => setTimeout(done, 5000));
+}
+return $input.all();` };
+
 // =====================================================================
 // ไฟล์หลัก — ทุกงานในไฟล์เดียว (import ครั้งเดียว) · W5 ต้องแยกเพราะเป็น Error Workflow
-// ทุก trigger → Workflow Config (จุดตั้งค่าจุดเดียว) → Route Job (ดูว่า trigger ไหนทำงาน) → แถวของงานนั้น
+// ทุก trigger → Workflow Config (จุดตั้งค่าจุดเดียว) → Wake Web (ปลุกเว็บ) → Route Job (ดูว่า trigger ไหนทำงาน) → แถวของงานนั้น
 // ชื่อ node ที่ซ้ำกันเติมชื่อโซน แล้วแก้ $('ชื่อ') ให้ตาม
 // =====================================================================
 const ZONES = [['w1', 'Sync', 'Google Sync'], ['w3', 'AI', 'Google AI'], ['w7', 'Meta Sync', 'Meta Sync'], ['w8', 'Meta', 'Meta AI'], ['w6', 'GA4', 'GA4'], ['w4', 'Execute', 'Approval'], ['w9', 'Advisor', 'Advisor']];
@@ -1221,7 +1251,8 @@ const renameMaps = {};
     const minY = Math.min(...row.map(top)), maxY = Math.max(...row.map(bottom));
     for (const n of row) nodes.push({ ...fixRefs(n, map), id: uid(k + ':' + n.name), name: to(n.name), position: [n.position[0], n.position[1] + y0 - minY] });
     const lane = wf.nodes.filter(n => before.has(n.name));
-    for (const n of lane.filter(isTrigger)) hub.push([n, ...nextOf(n.name).filter(t => t !== CONFIG).map(t => lane.find(x => x.name === t))].map(x => ({ ...fixRefs(x, map), id: uid(k + ':' + x.name), name: to(x.name), text: wf.nodes.find(s => s.name === 'Note: ' + x.name).parameters.content })));
+    const laneOf = n => [n, ...nextOf(n.name).filter(t => t !== CONFIG).flatMap(t => laneOf(lane.find(x => x.name === t)))];
+    for (const n of lane.filter(isTrigger)) hub.push(laneOf(n).map(x => ({ ...fixRefs(x, map), id: uid(k + ':' + x.name), name: to(x.name), text: wf.nodes.find(s => s.name === 'Note: ' + x.name).parameters.content })));
     for (const [from, c] of Object.entries(wf.connections)) {
       if (from === CONFIG) continue;
       connections[to(from)] = Object.fromEntries(Object.entries(c).map(([t, outs]) => [t, outs.map(o => o.map(x => ({ ...x, node: to(x.node) })))]));
@@ -1231,14 +1262,17 @@ const renameMaps = {};
   // ---------- ซ้ายมือ: trigger ทั้งหมด → Config → Route ----------
   const STEP = 260, hubTop = Math.round(y0 / 2 - hub.length * STEP / 2), mid = hubTop + Math.round((hub.length - 1) * STEP / 2);
   const note = (n, content, color) => nodes.push({ id: uid('note:' + n.name), name: 'Note: ' + n.name, type: 'n8n-nodes-base.stickyNote', typeVersion: 1, position: [n.position[0] - 10, n.position[1] + 130], parameters: { content, width: 210, height: 100, color } });
-  hub.forEach((line, i) => line.forEach(({ text, ...n }, j) => { const x = { ...n, position: [-1840 + j * 240, hubTop + i * STEP] }; nodes.push(x); note(x, text, 5); }));
+  hub.forEach((line, i) => line.forEach(({ text, ...n }, j) => { const x = { ...n, position: [-1840 + (j - Math.max(0, line.length - 2)) * 240, hubTop + i * STEP] }; nodes.push(x); note(x, text, 5); }));
   const FIRST = ['smartboss_base_url', 'customer_id', 'login_customer_id', 'meta_ad_account_ids', 'ga4_property_id', 'gtm_container_id', 'google_write_mode', 'meta_write_mode', 'meta_allowed_account_ids', 'kill_switch', 'enable_sync', 'enable_ai', 'enable_meta', 'enable_meta_ai', 'enable_ga4', 'enable_advisor'];
   for (const f of FIRST) if (!settings.has(f)) throw new Error('ไม่มีค่า ' + f);
   const cfg = { id: uid(CONFIG), name: CONFIG, type: 'n8n-nodes-base.set', typeVersion: 3.4, position: [-1240, mid], parameters: config([...new Set([...FIRST, ...settings.keys()])].map(k => { const a = settings.get(k); return [k, a.value, a.type]; }).concat([['started_by', '={{ $prevNode.name }}', 'string']])) };
-  const route = { id: uid('Route Job'), name: 'Route Job', type: 'n8n-nodes-base.switch', typeVersion: 3.2, position: [-960, mid], parameters: { mode: 'rules', rules: { values: routes.map((r, i) => ({ ...IF('rt' + i, `={{ ${JSON.stringify(r.from).replace(/"/g, "'")}.includes($json.started_by) }}`), options: undefined, renameOutput: true, outputKey: r.label })) }, options: {} } };
-  nodes.push(cfg, route);
+  const route = { id: uid('Route Job'), name: 'Route Job', type: 'n8n-nodes-base.switch', typeVersion: 3.2, position: [-720, mid], parameters: { mode: 'rules', rules: { values: routes.map((r, i) => ({ ...IF('rt' + i, `={{ ${JSON.stringify(r.from).replace(/"/g, "'")}.includes($json.started_by) }}`), options: undefined, renameOutput: true, outputKey: r.label })) }, options: {} } };
+  const wake = { id: uid('Wake Web'), name: 'Wake Web', type: 'n8n-nodes-base.code', typeVersion: 2, position: [-980, mid], parameters: WAKE };
+  nodes.push(cfg, wake, route);
+  note(wake, NODE_NOTES['Wake Web'], 4);
   note(cfg, '⚙️ ตั้งค่าทุกอย่างที่นี่ที่เดียว ใช้ร่วมกันทุกงาน', 4); note(route, '🔀 ดูว่าใครเรียก แล้วส่งไปแถวของงานนั้น', 4);
-  connections[CONFIG] = { main: [[{ node: 'Route Job', type: 'main', index: 0 }]] };
+  connections[CONFIG] = { main: [[{ node: 'Wake Web', type: 'main', index: 0 }]] };
+  connections['Wake Web'] = { main: [[{ node: 'Route Job', type: 'main', index: 0 }]] };
   connections['Route Job'] = { main: routes.map(r => [{ node: r.start, type: 'main', index: 0 }]) };
   nodes.push({ id: uid('Note All'), name: 'Note All In One', type: 'n8n-nodes-base.stickyNote', typeVersion: 1, position: [-1900, hubTop - 700],
     parameters: { color: 4, width: 1160, height: 640, content: `## 📦 Smartboss Ads 2.1 · ไฟล์หลัก (Google + Meta + GA4)
@@ -1254,7 +1288,8 @@ const renameMaps = {};
 **7 แถวจากบนลงล่าง:** Google ดึงข้อมูล → Google AI → Meta ดึงข้อมูล → Meta AI → GA4 → กดอนุมัติ → AI แนะนำรวม
 - **google_write_mode** = simulate ยังไม่แก้โฆษณาจริง · จุดเดียวที่แก้ Google ได้คือ **Mutate Google Ads** ไม่มีเส้นจาก AI
 - **meta_write_mode** = simulate เช่นกัน · จุดเดียวที่แก้ Meta ได้คือ **Write Meta Ads** ต้องใส่บัญชีใน meta_allowed_account_ids ก่อน
-- n8n ต้องตั้ง SMARTBOSS_WEBHOOK_SECRET และ NODE_FUNCTION_ALLOW_BUILTIN=crypto
+- **Settings ของ workflow → Timezone ต้องเป็น Asia/Bangkok** (วาง/import ลง workflow เดิมแล้วค่านี้ไม่ตามมา งานจะรันผิดเวลา)
+- **Compute Signature** ต้องเลือก credential ชนิด **Crypto** (Hmac Secret = SMARTBOSS_WEBHOOK_SECRET ของเว็บ)
 - ไม่เก็บ log ของรอบที่สำเร็จ เพราะคำตอบของ Meta อาจมี token ติดมา (ผลทุกคำขอดูได้ในหน้าเว็บ)
 - **W5 Error import แยก** แล้วตั้งเป็น Error Workflow ใน Settings ของไฟล์นี้
 - สร้างด้วย build.js ถ้าแก้ใน n8n ต้องกลับมาแก้ที่ build.js ด้วย` } });
@@ -1274,19 +1309,20 @@ const SYNC_NODE_NAMES = built.w1.nodes.filter(n => !n.type.includes('stickyNote'
   const Y = 300;
   W.node('Error Trigger', 'n8n-nodes-base.errorTrigger', 1, [0, Y], {});
   W.node('Workflow Config', 'n8n-nodes-base.set', 3.4, [220, Y], config([['smartboss_base_url', BASE_URL, 'string']]));
-  W.node('Format Error', 'n8n-nodes-base.code', 2, [440, Y], { jsCode: `const e = $('Error Trigger').first().json;
+  W.node('Wake Web', 'n8n-nodes-base.code', 2, [440, Y], WAKE);
+  W.node('Format Error', 'n8n-nodes-base.code', 2, [660, Y], { jsCode: `const e = $('Error Trigger').first().json;
 const wf = e.workflow?.name || 'workflow';
 const node = e.execution?.lastNodeExecuted || e.trigger?.error?.node?.name || '-';
 const message = String(e.execution?.error?.message || e.trigger?.error?.message || 'ไม่ทราบสาเหตุ').slice(0, 500);
 // sync ล้ม = workflow ชื่อ W1 Sync หรือ node ที่ล้มเป็นของงาน Sync (ไฟล์รวม)
 const SYNC_NODES = new Set(${JSON.stringify(SYNC_NODE_NAMES)});
 return [{ json: { workflow: wf, node, message, is_sync: /W1 Sync/.test(wf) || SYNC_NODES.has(node), text: \`⚠️ \${wf} ล้มเหลวที่ node "\${node}"\\n\${message}\${e.execution?.id ? '\\nexecution ' + e.execution.id : ''}\` } }];` });
-  W.node('Sync Workflow?', 'n8n-nodes-base.if', 2.2, [660, Y], IF('sy', '={{ $json.is_sync }}'));
-  W.sb('Mark Sync Failed', [880, Y - 120], 'POST', 'ingest/complete', "={{ JSON.stringify({ platform: 'google', status: 'failed', error: $json.node + ': ' + $json.message }) }}");
-  W.sb('Post Error In Chat', [880, Y + 120], 'POST', 'messages', '={{ JSON.stringify({ text: $json.text }) }}');
-  W.chain('Error Trigger', 'Workflow Config', 'Format Error', 'Sync Workflow?');
+  W.node('Sync Workflow?', 'n8n-nodes-base.if', 2.2, [880, Y], IF('sy', '={{ $json.is_sync }}'));
+  W.sb('Mark Sync Failed', [1100, Y - 120], 'POST', 'ingest/complete', "={{ JSON.stringify({ platform: 'google', status: 'failed', error: $json.node + ': ' + $json.message }) }}");
+  W.sb('Post Error In Chat', [1100, Y + 120], 'POST', 'messages', '={{ JSON.stringify({ text: $json.text }) }}');
+  W.chain('Error Trigger', 'Workflow Config', 'Wake Web', 'Format Error', 'Sync Workflow?');
   W.link('Sync Workflow?', 'Mark Sync Failed', 0); W.link('Sync Workflow?', 'Post Error In Chat', 1);
-  W.sticky('Note Error', [-40, -60], 1120, 280, 2, `## 🟧 W5 Error: แจ้งเมื่อ W1 / W3 / W4 ล้มเหลว
+  W.sticky('Note Error', [-40, -60], 1340, 280, 2, `## 🟧 W5 Error: แจ้งเมื่อ W1 / W3 / W4 ล้มเหลว
 ตั้ง workflow นี้เป็น **Error Workflow** ใน Settings ของไฟล์หลัก (All in one)
 - W1 Sync ล้ม → \`/ingest/complete\` status failed (เว็บบันทึกรอบที่ล้มและโพสต์ ⚠️ เข้าแชทเอง)
 - อื่นๆ → โพสต์ข้อความเข้าแชท (ชื่อ workflow, node, สาเหตุ)`);

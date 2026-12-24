@@ -167,7 +167,7 @@ Google Ads ──(อ่านทุกวัน 06:00)──► W1 Sync ──�
 |---|---|
 | คนเปิดหน้าเว็บ | รหัส `UI_PASSWORD` (ผู้ใช้ admin) |
 | n8n → เว็บ | Header `Authorization: Bearer <SMARTBOSS_API_TOKEN>` |
-| เว็บ → n8n (ปุ่มอนุมัติ) | ลายเซ็น HMAC ด้วย `SMARTBOSS_WEBHOOK_SECRET` (ตั้งใน env ของทั้งสองฝั่ง ไม่ใช่ใน credential) |
+| เว็บ → n8n (ปุ่มอนุมัติ) | ลายเซ็น HMAC ด้วย `SMARTBOSS_WEBHOOK_SECRET` (เว็บตั้งใน env · n8n ตั้งใน credential ชนิด Crypto · เดิมตั้งใน env ของทั้งสองฝั่ง ไม่ใช่ใน credential) |
 | ฐานข้อมูล | ต่อจากนอก Render ไม่ได้ |
 
 ข้อที่ต่างจากแผนเดิมใน CLAUDE.md:

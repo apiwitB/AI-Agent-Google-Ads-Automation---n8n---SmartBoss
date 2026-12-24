@@ -400,10 +400,31 @@ async function runCode(wf, nodeName, { runs = {}, input = [], runIndex = 0 } = {
         assert.match(wf.nodes.find(x => x.name === 'Result: Stale').parameters.assignments.assignments.find(a => a.name === 'status').value, /read_failed \? 'failed' : 'stale'/);
       }
     });
+    await step('W4 ลายเซ็น: ไม่ใช้ require / $env · ถูกต้อง → ผ่าน · ปลอม / เก่า / ไม่มี timestamp / ไม่มี secret → หยุด', async () => {
+      for (const wf of [w4, all, w5]) for (const n of wf.nodes) assert.ok(!/require\(|\$env/.test(n.parameters.jsCode || ''), n.name);
+      const hmac = w4.nodes.find(n => n.name === 'Compute Signature');
+      assert.deepEqual([hmac.type, hmac.typeVersion, hmac.parameters.action, hmac.parameters.type, hmac.parameters.encoding, hmac.parameters.value], ['n8n-nodes-base.crypto', 2, 'hmac', 'SHA256', 'hex', '={{ $json.signed_text }}']);
+      const { createHmac } = require('node:crypto');
+      const body = { event: 'proposal.approved', org_id: 'o', data: { id: 'p1' } };
+      const verify = async ({ ts = String(Math.floor(Date.now() / 1000)), sign = 's1', secret = 's1', change } = {}) => {
+        const signature = 'sha256=' + createHmac('sha256', sign).update(ts + '.' + JSON.stringify(body)).digest('hex');
+        const [m] = await runCode(w4, 'Read Signed Message', { input: [{ headers: { 'x-smartboss-timestamp': ts, 'x-smartboss-signature': signature }, body: change || body }] });
+        return runCode(w4, 'Verify Signature', { input: [{ ...m, expected: secret ? createHmac('sha256', secret).update(m.signed_text).digest('hex') : undefined }] });
+      };
+      assert.deepEqual((await verify())[0], body);
+      await assert.rejects(verify({ sign: 'other' }), /ลายเซ็น webhook ไม่ถูกต้อง/);
+      await assert.rejects(verify({ change: { ...body, data: { id: 'p2' } } }), /ลายเซ็น webhook ไม่ถูกต้อง/);
+      await assert.rejects(verify({ ts: String(Math.floor(Date.now() / 1000) - 400) }), /เก่าเกิน/);
+      await assert.rejects(verify({ ts: '' }), /เก่าเกิน/);
+      await assert.rejects(verify({ secret: '' }), /คำนวณลายเซ็นไม่ได้/);
+    });
     await step('ไฟล์หลัก: ครบทุกงาน · ตั้งค่าจุดเดียว · แต่ละ trigger ไปถูกแถว · $("…") ชี้ node ที่มีจริง · AI ไปไม่ถึง Mutate', async () => {
       const real = wf => wf.nodes.filter(n => !n.type.includes('stickyNote'));
       const parts = [w1, w3, W('separate/w7-meta.json'), W('separate/w8-meta-ai.json'), W('separate/w6-ga4.json'), w4, W('separate/w9-advisor.json')];
-      assert.equal(real(all).length, parts.reduce((n, wf) => n + real(wf).filter(x => !x.type.endsWith('.manualTrigger')).length - 1, 0) + 2, 'ทุก node ยกเว้น Config ของแต่ละงาน + Config กลาง + Route');
+      assert.equal(real(all).length, parts.reduce((n, wf) => n + real(wf).filter(x => !x.type.endsWith('.manualTrigger')).length - 1, 0) + 3, 'ทุก node ยกเว้น Config ของแต่ละงาน + Config กลาง + Wake Web + Route');
+      assert.equal(all.connections['Workflow Config'].main[0][0].node, 'Wake Web');
+      assert.equal(all.connections['Wake Web'].main[0][0].node, 'Route Job');
+      assert.equal(all.settings.timezone, 'Asia/Bangkok');
       const cfgOf = wf => wf.nodes.filter(n => n.name === 'Workflow Config');
       assert.equal(cfgOf(all).length, 1);
       const keys = wf => cfgOf(wf)[0].parameters.assignments.assignments;

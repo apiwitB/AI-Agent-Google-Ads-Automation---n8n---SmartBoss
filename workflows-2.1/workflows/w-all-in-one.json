@@ -6032,7 +6032,7 @@
       "type": "n8n-nodes-base.webhook",
       "typeVersion": 2.1,
       "position": [
-        -1840,
+        -2320,
         5990
       ],
       "parameters": {
@@ -6050,11 +6050,80 @@
       "type": "n8n-nodes-base.stickyNote",
       "typeVersion": 1,
       "position": [
-        -1850,
+        -2330,
         6120
       ],
       "parameters": {
         "content": "🔔 รอรับสัญญาณจากเว็บเมื่อมีคนกดปุ่มในการ์ด",
+        "width": 210,
+        "height": 100,
+        "color": 5
+      }
+    },
+    {
+      "id": "82836ec3-8231-e391-e763-4681c357383a",
+      "name": "Read Signed Message",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        -2080,
+        5990
+      ],
+      "parameters": {
+        "jsCode": "// ลายเซ็นคิดจาก \"<timestamp>.<body ตามที่ส่งมาจริง>\"\nconst item = $input.first();\nconst h = item.json.headers || {};\nconst raw = item.binary && item.binary.data\n  ? (await this.helpers.getBinaryDataBuffer(0, 'data')).toString('utf8')\n  : JSON.stringify(item.json.body);\nconst timestamp = String(h['x-smartboss-timestamp'] || '');\nreturn [{ json: { raw, timestamp, signature: String(h['x-smartboss-signature'] || ''), signed_text: timestamp + '.' + raw } }];"
+      }
+    },
+    {
+      "id": "e088870b-9439-0de3-5263-77d379c170db",
+      "name": "Note: Read Signed Message",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        -2090,
+        6120
+      ],
+      "parameters": {
+        "content": "📨 หยิบข้อความและลายเซ็นที่เว็บส่งมา",
+        "width": 210,
+        "height": 100,
+        "color": 5
+      }
+    },
+    {
+      "id": "0b19debb-a33a-d94c-9891-073e9901cf84",
+      "name": "Compute Signature",
+      "type": "n8n-nodes-base.crypto",
+      "typeVersion": 2,
+      "position": [
+        -1840,
+        5990
+      ],
+      "parameters": {
+        "action": "hmac",
+        "binaryData": false,
+        "type": "SHA256",
+        "value": "={{ $json.signed_text }}",
+        "dataPropertyName": "expected",
+        "encoding": "hex"
+      },
+      "credentials": {
+        "crypto": {
+          "name": "Smartboss Webhook Secret"
+        }
+      },
+      "notes": "Hmac Secret ต้องเป็นค่าเดียวกับ SMARTBOSS_WEBHOOK_SECRET ของเว็บ · ไม่ใส่ = node นี้หยุด ไม่ทำต่อ"
+    },
+    {
+      "id": "32c284ed-2fad-21ae-01db-3fa683f697d5",
+      "name": "Note: Compute Signature",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        -1850,
+        6120
+      ],
+      "parameters": {
+        "content": "🔑 คำนวณลายเซ็นที่ถูกต้องจากรหัสลับใน credential",
         "width": 210,
         "height": 100,
         "color": 5
@@ -6070,9 +6139,9 @@
         5990
       ],
       "parameters": {
-        "jsCode": "const crypto = require('crypto');\nconst item = $input.first();\nconst h = item.json.headers || {};\nconst ts = String(h['x-smartboss-timestamp'] || '');\nconst sig = String(h['x-smartboss-signature'] || '');\nconst raw = item.binary && item.binary.data\n  ? (await this.helpers.getBinaryDataBuffer(0, 'data')).toString('utf8')\n  : JSON.stringify(item.json.body);\nconst secret = $env.SMARTBOSS_WEBHOOK_SECRET;\nif (!secret) throw new Error('ยังไม่ได้ตั้ง SMARTBOSS_WEBHOOK_SECRET');\nconst expected = 'sha256=' + crypto.createHmac('sha256', secret).update(ts + '.' + raw).digest('hex');\nconst fresh = Math.abs(Date.now() / 1000 - Number(ts)) <= 300;\nconst a = Buffer.from(sig);\nconst b = Buffer.from(expected);\nif (!fresh || a.length !== b.length || !crypto.timingSafeEqual(a, b)) {\n  throw new Error('ลายเซ็น webhook ไม่ถูกต้องหรือเก่าเกิน 5 นาที');\n}\nconst body = JSON.parse(raw);\nreturn [{ json: { event: body.event, org_id: body.org_id, data: body.data || {} } }];"
+        "jsCode": "const m = $input.first().json;\nconst got = String(m.signature || ''), want = 'sha256=' + String(m.expected || '');\nif (!/^sha256=[0-9a-f]{64}$/.test(want)) throw new Error('คำนวณลายเซ็นไม่ได้ ให้เช็ก credential ของ Compute Signature');\n// เทียบครบทุกตัวอักษรเสมอ ไม่หยุดกลางทาง (กันการเดาลายเซ็นจากเวลาที่ใช้)\nlet diff = got.length ^ want.length;\nfor (let i = 0; i < want.length; i++) diff |= (got.charCodeAt(i) || 0) ^ want.charCodeAt(i);\nif (diff !== 0) throw new Error('ลายเซ็น webhook ไม่ถูกต้อง ให้เช็กว่า Hmac Secret ตรงกับ SMARTBOSS_WEBHOOK_SECRET ของเว็บ');\nif (!(Math.abs(Date.now() / 1000 - Number(m.timestamp || NaN)) <= 300)) throw new Error('webhook เก่าเกิน 5 นาที');\nconst body = JSON.parse(m.raw);\nreturn [{ json: { event: body.event, org_id: body.org_id, data: body.data || {} } }];"
       },
-      "notes": "HMAC-SHA256 บน \"<timestamp>.<raw body>\" ด้วย $env.SMARTBOSS_WEBHOOK_SECRET · เก่าเกิน 5 นาทีไม่รับ"
+      "notes": "เทียบลายเซ็นที่คำนวณได้กับที่ส่งมา · เก่าเกิน 5 นาทีไม่รับ"
     },
     {
       "id": "51c66a9b-d46e-0f26-07e6-69cb63161760",
@@ -6395,12 +6464,25 @@
       }
     },
     {
+      "id": "2261aaf1-41e5-d4f3-7d73-de6c486b743a",
+      "name": "Wake Web",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        -980,
+        5470
+      ],
+      "parameters": {
+        "jsCode": "const url = $('Workflow Config').first().json.smartboss_base_url + '/health', stop = Date.now() + 150000;\nwhile (true) {\n  try { const r = await this.helpers.httpRequest({ method: 'GET', url, json: true, timeout: 60000 }); if (r && r.ok) break; } catch (e) {}\n  // ปลุกไม่ขึ้นก็ปล่อยให้งานทำต่อ จะได้เห็น error จริงที่ node ที่ส่งข้อมูล\n  if (Date.now() > stop) break;\n  await new Promise(done => setTimeout(done, 5000));\n}\nreturn $input.all();"
+      }
+    },
+    {
       "id": "9f860c19-3a2c-b09a-b7a9-cdd0ef138a4e",
       "name": "Route Job",
       "type": "n8n-nodes-base.switch",
       "typeVersion": 3.2,
       "position": [
-        -960,
+        -720,
         5470
       ],
       "parameters": {
@@ -6588,6 +6670,22 @@
       }
     },
     {
+      "id": "66a0eb07-420a-5236-467f-95cdf2ac721c",
+      "name": "Note: Wake Web",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        -990,
+        5600
+      ],
+      "parameters": {
+        "content": "⏳ ปลุกเว็บให้ตื่นก่อน (แผนฟรีหลับเมื่อไม่มีคนใช้) รอไม่เกิน 2-3 นาที",
+        "width": 210,
+        "height": 100,
+        "color": 4
+      }
+    },
+    {
       "id": "6a994bdb-536e-5a4f-8678-c17c161c6ce9",
       "name": "Note: Workflow Config",
       "type": "n8n-nodes-base.stickyNote",
@@ -6609,7 +6707,7 @@
       "type": "n8n-nodes-base.stickyNote",
       "typeVersion": 1,
       "position": [
-        -970,
+        -730,
         5600
       ],
       "parameters": {
@@ -6632,7 +6730,7 @@
         "color": 4,
         "width": 1160,
         "height": 640,
-        "content": "## 📦 Smartboss Ads 2.1 · ไฟล์หลัก (Google + Meta + GA4)\n**ใส่ค่าที่ Workflow Config ที่เดียว**\n1. **smartboss_base_url** ลิงก์หน้าเว็บ ไม่มี / ท้าย\n2. **customer_id** เลขบัญชี Google Ads 10 หลัก · **login_customer_id** ใส่เมื่อเข้าผ่าน MCC\n3. **meta_ad_account_ids** เลขบัญชี Meta คั่นด้วย , · **ga4_property_id** · **gtm_container_id** (ไม่มีเว้นว่างได้)\n\n**กดรันเอง:** กดปุ่ม Execute ที่ node ตั้งเวลาของแถวที่ต้องการ (เช่น Daily 06:00) · ห้ามแก้ช่อง **started_by** (ใช้เลือกแถว)\n\n**ปิดทีละงาน** (ห้ามใช้ปิด node แทน): enable_sync · enable_ai · enable_meta · enable_meta_ai · enable_ga4 · enable_advisor · **kill_switch** = true หยุดปุ่มอนุมัติทั้งหมด\n\n**7 แถวจากบนลงล่าง:** Google ดึงข้อมูล → Google AI → Meta ดึงข้อมูล → Meta AI → GA4 → กดอนุมัติ → AI แนะนำรวม\n- **google_write_mode** = simulate ยังไม่แก้โฆษณาจริง · จุดเดียวที่แก้ Google ได้คือ **Mutate Google Ads** ไม่มีเส้นจาก AI\n- **meta_write_mode** = simulate เช่นกัน · จุดเดียวที่แก้ Meta ได้คือ **Write Meta Ads** ต้องใส่บัญชีใน meta_allowed_account_ids ก่อน\n- n8n ต้องตั้ง SMARTBOSS_WEBHOOK_SECRET และ NODE_FUNCTION_ALLOW_BUILTIN=crypto\n- ไม่เก็บ log ของรอบที่สำเร็จ เพราะคำตอบของ Meta อาจมี token ติดมา (ผลทุกคำขอดูได้ในหน้าเว็บ)\n- **W5 Error import แยก** แล้วตั้งเป็น Error Workflow ใน Settings ของไฟล์นี้\n- สร้างด้วย build.js ถ้าแก้ใน n8n ต้องกลับมาแก้ที่ build.js ด้วย"
+        "content": "## 📦 Smartboss Ads 2.1 · ไฟล์หลัก (Google + Meta + GA4)\n**ใส่ค่าที่ Workflow Config ที่เดียว**\n1. **smartboss_base_url** ลิงก์หน้าเว็บ ไม่มี / ท้าย\n2. **customer_id** เลขบัญชี Google Ads 10 หลัก · **login_customer_id** ใส่เมื่อเข้าผ่าน MCC\n3. **meta_ad_account_ids** เลขบัญชี Meta คั่นด้วย , · **ga4_property_id** · **gtm_container_id** (ไม่มีเว้นว่างได้)\n\n**กดรันเอง:** กดปุ่ม Execute ที่ node ตั้งเวลาของแถวที่ต้องการ (เช่น Daily 06:00) · ห้ามแก้ช่อง **started_by** (ใช้เลือกแถว)\n\n**ปิดทีละงาน** (ห้ามใช้ปิด node แทน): enable_sync · enable_ai · enable_meta · enable_meta_ai · enable_ga4 · enable_advisor · **kill_switch** = true หยุดปุ่มอนุมัติทั้งหมด\n\n**7 แถวจากบนลงล่าง:** Google ดึงข้อมูล → Google AI → Meta ดึงข้อมูล → Meta AI → GA4 → กดอนุมัติ → AI แนะนำรวม\n- **google_write_mode** = simulate ยังไม่แก้โฆษณาจริง · จุดเดียวที่แก้ Google ได้คือ **Mutate Google Ads** ไม่มีเส้นจาก AI\n- **meta_write_mode** = simulate เช่นกัน · จุดเดียวที่แก้ Meta ได้คือ **Write Meta Ads** ต้องใส่บัญชีใน meta_allowed_account_ids ก่อน\n- **Settings ของ workflow → Timezone ต้องเป็น Asia/Bangkok** (วาง/import ลง workflow เดิมแล้วค่านี้ไม่ตามมา งานจะรันผิดเวลา)\n- **Compute Signature** ต้องเลือก credential ชนิด **Crypto** (Hmac Secret = SMARTBOSS_WEBHOOK_SECRET ของเว็บ)\n- ไม่เก็บ log ของรอบที่สำเร็จ เพราะคำตอบของ Meta อาจมี token ติดมา (ผลทุกคำขอดูได้ในหน้าเว็บ)\n- **W5 Error import แยก** แล้วตั้งเป็น Error Workflow ใน Settings ของไฟล์นี้\n- สร้างด้วย build.js ถ้าแก้ใน n8n ต้องกลับมาแก้ที่ build.js ด้วย"
       }
     }
   ],
@@ -7769,6 +7867,28 @@
       "main": [
         [
           {
+            "node": "Read Signed Message",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Read Signed Message": {
+      "main": [
+        [
+          {
+            "node": "Compute Signature",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Compute Signature": {
+      "main": [
+        [
+          {
             "node": "Verify Signature",
             "type": "main",
             "index": 0
@@ -8174,6 +8294,17 @@
       ]
     },
     "Workflow Config": {
+      "main": [
+        [
+          {
+            "node": "Wake Web",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Wake Web": {
       "main": [
         [
           {

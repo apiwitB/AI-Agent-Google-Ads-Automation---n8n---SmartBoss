@@ -21,7 +21,7 @@
 ```
 
 - ครั้งแรกสร้าง `.env` พร้อม `POSTGRES_PASSWORD` แบบสุ่ม (ไฟล์นี้ไม่ถูก commit)
-- อ่าน `SMARTBOSS_WEBHOOK_SECRET` จาก `D:\n8n\.env` ตัวเดียวกับที่ n8n ใช้ตรวจลายเซ็น
+- อ่าน `SMARTBOSS_WEBHOOK_SECRET` จาก `D:\n8n\.env` (n8n ใส่ค่าเดียวกันใน credential ชนิด Crypto ชื่อ `Smartboss Webhook Secret`)
 - หยุด: `docker compose down` · ลบข้อมูลทั้งหมด: `docker compose down -v`
 
 ## ต่อกับ n8n

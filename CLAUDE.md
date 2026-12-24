@@ -148,7 +148,7 @@ AGENTS.md        ชี้มาที่ CLAUDE.md
 ## 10. สิ่งที่ยังไม่รู้ / ต้องยืนยัน (Open Questions)
 
 - [x] Smartboss API การ์ด/ปุ่ม/callback: ตอบแล้วใน docs/smartboss-ads-api.md
-- [x] ยืนยันตัวตน: Bearer `sbads_…` (n8n → Smartboss) และ HMAC-SHA256 บน webhook (Smartboss → n8n) ต้องตั้ง `NODE_FUNCTION_ALLOW_BUILTIN=crypto` และให้ Code node อ่าน `$env.SMARTBOSS_WEBHOOK_SECRET`
+- [x] ยืนยันตัวตน: Bearer `sbads_…` (n8n → Smartboss) และ HMAC-SHA256 บน webhook (Smartboss → n8n) · workflows 2.1 เก็บ secret ใน credential ชนิด Crypto ไม่ต้องตั้ง env · Main และรุ่นเก่าต้องตั้ง `NODE_FUNCTION_ALLOW_BUILTIN=crypto` และให้ Code node อ่าน `$env.SMARTBOSS_WEBHOOK_SECRET`
 - [ ] ยังไม่มี token `sbads_…`, Base URL ของ Smartboss และ webhook secret (ใส่เป็น credential ใน n8n เอง)
 - [x] n8n เปิดสู่อินเทอร์เน็ต: ใช้จริงบน **เครื่อง Windows ของบริษัท** (Docker) เปิดขาเข้าด้วย Cloudflare Tunnel เฉพาะ `/webhook/` ตามเอกสารรุ่นพี่ T-2569-0219 ข้อ 2, 6 (ยกเลิกแผน n8n Cloud 2026-11-20) · ngrok ใช้ชั่วคราวช่วงพัฒนาเพื่อต่อ n8n MCP เท่านั้น (ดู `docs/production-setup-checklist.md`)
 - [ ] ใช้ LLM ตัวไหน: ตอนนี้ workflow ใช้ OpenAI (`gpt-6.1-sol` / `gpt-6-luna`) ยังต้องยืนยันก่อนใช้งานจริง
