@@ -101,7 +101,7 @@
         300
       ],
       "parameters": {
-        "jsCode": "// ช่วงวันที่ (เวลาไทย นับถึงเมื่อวาน) · หน้าเปรียบเทียบต้องมีข้อมูลย้อนหลังอย่างน้อย 31 วัน\nconst cfg = $('Workflow Config').first().json;\nconst customer_id = String(cfg.customer_id || '').replace(/-/g, '');\nif (!/^\\d{10}$/.test(customer_id)) throw new Error('ใส่ customer_id 10 หลักใน Workflow Config ก่อน');\nconst days = Math.max(31, Number(cfg.sync_days) || 35);\nconst today = $now.setZone('Asia/Bangkok').startOf('day');\nconst hdays = Math.max(days, Number(cfg.history_days) || 180);\nreturn [{ json: { customer_id, login_customer_id: String(cfg.login_customer_id || '').replace(/-/g, ''), changes_from: today.minus({ days: 28 }).toFormat('yyyy-MM-dd'), changes_to: today.plus({ days: 1 }).toFormat('yyyy-MM-dd'), history_from: today.minus({ days: hdays }).toFormat('yyyy-MM-dd'), sync_from: today.minus({ days }).toFormat('yyyy-MM-dd'), sync_to: today.minus({ days: 1 }).toFormat('yyyy-MM-dd'), started_at: $now.toISO() } }];"
+        "jsCode": "// ช่วงวันที่ (เวลาไทย นับถึงเมื่อวาน) · การเทียบ 30 วันต้องมีข้อมูลย้อนหลังอย่างน้อย 31 วัน\nconst cfg = $('Workflow Config').first().json;\nconst customer_id = String(cfg.customer_id || '').replace(/-/g, '');\nif (!/^\\d{10}$/.test(customer_id)) throw new Error('ใส่ customer_id 10 หลักใน Workflow Config ก่อน');\nconst days = Math.max(31, Number(cfg.sync_days) || 35);\nconst today = $now.setZone('Asia/Bangkok').startOf('day');\nconst hdays = Math.max(days, Number(cfg.history_days) || 180);\nreturn [{ json: { customer_id, login_customer_id: String(cfg.login_customer_id || '').replace(/-/g, ''), changes_from: today.minus({ days: 28 }).toFormat('yyyy-MM-dd'), changes_to: today.plus({ days: 1 }).toFormat('yyyy-MM-dd'), history_from: today.minus({ days: hdays }).toFormat('yyyy-MM-dd'), sync_from: today.minus({ days }).toFormat('yyyy-MM-dd'), sync_to: today.minus({ days: 1 }).toFormat('yyyy-MM-dd'), started_at: $now.toISO() } }];"
       }
     },
     {
@@ -697,7 +697,7 @@
         -120
       ],
       "parameters": {
-        "content": "## ⚙️ ตั้งค่า W1 Sync\n- **customer_id** เลขบัญชี 10 หลัก (ห้ามว่าง) · **login_customer_id** ใส่เมื่อเข้าผ่าน MCC\n- **smartboss_base_url** = `http://smartboss-web:8080` (เว็บ workflows 2.1 · n8n ที่ออกเน็ตต้องเป็น URL จริง เช่น Render)\n- **sync_days** ย้อนหลังที่ดึง (ขั้นต่ำ 31 เพราะหน้าเปรียบเทียบใช้ 30 วัน + วันล่าสุด) · ดึงซ้ำได้ (upsert)\n- **enable_sync** = false เพื่อหยุดงานนี้ (อย่าใช้ปิด node แทน)",
+        "content": "## ⚙️ ตั้งค่า W1 Sync\n- **customer_id** เลขบัญชี 10 หลัก (ห้ามว่าง) · **login_customer_id** ใส่เมื่อเข้าผ่าน MCC\n- **smartboss_base_url** = `http://smartboss-web:8080` (เว็บ workflows 2.1 · n8n ที่ออกเน็ตต้องเป็น URL จริง เช่น Render)\n- **sync_days** ย้อนหลังที่ดึง (ขั้นต่ำ 31 เพราะการเทียบใช้ 30 วัน + วันล่าสุด) · ดึงซ้ำได้ (upsert)\n- **enable_sync** = false เพื่อหยุดงานนี้ (อย่าใช้ปิด node แทน)",
         "width": 680,
         "height": 260,
         "color": 4

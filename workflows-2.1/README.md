@@ -97,7 +97,7 @@
 3. ใส่ค่าใน `Workflow Config` ของไฟล์หลัก: `smartboss_base_url`, `customer_id` (+ `login_customer_id` ถ้าผ่าน MCC), `meta_ad_account_ids`, `ga4_property_id` · ช่วงเดโมใช้ **test account** เท่านั้น
 4. ตั้ง **W5** เป็น Error Workflow ใน Settings ของ W1, W3, W4
 5. เว็บ 2.1 ตั้ง Webhook URL เป็น `http://n8n:5678/webhook/smartboss-ads-2-1` แล้ว (ถ้า W4 ยังไม่ publish ให้ใช้ `/webhook-test/...` ชั่วคราว)
-6. publish W4 ก่อน แล้วรันแถว Google (กด Execute ที่ node `Daily 06:00`) → ดูหน้าเปรียบเทียบ / แชท → รันแถว AI (`Weekly Monday 08:00`) → ดูการ์ด → กดอนุมัติ → W4 ทำงาน (validate_only)
+6. publish W4 ก่อน แล้วรันแถว Google (กด Execute ที่ node `Daily 06:00`) → ดูหน้าภาพรวม / แชท → รันแถว AI (`Weekly Monday 08:00`) → ดูการ์ด → กดอนุมัติ → W4 ทำงาน (validate_only)
 
 ### ทดสอบ workflow
 
@@ -131,7 +131,7 @@ docker exec -it workflows21-postgres psql -U smartboss -d smartboss
 cd web; npm install; node test.js
 ```
 
-ผ่าน 45 ข้อ (ชุดเดียวกับ smartboss-mock) · ใช้ Postgres ตัวอื่นได้ด้วย `$env:TEST_ADMIN_URL = "postgres://user:pass@host:port/db"`
+ผ่านครบทุกข้อเมื่อขึ้น "ผ่าน N ข้อ" · ใช้ Postgres ตัวอื่นได้ด้วย `$env:TEST_ADMIN_URL = "postgres://user:pass@host:port/db"`
 
 ## โครงไฟล์
 

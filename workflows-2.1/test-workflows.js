@@ -352,7 +352,7 @@ async function runCode(wf, nodeName, { runs = {}, input = [], runIndex = 0 } = {
       const w4cfg = w4.nodes.find(n => n.name === 'Workflow Config').parameters.assignments.assignments.reduce((o, a) => ({ ...o, [a.name]: a.value }), {});
       const [rq] = await runCode(w4, 'Build Read Request', { input: [item] });
       assert.match(rq.read_query, /campaign.id = 101/);
-      const google = amount => ({ results: [{ campaign: { campaignBudget: `customers/${CID}/campaignBudgets/9001` }, campaignBudget: { amountMicros: String(amount * 1e6), referenceCount: '1' } }] });
+      const google = amount => ({ results: [{ campaign: { status: 'ENABLED', campaignBudget: `customers/${CID}/campaignBudgets/9001` }, campaignBudget: { amountMicros: String(amount * 1e6), referenceCount: '1' } }] });
       const runs = { 'Workflow Config': [[w4cfg]], 'Build Read Request': [[rq]] };
       const [ok] = await runCode(w4, 'Check Current Value', { runs, input: [google(1000)] });
       assert.equal(ok.matches, true); assert.equal(ok.dry_run, true);
@@ -360,6 +360,9 @@ async function runCode(wf, nodeName, { runs = {}, input = [], runIndex = 0 } = {
       assert.equal(ok.mutate.body.operations[0].update.amountMicros, '1200000000');
       const [stale] = await runCode(w4, 'Check Current Value', { runs, input: [google(1100)] });
       assert.equal(stale.matches, false); assert.equal(stale.mutate, null); assert.match(stale.stale_error, /1,100/);
+      const off = google(1000); off.results[0].campaign.status = 'PAUSED';
+      const [paused] = await runCode(w4, 'Check Current Value', { runs, input: [off] });
+      assert.match(rq.read_query, /campaign\.status/); assert.deepEqual([paused.matches, paused.mutate], [false, null]); assert.match(paused.stale_error, /แคมเปญนี้ไม่ได้เปิดอยู่.*PAUSED/);
       const [live] = await runCode(w4, 'Check Current Value', { runs: { ...runs, 'Workflow Config': [[{ ...w4cfg, execute_mode: 'live', allowed_customer_ids: CID }]] }, input: [google(1000)] });
       assert.equal(live.mutate.body.validateOnly, false);
       // โหมดจำลอง: ไม่ยิง Mutate → Result: Simulated → /result status simulated
@@ -434,7 +437,7 @@ async function runCode(wf, nodeName, { runs = {}, input = [], runIndex = 0 } = {
       // Check Current Value อ่านค่าจาก Config กลาง
       const ecfg = all.nodes.find(n => n.name === 'Workflow Config').parameters.assignments.assignments.reduce((o, a) => ({ ...o, [a.name]: a.value }), {});
       const rq = { proposal_id: 'p', customer_id: CID, campaign_id: '101', change_type: 'set_campaign_budget', before_amount: 1000, new_amount: 1100, read_query: 'x' };
-      const [ok] = await runCode(all, 'Check Current Value', { runs: { 'Workflow Config': [[ecfg]], 'Build Read Request': [[rq]] }, input: [{ results: [{ campaign: { campaignBudget: 'customers/' + CID + '/campaignBudgets/9001' }, campaignBudget: { amountMicros: '1000000000', referenceCount: '1' } }] }] });
+      const [ok] = await runCode(all, 'Check Current Value', { runs: { 'Workflow Config': [[ecfg]], 'Build Read Request': [[rq]] }, input: [{ results: [{ campaign: { status: 'ENABLED', campaignBudget: 'customers/' + CID + '/campaignBudgets/9001' }, campaignBudget: { amountMicros: '1000000000', referenceCount: '1' } }] }] });
       assert.equal(ok.matches, true); assert.equal(ok.mutate.body.validateOnly, true);
       // W5: ล้มที่ node ของ Sync ในไฟล์รวม → นับเป็น sync
       const ev = { workflow: { name: all.name }, execution: { id: '9', lastNodeExecuted: 'Fetch Ad Daily', error: { message: 'x' } } };

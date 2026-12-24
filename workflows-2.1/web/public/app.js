@@ -282,7 +282,7 @@ async function refresh() {
   } catch (e) {
     // เรียกครั้งแรกไม่สำเร็จ: ไม่ปล่อยกล่องโครงวิ่งค้างเหมือนยังโหลดอยู่
     if (!S) document.querySelectorAll('.skel').forEach(el => el.innerHTML = empty('โหลดไม่ได้: ' + esc(e.message) + '<br>จะลองใหม่เอง'));
-    $('#conn').innerHTML = `<b><span class="dot off"></span> mock ไม่ตอบ</b><span class="detail">${esc(e.message)}</span>`; lastPoll = Date.now() + 20000; }
+    $('#conn').innerHTML = `<b><span class="dot off"></span> เว็บไม่ตอบ</b><span class="detail">${esc(e.message)}</span>`; lastPoll = Date.now() + 20000; }
   finally { polling = false; if (pollAgain) { pollAgain = false; refresh(); } }
 }
 // poll เฉพาะตอนเปิดหน้าอยู่ (ความถี่ดู pollMs) · server ตอบ 304 ถ้าไม่มีอะไรเปลี่ยน · วาดใหม่เฉพาะส่วนที่ข้อมูลเปลี่ยน
@@ -1422,7 +1422,7 @@ function renderChat() {
   const noMember = !S.group.members.length;
   $('#chatText').disabled = noMember; $('#chatForm button').disabled = noMember;
   $('#chatText').placeholder = noMember ? 'เพิ่มสมาชิกกลุ่มที่หน้าตั้งค่าก่อน' : 'พิมพ์สั่งบอท เช่น สรุปยอดเมื่อวาน';
-  $('#memberLine').textContent = `สมาชิก ${S.group.members.length} คน (= คนที่อนุมัติได้) · พิมพ์แล้ว mock ส่ง webhook bot.message ไป n8n`;
+  $('#memberLine').textContent = `สมาชิก ${S.group.members.length} คน (= คนที่อนุมัติได้) · พิมพ์แล้วเว็บส่ง webhook bot.message ไป n8n`;
   const sig = JSON.stringify([S.messages.at(-1)?.message_id, S.messages.length, S.proposals.map(p => p.status + p.updated_at).join()]);
   if (sig !== renderChat.sig) {
     renderChat.sig = sig;
@@ -1542,7 +1542,7 @@ async function renderLog() {
   }
   try {
     const { log, total } = await api('/ui/log');
-    $('#logBody').innerHTML = log.length ? panel('API ที่ n8n เรียก', table('api log', ['เวลา', 'method', 'path', 'ผล', { t: 'ms', n: 1 }, 'request / response'], log.map(l => [esc(when(l.at)), esc(l.method), `<code>${esc(l.path)}</code>`, pill(l.status < 300 ? 'good' : l.status < 500 ? 'warn' : 'bad', l.status), fmt(l.ms), `<details><summary>ดู</summary><pre>${esc(pretty(l.request))}</pre><pre>${esc(pretty(l.response))}</pre></details>`])), ` <span class="small muted">แสดง 300 จาก ${fmt(total)} รายการในฐานข้อมูล (เก็บล่าสุด 5,000)</span> <button type="button" class="btn" id="reloadLog">โหลดใหม่</button>`) : empty('n8n ยังไม่ได้เรียก API ของ mock');
+    $('#logBody').innerHTML = log.length ? panel('API ที่ n8n เรียก', table('api log', ['เวลา', 'method', 'path', 'ผล', { t: 'ms', n: 1 }, 'request / response'], log.map(l => [esc(when(l.at)), esc(l.method), `<code>${esc(l.path)}</code>`, pill(l.status < 300 ? 'good' : l.status < 500 ? 'warn' : 'bad', l.status), fmt(l.ms), `<details><summary>ดู</summary><pre>${esc(pretty(l.request))}</pre><pre>${esc(pretty(l.response))}</pre></details>`])), ` <span class="small muted">แสดง 300 จาก ${fmt(total)} รายการในฐานข้อมูล (เก็บล่าสุด 5,000)</span> <button type="button" class="btn" id="reloadLog">โหลดใหม่</button>`) : empty('n8n ยังไม่ได้เรียก API ของ เว็บ');
   } catch (e) { $('#logBody').innerHTML = empty(esc(e.message)); }
 }
 function pretty(s) { if (!s) return '(ไม่มี body)'; try { return JSON.stringify(JSON.parse(s), null, 2); } catch { return s; } }
@@ -1554,7 +1554,7 @@ function renderSettings() {
   const c = S.config;
   $('#settingsBody').innerHTML = `
     ${panel('การเชื่อมต่อ n8n', `<div class="kv">
-      <div>Base URL (จาก container n8n)</div><div><code>http://smartboss-mock:8080</code> <span class="muted small">ใส่ใน smartboss_base_url</span></div>
+      <div>Base URL (ให้ n8n เรียก)</div><div><code>${esc(/^(localhost|127\.0\.0\.1)$/.test(location.hostname) ? 'http://smartboss-web:8080' : location.origin)}</code> <span class="muted small">ใส่ใน smartboss_base_url</span></div>
       <div>Base URL (จากเครื่องนี้)</div><div><code>${esc(location.origin)}</code></div>
       <div>Token (Header Auth)</div><div class="row">Name <code>Authorization</code> Value <code>Bearer ${esc(c.api_token)}</code> <button type="button" class="btn" id="regen">ออก token ใหม่</button></div>
       <div><label for="whUrl">Webhook URL (ส่งไป n8n)</label></div><div class="row"><input id="whUrl" style="flex:1;min-width:240px" value="${esc(c.webhook_url)}"><button type="button" class="btn primary" id="saveWh">บันทึก</button><button type="button" class="btn" id="ping">ส่ง ping</button></div>

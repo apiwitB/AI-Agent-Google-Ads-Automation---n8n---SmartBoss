@@ -72,7 +72,7 @@
     </section>
 
     <section id="tab-proposals" class="view" aria-labelledby="h-proposals" hidden>
-      <header class="page-head"><h1 id="h-proposals">คำขอปรับ</h1><p>การ์ดที่ AI หรือคนในแชทสร้าง กดอนุมัติแล้ว mock จะส่ง webhook ไป n8n</p></header>
+      <header class="page-head"><h1 id="h-proposals">คำขอปรับ</h1><p>การ์ดที่ AI หรือคนในแชทสร้าง กดอนุมัติแล้วระบบจะส่งต่อให้ n8n</p></header>
       <div class="toolbar"><div class="seg" id="propFilter" role="group" aria-label="กรองตามสถานะ">
         <button type="button" data-f="" aria-pressed="true">ทั้งหมด</button><button type="button" data-f="pending" aria-pressed="false">รออนุมัติ</button><button type="button" data-f="approved,executing" aria-pressed="false">กำลังยิง</button><button type="button" data-f="applied,simulated" aria-pressed="false">สำเร็จ/จำลอง</button><button type="button" data-f="failed,stale" aria-pressed="false">ล้มเหลว/stale</button><button type="button" data-f="rejected,expired" aria-pressed="false">ปฏิเสธ/หมดอายุ</button>
       </div></div>
@@ -112,7 +112,7 @@
     </section>
 
     <section id="tab-log" class="view" aria-labelledby="h-log" hidden>
-      <header class="page-head"><h1 id="h-log">Log API / Webhook</h1><p>ทุกคำขอที่ n8n เรียก และ webhook ที่ mock ส่งกลับไป</p></header>
+      <header class="page-head"><h1 id="h-log">Log API / Webhook</h1><p>ทุกคำขอที่ n8n เรียก และ webhook ที่เว็บส่งกลับไป</p></header>
       <div class="toolbar"><div class="seg" id="logSeg" role="group" aria-label="ชนิด log"><button type="button" data-l="api" aria-pressed="true">API ที่ n8n เรียก</button><button type="button" data-l="wh" aria-pressed="false">Webhook ที่ส่งไป n8n</button></div></div>
       <div id="logBody"><div class="skel"><p class="sr-only">กำลังโหลดข้อมูล</p><div class="sk-stack" aria-hidden="true"><div class="sk-rows"><div class="sk sk-row"></div><div class="sk sk-row"></div><div class="sk sk-row"></div><div class="sk sk-row"></div><div class="sk sk-row"></div><div class="sk sk-row"></div></div><div class="sk-rows"><div class="sk sk-row"></div><div class="sk sk-row"></div><div class="sk sk-row"></div><div class="sk sk-row"></div><div class="sk sk-row"></div><div class="sk sk-row"></div></div></div></div></div>
     </section>

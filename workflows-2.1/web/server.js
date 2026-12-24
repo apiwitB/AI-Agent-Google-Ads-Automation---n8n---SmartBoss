@@ -242,6 +242,7 @@ async function ingestComplete(body) {
     .run(id, body.platform || 'google', cleanId(body.customer_id || body.account_id || ''), body.from || null, body.to || null, status, body.error ? String(body.error) : null, numOrNull(body.rows_upserted), numOrNull(body.duration_ms), nowIso());
   // ได้ข้อมูลใหม่ → เปรียบเทียบกับ 7/14/30 วันแล้วแจ้งเข้าแชท (แจ้งไม่ได้ก็ไม่ทำให้ ingest ล้ม)
   let chatId = null;
+  if (status !== 'failed') try { await measureApplied(body); } catch (e) { console.error('measure', e); }
   try { chatId = await notifyAfterIngest(body, status); } catch (e) { console.error('notify', e); }
   return ok({ run_id: id, status, chat_message_id: chatId });
 }
@@ -628,7 +629,7 @@ function compareMessage(c) {
   const tail = c.alerts.length
     ? [`⚠️ เรื่องที่ควรดู ${c.alerts.length} ข้อ (เทียบเฉลี่ย ${c.alert_window} วัน)`, ...c.alerts.slice(0, 5).map(a => `${a.level === 'bad' ? '🔴' : '🟡'} ${a.message}`), ...(c.alerts.length > 5 ? [`…และอีก ${c.alerts.length - 5} ข้อ`] : [])]
     : ['✅ ไม่มีอะไรผิดปกติ'];
-  return [head, 'เทียบค่าเฉลี่ยต่อวันของ 7 / 14 / 30 วันก่อนหน้า', ...body, '', ...tail, 'ดูรายละเอียดที่หน้า "เปรียบเทียบ"'].join('\n');
+  return [head, 'เทียบค่าเฉลี่ยต่อวันของ 7 / 14 / 30 วันก่อนหน้า', ...body, '', ...tail, 'ดูรายละเอียดที่หน้า "ภาพรวม"'].join('\n');
 }
 async function notifyAfterIngest(body, status) {
   const cs = compareSettings();
@@ -637,8 +638,46 @@ async function notifyAfterIngest(body, status) {
   if (status === 'failed') return (await postMessage({ from: 'bot', kind: 'alert', text: `⚠️ ดึงข้อมูล ${PLATFORM_TH[platform] || platform} ไม่สำเร็จ${body.error ? ': ' + String(body.error).slice(0, 300) : ''}` })).message_id;
   const c = await buildCompare({ platform, customer_id: body.customer_id || body.account_id || '' });
   if (!c.date) return null;
-  if (cs.notify === 'important' && !c.alerts.length) return null;
-  return (await postMessage({ from: 'bot', kind: 'compare', text: compareMessage(c) })).message_id;
+  // ดึงถึงวันใหม่กว่าวันที่ใช้เงินล่าสุด = โฆษณาหยุดอยู่ (ไม่ใช่ "ข้อมูลใหม่" ของวันเก่า) · เรื่องเดิม / วันเดิม บอกครั้งเดียว
+  const spent = c.daily.filter(d => d.cost > 0).at(-1), to = /^\d{4}-\d{2}-\d{2}$/.test(body.to || '') && body.to > c.date ? body.to : c.date;
+  const stopped = !!spent && to > spent.date;
+  // หยุดมานานจนช่วงเทียบไม่มียอดเลย = เคยบอกไปแล้ว
+  if (!spent && c.daily.length) return null;
+  if (!stopped && cs.notify === 'important' && !c.alerts.length) return null;
+  const key = `notified:${platform}:${c.customer_id || ''}`, mark = stopped ? 'stopped:' + spent.date : 'day:' + c.date;
+  if (kvGet(key, null) === mark) return null;
+  const text = stopped ? `⏸️ ${PLATFORM_TH[platform]} ไม่มีการใช้เงินตั้งแต่ ${addDays(spent.date, 1)} (ดึงข้อมูลถึง ${to} แล้ว) · วันล่าสุดที่ใช้เงินคือ ${spent.date} ใช้ไป ${fmtMoney(spent.cost)}\nถ้าไม่ได้ตั้งใจหยุด ให้เช็กสถานะแคมเปญ งบ และการชำระเงิน` : compareMessage(c);
+  const id = (await postMessage({ from: 'bot', kind: stopped ? 'alert' : 'compare', text })).message_id;
+  kvSet(key, mark);
+  return id;
+}
+
+// ผลหลังปรับ: 7 วันก่อน เทียบ 7 วันหลังวันที่ปรับ (ไม่นับวันที่ปรับ) คิดเองเมื่อดึงข้อมูลครบแล้ว ครั้งเดียวต่อคำขอ
+const MEASURE_DAYS = 7;
+async function measureApplied(body) {
+  const platform = body.platform || 'google', cid = cleanId(body.customer_id || body.account_id || ''), to = body.to || '';
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(to)) return;
+  for (const row of await S("SELECT data FROM proposals WHERE status = 'applied' AND platform = ?").all(platform)) {
+    const p = loadProposal(row);
+    if ((cid && p.customer_id !== cid) || !p.executed_at || (p.measurement || []).some(m => m.days === MEASURE_DAYS)) continue;
+    const day = bkkDate(new Date(p.executed_at));
+    if (addDays(day, MEASURE_DAYS) > to) continue;
+    // Meta ระดับชุดวัดที่ชุด นอกนั้นวัดที่แคมเปญ
+    const social = platform !== 'google', set = social && ['adset', 'adgroup'].includes(p.target_level);
+    const table = social ? 'social_daily' : 'campaign_daily', id = String(set ? p.target_id : p.campaign_id || '');
+    if (!id) continue;
+    const where = `customer_id = ? AND ${set ? 'entity_id' : 'campaign_id'} = ?${social ? ' AND platform = ?' : ''}`, args = [p.customer_id, id, ...(social ? [platform] : [])];
+    const sum = async (a, b) => sumMetrics(await S(`SELECT * FROM ${table} WHERE ${where} AND date BETWEEN ? AND ?`).all(...args, a, b));
+    const before = await sum(addDays(day, -MEASURE_DAYS), addDays(day, -1)), after = await sum(addDays(day, 1), addDays(day, MEASURE_DAYS));
+    const first = (await spanOf(platform)).first, unit = platform === 'meta' ? 'คนทักแชท' : 'conversion';
+    const summary = [`ใช้เงิน ${fmtMoney(before.cost)} → ${fmtMoney(after.cost)}`, `${unit} ${round(before.conversions, 1)} → ${round(after.conversions, 1)}`, `ต้นทุนต่อ ${unit} ${fmtMoney(before.cpa)} → ${fmtMoney(after.cpa)}`].join(' · ')
+      + (first && first > addDays(day, -MEASURE_DAYS) ? ` (ข้อมูลก่อนปรับไม่ครบ ${MEASURE_DAYS} วัน เริ่มมี ${first})` : '');
+    const seen = p.updated_at;
+    (p.measurement = p.measurement || []).push({ days: MEASURE_DAYS, date: bkkDate(), summary, metrics: { before, after }, at: nowIso() });
+    p.updated_at = nowIso(); history(p, 'measured', 'ระบบ', `${MEASURE_DAYS} วัน`);
+    if ((await S('UPDATE proposals SET updated_at = ?, data = ? WHERE id = ? AND updated_at = ?').run(p.updated_at, JSON.stringify(p), p.id, seen)).changes !== 1) continue;
+    if (compareSettings().notify !== 'off') await postMessage({ from: 'bot', reply_to_message_id: p.chat_message_id, text: `📏 ผลหลังปรับ ${MEASURE_DAYS} วัน ${p.code} · ${p.campaign_name || id}\n${summary}\nเทียบ ${MEASURE_DAYS} วันก่อนกับหลังวันที่ปรับ (ระดับ${set ? 'ชุดโฆษณา' : 'แคมเปญ'}) อาจมีเรื่องอื่นมีผลด้วย` });
+  }
 }
 
 async function listAccounts() {
@@ -822,7 +861,10 @@ async function createProposal(b) {
   const err = validateProposal(b);
   if (err) return fail(400, err);
   const key = targetKey(b);
-  const dup = loadProposal(await S("SELECT data FROM proposals WHERE target_key = ? AND status IN ('pending','approved','executing') LIMIT 1").get(key));
+  // เพิ่มคำ: ที่เดียวกันมีหลายใบได้ถ้าคนละคำ · ชนิดอื่น: ที่เดียวกันได้ใบเดียว
+  const words = x => (x.proposed?.keywords || []).map(k => (typeof k === 'string' ? k : k.text || '').trim().toLowerCase());
+  const mine = /^add_(negative_)?keywords$/.test(b.type) ? new Set(words(b)) : null;
+  const dup = (await S("SELECT data FROM proposals WHERE target_key = ? AND status IN ('pending','approved','executing')").all(key)).map(loadProposal).find(p => !mine || words(p).some(w => mine.has(w)));
   if (dup) return fail(409, `มีคำขอแบบเดียวกันค้างอยู่ (${dup.code})`, { existing_id: dup.id });
   const n = nextSeq('proposal');
   const p = {
@@ -1193,8 +1235,8 @@ async function handleApi(req, url, rawBody) {
   return fail(404, `ไม่รู้จัก endpoint: ${M} ${PREFIX}${p}`);
 }
 
-// UI API (หน้าเว็บของ mock เท่านั้น ไม่ใช้ token) · port ฝั่งเครื่องเปิดแค่ 127.0.0.1 แต่ container อื่นใน network n8n_default
-// เรียก smartboss-mock:8080 ได้ จึงรับเฉพาะ Host ที่เป็นเครื่องนี้ (กัน container อื่น + DNS rebinding),
+// UI API (หน้าเว็บนี้เท่านั้น ไม่ใช้ token) · port ฝั่งเครื่องเปิดแค่ 127.0.0.1 แต่ container อื่นใน network n8n_default
+// เรียก smartboss-web:8080 ได้ จึงรับเฉพาะ Host ที่เป็นเครื่องนี้ (กัน container อื่น + DNS rebinding),
 // Origin ต้องตรงกับ Host (กันเว็บอื่นยิงข้ามมา) และ POST ต้องเป็น application/json (กัน form / text/plain ข้ามเว็บ)
 const LOCAL_HOST = /^(localhost|127\.0\.0\.1|\[::1\])(:\d+)?$/i;
 // เปิดหน้าเว็บจากโดเมนจริง (เช่น Render) ได้เมื่อตั้ง UI_PASSWORD · ใช้ HTTP Basic Auth (ผู้ใช้ UI_USER ค่าเริ่มต้น admin)
@@ -1214,7 +1256,7 @@ function uiBlocked(req) {
     if (!uiAuthOk(req)) return 'AUTH';
   }
   const origin = req.headers.origin;
-  if (origin !== undefined) { let oh = ''; try { oh = new URL(origin).host; } catch { /* Origin: null */ } if (oh.toLowerCase() !== host.toLowerCase()) return 'Origin ไม่ตรงกับหน้าเว็บ mock'; }
+  if (origin !== undefined) { let oh = ''; try { oh = new URL(origin).host; } catch { /* Origin: null */ } if (oh.toLowerCase() !== host.toLowerCase()) return 'Origin ไม่ตรงกับหน้าเว็บนี้'; }
   if (req.method !== 'GET' && !/^application\/json\b/i.test(String(req.headers['content-type'] || ''))) return 'ต้องส่งเป็น application/json';
   return null;
 }
@@ -1352,7 +1394,7 @@ async function handleUi(req, url, rawBody) {
     await postMessage({ from: 'bot', reply_to_message_id: m.message_id, text: reply.text });
     return ok({ message: m, webhook: wh });
   }
-  if (M === 'POST' && p === '/ping') return ok({ webhook: await sendWebhook('ping', { message: 'ทดสอบจาก Smartboss mock' }) });
+  if (M === 'POST' && p === '/ping') return ok({ webhook: await sendWebhook('ping', { message: 'ทดสอบจาก Smartboss' }) });
   if (M === 'POST' && p === '/config') {
     if (body.webhook_url !== undefined) config.webhook_url = String(body.webhook_url).trim();
     if (body.regenerate_token) config.api_token = 'sbads_mock_' + crypto.randomBytes(12).toString('hex');
