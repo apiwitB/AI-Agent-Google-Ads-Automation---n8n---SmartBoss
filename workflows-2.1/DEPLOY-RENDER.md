@@ -41,9 +41,7 @@
 
 ## 3. ตั้งค่า n8n (`https://n8n.poolvillapattayaparty.com`)
 
-1. Environment ของ n8n (ตั้งที่เครื่องที่รัน n8n แล้ว restart):
-   - `SMARTBOSS_WEBHOOK_SECRET=<ค่าเดียวกับใน Render>`
-   - `NODE_FUNCTION_ALLOW_BUILTIN=crypto` (W4 ใช้ตรวจลายเซ็น)
+1. Credential **Smartboss Webhook Secret** (ชนิด **Crypto**): ช่อง **Hmac Secret** ใส่ค่าเดียวกับ `SMARTBOSS_WEBHOOK_SECRET` ใน Render · เลือกที่ node `Compute Signature` (ไม่ต้องตั้ง environment หรือ restart n8n แล้ว)
 2. Credential **Smartboss Ads API** (Header Auth): Name `Authorization` · Value `Bearer <token จากข้อ 2.6>`
    - **Google** (ต้องสร้างใหม่ใน n8n ตัวนี้ credential ไม่ย้ายตามไฟล์ workflow): ชนิด **Google Service Account API** ตั้งชื่อ `Google Service Account account` → ใส่ Service Account Email + Private Key ของ service account ที่ได้รับสิทธิ์ในบัญชี Google Ads → **เปิด "Set up for use in HTTP Request node"** และใส่ Scope `https://www.googleapis.com/auth/adwords`
    - **OpenAI** ตั้งชื่อ `OpenAI account`
@@ -55,7 +53,7 @@
    - หรือสร้างไฟล์ใหม่ที่ใส่ URL ไว้แล้ว แล้ว import ทับ: `$env:SMARTBOSS_BASE_URL = "https://smartboss-ads-web.onrender.com"; node workflows-2.1/build.js` (ไม่ตั้ง = `http://smartboss-web:8080` ใช้ได้เฉพาะ n8n ในเครื่องเดียวกับ Docker ของเว็บ)
    - ถ้าได้ error `getaddrinfo ENOTFOUND smartboss-web` แปลว่ายังใช้ค่าเริ่มต้นอยู่
 4. **Publish** workflow ที่มี W4 (webhook `smartboss-ads-2-1`) เพราะเว็บเรียก production URL `https://n8n.poolvillapattayaparty.com/webhook/smartboss-ads-2-1`
-5. ตั้ง W5 เป็น Error Workflow ของไฟล์รวม
+5. เมนู ⋯ → Settings ของไฟล์รวม: **Timezone = Asia/Bangkok** และ **Error Workflow = W5** (import ลง workflow เดิมแล้วค่านี้ไม่ตามมา ถ้าไม่ตั้ง งานรันตามเวลาของเครื่อง n8n)
 6. ทดสอบ: กด Execute ที่ node `Daily 06:00` → หน้าเว็บบน Render ต้องมีข้อมูลและโพสต์ผลเปรียบเทียบเข้าแชท → หน้า Log ของเว็บต้องเห็น request จาก n8n ได้ 200
 
 ## 4. ย้ายข้อมูลจากเครื่อง (ไม่บังคับ)

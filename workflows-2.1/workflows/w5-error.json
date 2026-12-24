@@ -37,12 +37,25 @@
       }
     },
     {
+      "id": "3e5d1acc-c929-5f20-d874-429874c377ec",
+      "name": "Wake Web",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        440,
+        300
+      ],
+      "parameters": {
+        "jsCode": "const url = $('Workflow Config').first().json.smartboss_base_url + '/health', stop = Date.now() + 150000;\nwhile (true) {\n  try { const r = await this.helpers.httpRequest({ method: 'GET', url, json: true, timeout: 60000 }); if (r && r.ok) break; } catch (e) {}\n  // ปลุกไม่ขึ้นก็ปล่อยให้งานทำต่อ จะได้เห็น error จริงที่ node ที่ส่งข้อมูล\n  if (Date.now() > stop) break;\n  await new Promise(done => setTimeout(done, 5000));\n}\nreturn $input.all();"
+      }
+    },
+    {
       "id": "7a9a9d2c-77d4-41fb-2c40-32bb7beacd12",
       "name": "Format Error",
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
       "position": [
-        440,
+        660,
         300
       ],
       "parameters": {
@@ -55,7 +68,7 @@
       "type": "n8n-nodes-base.if",
       "typeVersion": 2.2,
       "position": [
-        660,
+        880,
         300
       ],
       "parameters": {
@@ -89,7 +102,7 @@
       "type": "n8n-nodes-base.httpRequest",
       "typeVersion": 4.4,
       "position": [
-        880,
+        1100,
         180
       ],
       "parameters": {
@@ -114,7 +127,7 @@
       "type": "n8n-nodes-base.httpRequest",
       "typeVersion": 4.4,
       "position": [
-        880,
+        1100,
         420
       ],
       "parameters": {
@@ -144,7 +157,7 @@
       ],
       "parameters": {
         "content": "## 🟧 W5 Error: แจ้งเมื่อ W1 / W3 / W4 ล้มเหลว\nตั้ง workflow นี้เป็น **Error Workflow** ใน Settings ของไฟล์หลัก (All in one)\n- W1 Sync ล้ม → `/ingest/complete` status failed (เว็บบันทึกรอบที่ล้มและโพสต์ ⚠️ เข้าแชทเอง)\n- อื่นๆ → โพสต์ข้อความเข้าแชท (ชื่อ workflow, node, สาเหตุ)",
-        "width": 1120,
+        "width": 1340,
         "height": 280,
         "color": 2
       }
@@ -182,12 +195,28 @@
       }
     },
     {
+      "id": "ba723ae1-0cef-907a-8ff9-66ae45a66613",
+      "name": "Note: Wake Web",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        430,
+        430
+      ],
+      "parameters": {
+        "content": "⏳ ปลุกเว็บให้ตื่นก่อน (แผนฟรีหลับเมื่อไม่มีคนใช้) รอไม่เกิน 2-3 นาที",
+        "width": 210,
+        "height": 100,
+        "color": 2
+      }
+    },
+    {
       "id": "362750f7-4ee7-c981-2fad-0ce298a2a486",
       "name": "Note: Format Error",
       "type": "n8n-nodes-base.stickyNote",
       "typeVersion": 1,
       "position": [
-        430,
+        650,
         430
       ],
       "parameters": {
@@ -203,7 +232,7 @@
       "type": "n8n-nodes-base.stickyNote",
       "typeVersion": 1,
       "position": [
-        650,
+        870,
         430
       ],
       "parameters": {
@@ -219,7 +248,7 @@
       "type": "n8n-nodes-base.stickyNote",
       "typeVersion": 1,
       "position": [
-        870,
+        1090,
         310
       ],
       "parameters": {
@@ -235,7 +264,7 @@
       "type": "n8n-nodes-base.stickyNote",
       "typeVersion": 1,
       "position": [
-        870,
+        1090,
         550
       ],
       "parameters": {
@@ -259,6 +288,17 @@
       ]
     },
     "Workflow Config": {
+      "main": [
+        [
+          {
+            "node": "Wake Web",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Wake Web": {
       "main": [
         [
           {
