@@ -10,6 +10,7 @@ const ga4 = require('./ga4');
 const meta = require('./meta');
 const gHistory = require('./google-history');
 const { weeklyReview } = require('./weekly-review');
+const { chatReply } = require('./chat-reply');
 const fs = require('node:fs');
 const path = require('node:path');
 const { AsyncLocalStorage } = require('node:async_hooks');
@@ -385,6 +386,13 @@ async function buildReport(q) {
     scope, filters: F, options, row_counts: { campaigns: [campaigns.length, campaignsAll.length], ad_groups: [adGroups.length, adGroupsAll.length], keywords: [keywords.length, keywordsAll.length], ads: [ads.length, adsAll.length], search_terms: [F.conv ? stAll.length : st.total, st.total] } };
 }
 
+// มีข้อมูลตั้งแต่วันไหน · ดึงสำเร็จถึงวันไหน · ใช้เงินล่าสุดวันไหน (ใช้แยก "฿0" กับ "ยังไม่ได้ดึง")
+async function spanOf(platform) {
+  const [table, where] = platform === 'google' ? ['campaign_daily', '1 = 1'] : ['social_daily', 'platform = ?'], args = platform === 'google' ? [] : [platform];
+  const r = await S(`SELECT MIN(date) AS first, MAX(CASE WHEN cost > 0 THEN date END) AS last_spend FROM ${table} WHERE ${where}`).get(...args);
+  const run = await S("SELECT MAX(date_to) AS d FROM ingest_runs WHERE platform = ? AND status = 'success'").get(platform);
+  return { first: r?.first || null, lastSpend: r?.last_spend || null, synced: run?.d || null };
+}
 async function searchTerms(q) {
   const customerId = cleanId(q.customer_id || '');
   const { from, to } = defaultPeriod(q);
@@ -672,12 +680,49 @@ async function saveProposal(p) {
 }
 function history(p, action, by, note) { (p.history = p.history || []).push({ at: nowIso(), action, by, note: note || null }); }
 async function findProposal(id) { return loadProposal(await S('SELECT data FROM proposals WHERE id = ? OR code = ?').get(id, id)); }
+// เปลี่ยนสถานะเฉพาะเมื่อยังเป็นสถานะเดิม (มีคนกด / n8n จองไปพอดี = ไม่ทับ)
+async function moveProposal(p, from) {
+  return (await S('UPDATE proposals SET status = ?, updated_at = ?, data = ? WHERE id = ? AND status = ?').run(p.status, p.updated_at, JSON.stringify(p), p.id, from)).changes === 1;
+}
+const EXECUTE_TIMEOUT_MIN = 30;
+const RESEND_MIN = [5, 30, 120, 360, 720]; // นาทีหลังกดอนุมัติ
+// คำขอที่ไม่มีใครทำต่อต้องจบเอง ไม่งั้นค้างและกันไม่ให้สร้างคำขอแบบเดียวกันอีก
+//   pending เกินเวลา → expired · approved แต่ n8n ไม่มารับ → expired · executing แล้วเงียบ → failed (ไม่รู้ผล)
 async function expireOld() {
   for (const row of await S("SELECT data FROM proposals WHERE status = 'pending' AND expires_at < ?").all(nowIso())) {
     const p = loadProposal(row);
     p.status = 'expired'; p.updated_at = nowIso(); history(p, 'expired', 'ระบบ');
-    await saveProposal(p);
+    await moveProposal(p, 'pending');
   }
+  const ago = min => new Date(Date.now() - min * 6e4).toISOString();
+  const hours = num(settings().policy.proposal_expiry_hours) || 24;
+  for (const row of await S("SELECT data FROM proposals WHERE status = 'approved' AND updated_at < ?").all(ago(hours * 60))) {
+    const p = loadProposal(row);
+    p.status = 'expired'; p.updated_at = nowIso(); p.error = `อนุมัติแล้วแต่ n8n ไม่มารับไปทำภายใน ${hours} ชม. ไม่มีอะไรเปลี่ยน`; history(p, 'expired', 'ระบบ', p.error);
+    if (await moveProposal(p, 'approved')) await postMessage({ from: 'bot', reply_to_message_id: p.chat_message_id, text: `⚠️ หมดอายุ ${p.code}\n${p.error}` });
+  }
+  for (const row of await S("SELECT data FROM proposals WHERE status = 'executing' AND updated_at < ?").all(ago(EXECUTE_TIMEOUT_MIN))) {
+    const p = loadProposal(row), where = PLATFORM_TH[p.platform] || p.platform;
+    p.status = 'failed'; p.timed_out = true; p.updated_at = nowIso(); p.error = `n8n ไม่ส่งผลกลับใน ${EXECUTE_TIMEOUT_MIN} นาที จึงไม่รู้ว่าแก้ไปแล้วหรือยัง ให้เช็กใน ${where} ก่อนทำอะไรต่อ`; history(p, 'failed', 'ระบบ', p.error);
+    if (await moveProposal(p, 'executing')) await postMessage({ from: 'bot', reply_to_message_id: p.chat_message_id, mention_user_ids: p.decided_by ? [p.decided_by] : [], text: `⚠️ ไม่ได้ผลกลับ ${p.code}\n${p.error}` });
+  }
+}
+const approvedEvent = p => ({ id: p.id, code: p.code, type: p.type, customer_id: p.customer_id });
+// n8n ล่มหรือเปิด kill_switch ตอนกดอนุมัติ → ส่งซ้ำตามรอบ · ส่งซ้ำได้ปลอดภัยเพราะ /claim ให้จองได้ครั้งเดียว
+let resending = false;
+async function resendApproved() {
+  if (resending) return;
+  resending = true;
+  try {
+    await expireOld();
+    for (const row of await S("SELECT data FROM proposals WHERE status = 'approved'").all()) {
+      const p = loadProposal(row), min = (Date.now() - Date.parse(p.decided_at)) / 6e4;
+      const due = RESEND_MIN.filter(m => m <= min).length;
+      if (!(due > (p.resends || 0))) continue;
+      p.resends = due; // ข้ามรอบที่เลยมาแล้ว (เช่นเว็บเพิ่งตื่น) ส่งครั้งเดียว
+      if (await moveProposal(p, 'approved')) await sendWebhook('proposal.approved', approvedEvent(p));
+    }
+  } finally { resending = false; }
 }
 function targetKey(b) {
   return [b.type, cleanId(b.customer_id || b.account_id), b.campaign_id || '', b.ad_group_id || '', b.target_id || '', b.adset_id || '', b.adgroup_id || ''].join('|');
@@ -919,9 +964,10 @@ async function result(p, b) {
   const st = b.status;
   // simulated = โหมดจำลองของ W4 (google_write_mode = simulate) ไม่ได้แก้ Google Ads จริง
   if (!['applied', 'failed', 'stale', 'simulated'].includes(st)) return fail(400, 'status ต้องเป็น applied | failed | stale | simulated');
-  if (p.status !== 'executing') return fail(409, `ต้อง claim ก่อน (สถานะตอนนี้ ${p.status})`, { status: p.status });
+  // timed_out = เว็บเลิกรอไปแล้ว แต่ผลจริงเพิ่งมาถึง → รับไว้แทนคำว่าไม่รู้ผล
+  if (p.status !== 'executing' && !(p.status === 'failed' && p.timed_out)) return fail(409, `ต้อง claim ก่อน (สถานะตอนนี้ ${p.status})`, { status: p.status });
   p.status = st; p.result = b.result || null; p.error = b.error || null; p.payload_hash = b.payload_hash || p.payload_hash || null;
-  p.executed_at = nowIso(); p.updated_at = nowIso();
+  p.timed_out = false; p.executed_at = nowIso(); p.updated_at = nowIso();
   history(p, st, 'n8n', b.error);
   await saveProposal(p);
   if (st === 'applied') await postMessage({ from: 'bot', reply_to_message_id: p.chat_message_id, text: `✅ ปรับสำเร็จ ${p.code} · ${describe(p)}${b.result?.warning ? '\n⚠️ ' + b.result.warning : ''}` });
@@ -1290,8 +1336,9 @@ async function handleUi(req, url, rawBody) {
     if (r.changes !== 1) return fail(409, 'มีคนตัดสินไปแล้ว');
     await postMessage({ from: 'system', reply_to_message_id: prop.chat_message_id, text: `${prop.decided_by_name} ${dm[2] === 'approve' ? 'อนุมัติ' : 'ปฏิเสธ'} ${prop.code}${prop.edited_by_approver ? ' (แก้ค่า)' : ''}${body.reason ? ': ' + body.reason : ''}` });
     const wh = dm[2] === 'approve'
-      ? await sendWebhook('proposal.approved', { id: prop.id, code: prop.code, type: prop.type, customer_id: prop.customer_id })
+      ? await sendWebhook('proposal.approved', approvedEvent(prop))
       : await sendWebhook('proposal.rejected', { id: prop.id, code: prop.code, type: prop.type, customer_id: prop.customer_id, reason: body.reason || null });
+    if (dm[2] === 'approve' && (wh.error || wh.status >= 400)) await postMessage({ from: 'system', reply_to_message_id: prop.chat_message_id, text: `ส่ง ${prop.code} ให้ n8n ไม่ได้ (${wh.error || 'HTTP ' + wh.status}) ยังไม่มีอะไรเปลี่ยน ระบบจะส่งซ้ำให้เอง` });
     return ok({ proposal: publicProposal(prop), webhook: wh });
   }
   if (M === 'POST' && p === '/chat') {
@@ -1299,7 +1346,10 @@ async function handleUi(req, url, rawBody) {
     if (!body.text) return fail(400, 'พิมพ์ข้อความก่อน');
     const m = await postMessage({ from: 'user', user_id: body.user_id, text: body.text, reply_to_message_id: body.reply_to_message_id });
     const wh = await sendWebhook('bot.message', { user_id: m.user_id, user_name: m.user_name, message_id: m.message_id, reply_to_message_id: m.reply_to_message_id, text: m.text, sent_at: m.sent_at, can_approve: true });
-    if (wh.error || wh.status >= 400) await postMessage({ from: 'system', reply_to_message_id: m.message_id, text: 'ตอนนี้ติดต่อ n8n ไม่ได้ (' + (wh.error || 'HTTP ' + wh.status) + ')' });
+    const reply = await chatReply(m.text, { buildReport, socialReport, spanOf, today: bkkDate(), addDays });
+    // สรุปยอดตอบได้เองจากฐานข้อมูล จึงเตือนเรื่อง n8n เฉพาะข้อความอื่น
+    if (!reply.summary && (wh.error || wh.status >= 400)) await postMessage({ from: 'system', reply_to_message_id: m.message_id, text: 'ตอนนี้ติดต่อ n8n ไม่ได้ (' + (wh.error || 'HTTP ' + wh.status) + ')' });
+    await postMessage({ from: 'bot', reply_to_message_id: m.message_id, text: reply.text });
     return ok({ message: m, webhook: wh });
   }
   if (M === 'POST' && p === '/ping') return ok({ webhook: await sendWebhook('ping', { message: 'ทดสอบจาก Smartboss mock' }) });
@@ -1375,10 +1425,11 @@ const server = http.createServer(async (req, res) => {
 
 if (require.main === module) {
   init().then(() => server.listen(PORT, () => {
+    setInterval(() => resendApproved().catch(e => console.error('resend', e.message)), 60e3).unref();
     console.log(`Smartboss web (workflows 2.1) ready on :${PORT} · database ${DB_LABEL}`);
     console.log(`  Webhook to : ${config.webhook_url} (secret ${process.env.SMARTBOSS_WEBHOOK_SECRET ? 'set' : 'NOT set'})`);
   })).catch(e => { console.error('start failed:', e.message); process.exit(1); });
   const stop = async () => { server.close(); await flushKv(); await pool.end(); process.exit(0); };
   process.on('SIGTERM', stop); process.on('SIGINT', stop);
 }
-module.exports = { server, pool, init, flushKv };
+module.exports = { server, pool, init, flushKv, resendApproved };

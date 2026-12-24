@@ -519,7 +519,7 @@ return [{ json: { platform: 'google', customer_id: cid, period_from: p.from, per
 } else if (type === 'add_negative_keywords') {`]
   ]));
   const read = fromV7('Read Current Value'); read.jsonHeaders = ADS_HEADERS;
-  W.node('Read Current Value', 'n8n-nodes-base.httpRequest', 4.4, [1760, Y], read, { retryOnFail: true, maxTries: 3, waitBetweenTries: 2000 });
+  W.node('Read Current Value', 'n8n-nodes-base.httpRequest', 4.4, [1760, Y], read, { onError: 'continueRegularOutput', retryOnFail: true, maxTries: 3, waitBetweenTries: 2000 });
   W.node('Check Current Value', 'n8n-nodes-base.code', 2, [1980, Y], patchCode(fromV7('Check Current Value'), [
     ["  else if (cfg.guard_auto_apply !== true) stale_error = 'guard_auto_apply ปิดอยู่';", "  else if (req.source === 'auto' && cfg.guard_auto_apply !== true) stale_error = 'guard_auto_apply ปิดอยู่';"],
     ["} else if (type === 'add_negative_keywords') {", `} else if (type === 'pause_ad_group') {
@@ -571,7 +571,15 @@ return [{ json: { platform: 'google', customer_id: cid, period_from: p.from, per
   read_back_query = 'SELECT ad_group.id, ad_group_ad.ad.id, ad_group_ad.status FROM ad_group_ad WHERE ad_group.id = ' + req.ad_group_id + ' AND ad_group_ad.ad.id = ' + req.criterion_id;
   out.expected_status = 'PAUSED';
 } else if (type === 'add_negative_keywords') {`],
-    ["['campaignBudgets', 'adGroupCriteria', 'campaignCriteria', 'campaigns']", "['campaignBudgets', 'adGroupCriteria', 'campaignCriteria', 'campaigns', 'adGroups', 'adGroupAds']"]
+    ["['campaignBudgets', 'adGroupCriteria', 'campaignCriteria', 'campaigns']", "['campaignBudgets', 'adGroupCriteria', 'campaignCriteria', 'campaigns', 'adGroups', 'adGroupAds']"],
+    // อ่านไม่ได้ = แถวว่าง ซึ่งคำขอเพิ่มคำจะเข้าใจว่า "ยังไม่มีคำนี้" → ต้องหยุดก่อนถึง Mutate เสมอ
+    ['out.dry_run = !LIVE;', `out.dry_run = !LIVE;
+out.read_failed = !!res.error;
+if (res.error) {
+  ${META_ERROR.replace(/\n/g, '\n  ')}
+  matches = false; mutate = null;
+  stale_error = 'อ่านค่าจาก Google ไม่ได้ จึงไม่ได้ส่งคำสั่งแก้: ' + metaError(res.error).slice(0, 300);
+}`]
   ]), { notes: 'เทียบค่าจริงกับ before · สร้าง body ให้ Mutate Google Ads · ยิงจริงเฉพาะ execute_mode = live และบัญชีอยู่ใน allowed_customer_ids · ห้าม remove' });
   W.node('Value Still Matches?', 'n8n-nodes-base.if', 2.2, [2200, Y], IF('vm', '={{ $json.matches }}'));
   const mut = fromV7('Apply Change'); mut.jsonHeaders = ADS_HEADERS;
@@ -581,9 +589,9 @@ return [{ json: { platform: 'google', customer_id: cid, period_from: p.from, per
 const c = $json;
 return { json: { proposal_id: c.proposal_id, status: 'simulated', error: null, result: { simulated: true, before: c.before_value || c.before_amount, current_value: c.current_value || c.current_amount, after: c.after_value || c.new_amount, request: c.mutate, dry_run: true } } };` });
   W.sb('Report Simulated', [2860, Y - 340], 'POST', 'proposals/{{ $json.proposal_id }}/result', '={{ JSON.stringify({ status: $json.status, error: null, result: $json.result }) }}', { retryOnFail: true, maxTries: 3, waitBetweenTries: 2000 });
-  W.node('Mutate Google Ads', 'n8n-nodes-base.httpRequest', 4.4, [2640, Y], mut, { onError: 'continueErrorOutput', notes: 'node เดียวในชุด 2.1 ที่เขียน Google Ads ได้ (กฎเหล็กข้อ 2)' });
+  W.node('Mutate Google Ads', 'n8n-nodes-base.httpRequest', 4.4, [2640, Y], mut, { onError: 'continueRegularOutput', notes: 'node เดียวในชุด 2.1 ที่เขียน Google Ads ได้ (กฎเหล็กข้อ 2) · ไม่ลองซ้ำเอง: ถ้าคำตอบหาย Read Back จะบอกว่าแก้ไปแล้วหรือยัง' });
   const back = fromV7('Read Back Value'); back.jsonHeaders = ADS_HEADERS;
-  W.node('Read Back Value', 'n8n-nodes-base.httpRequest', 4.4, [2860, Y - 160], back, { retryOnFail: true, maxTries: 3, waitBetweenTries: 2000 });
+  W.node('Read Back Value', 'n8n-nodes-base.httpRequest', 4.4, [2860, Y], back, { onError: 'continueRegularOutput', retryOnFail: true, maxTries: 3, waitBetweenTries: 2000 });
   const applied = patchCode(fromV7('Result: Applied'), [["['Apply Change']", "['Mutate Google Ads']"], ["} else if (type === 'add_negative_keywords') {", `} else if (type === 'add_keywords') {
   const have = new Set(rows.map((r) => String(r.adGroupCriterion?.keyword?.text ?? '').toLowerCase() + '|' + String(r.adGroupCriterion?.keyword?.matchType ?? '').toUpperCase()));
   const missing = (c.negatives || []).filter((x) => !have.has(String(x.text).toLowerCase() + '|' + String(x.match_type).toUpperCase()));
@@ -593,10 +601,21 @@ return { json: { proposal_id: c.proposal_id, status: 'simulated', error: null, r
   after_value = (type === 'pause_ad' ? rows[0]?.adGroupAd?.status : rows[0]?.adGroup?.status) ?? '';
   ok = after_value === 'PAUSED';
   if (!ok) error = 'อ่านสถานะกลับมาไม่ใช่ PAUSED (' + (after_value || 'ไม่พบ') + ')';
-} else if (type === 'add_negative_keywords') {`]]);
-  W.node('Result: Applied', 'n8n-nodes-base.code', 2, [3080, Y - 160], applied);
-  W.node('Result: Failed', 'n8n-nodes-base.set', 3.4, [3080, Y], fromV7('Result: Failed'));
-  W.node('Result: Stale', 'n8n-nodes-base.set', 3.4, [3080, Y + 160], fromV7('Result: Stale'));
+} else if (type === 'add_negative_keywords') {`],
+    // เชื่อค่าที่อ่านกลับ ไม่เชื่อแค่คำตอบของ Mutate (เหมือนฝั่ง Meta)
+    ["if (c.dry_run) { ok = false; error = '", `${META_ERROR}
+const sendError = ap.error ? metaError(ap.error).slice(0, 300) : '';
+if (res.error) {
+  ok = false; after_value = ''; after_amount = null;
+  error = sendError ? 'ส่งคำสั่งแล้วได้ error และอ่านค่ากลับไม่ได้ จึงไม่รู้ว่าแก้ไปแล้วหรือยัง ให้เช็กใน Google Ads ก่อนทำอะไรต่อ · ' + sendError
+    : 'Google รับคำสั่งแล้ว แต่อ่านค่ากลับไม่ได้ ค่าอาจเปลี่ยนไปแล้ว ให้เช็กใน Google Ads ก่อนทำอะไรต่อ';
+} else if (!ok && sendError) error = 'Google ไม่รับคำสั่ง: ' + sendError;
+if (c.dry_run && sendError) { ok = false; error = 'Google ตรวจคำสั่งแล้วไม่ผ่าน (ไม่ได้แก้จริง): ' + sendError; }
+else if (c.dry_run) { ok = false; error = '`]]);
+  W.node('Result: Applied', 'n8n-nodes-base.code', 2, [3080, Y], applied);
+  const staleSet = fromV7('Result: Stale');
+  staleSet.assignments.assignments.find(a => a.name === 'status').value = "={{ $('Check Current Value').item.json.read_failed ? 'failed' : 'stale' }}";
+  W.node('Result: Stale', 'n8n-nodes-base.set', 3.4, [3080, Y + 160], staleSet);
   W.sb('Report Result', [3300, Y], 'POST', 'proposals/{{ $json.proposal_id }}/result',
     "={{ JSON.stringify({ status: $json.status, error: $json.status === 'applied' ? null : $json.error, result: { resource_names: $json.resource_names, before: $json.before_value || $json.before_amount, after: $json.after_value || $json.after_amount, request: $('Check Current Value').item.json.mutate ?? null, dry_run: $('Check Current Value').item.json.dry_run } }) }}",
     { retryOnFail: true, maxTries: 3, waitBetweenTries: 2000 });
@@ -612,9 +631,9 @@ return { json: { proposal_id: c.proposal_id, status: 'simulated', error: null, r
   W.link('Value Still Matches?', 'Simulate Google Write?', 0);
   W.link('Simulate Google Write?', 'Result: Simulated', 0); W.link('Simulate Google Write?', 'Mutate Google Ads', 1);
   W.link('Result: Simulated', 'Report Simulated'); W.link('Value Still Matches?', 'Result: Stale', 1);
-  W.link('Mutate Google Ads', 'Read Back Value', 0); W.link('Mutate Google Ads', 'Result: Failed', 1);
+  W.link('Mutate Google Ads', 'Read Back Value');
   W.link('Read Back Value', 'Result: Applied');
-  for (const r of ['Result: Applied', 'Result: Failed', 'Result: Stale']) W.link(r, 'Report Result');
+  for (const r of ['Result: Applied', 'Result: Stale']) W.link(r, 'Report Result');
 
   W.sticky('Note Config', [-40, -120], 660, 280, 4, `## ⚙️ ตั้งค่า W4 Execute
 - webhook path \`${WEBHOOK_PATH}\` → ตั้งที่หน้าตั้งค่าของเว็บ: \`http://n8n:5678/webhook/${WEBHOOK_PATH}\`

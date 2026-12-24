@@ -169,6 +169,12 @@ async function runCode(wf, nodeName, { runs = {}, input = [], runIndex = 0 } = {
       assert.equal(neg.score, 40); assert.deepEqual(neg.proposed.keywords, [{ text: term.search_term, match_type: 'EXACT' }]);
       assert.ok(checked.cards.every(c => !c.validate.operations.some(o => 'remove' in o)));
     });
+    await step('checkProposals: แคมเปญที่หยุดอยู่ → ไม่เสนอปรับอะไรในแคมเปญนั้น', async () => {
+      const paused = JSON.parse(JSON.stringify(input));
+      paused.ai_input.campaigns.find(c => c.campaign_id === '101').status = 'PAUSED';
+      const r = checkProposals(paused, [P({ type: 'set_campaign_budget', campaign_id: '101', proposed_amount: 1100, reason_th: 'เพิ่มงบเพราะได้ผลดีมาก', references: [{ source: 'campaign.cpa' }] })], [{ index: 0, pass: true, score: 90 }]);
+      assert.equal(r.cards.length, 0); assert.match(r.rejected[0].reason, /ไม่ได้เปิดอยู่/);
+    });
     await step('checkProposals: อ้าง CPA ทั้งบัญชีในเหตุผลได้ (เคสจริง 58.94 เคยถูกตีกลับ) · ไม่มีแผน/อ้างอิง → ตีกลับ', async () => {
       const acpa = input.ai_input.totals.cpa;
       const ok = checkProposals(input, [P({ type: 'set_campaign_budget', campaign_id: '101', proposed_amount: 1100, reason_th: `CPA ${c101.cpa} บาท ต่ำกว่าค่าเฉลี่ยบัญชี ${acpa} บาท`, references: [{ source: 'campaign.cpa' }, { source: 'account.cpa' }] })], [{ index: 0, pass: true, score: 90 }]);
@@ -363,6 +369,33 @@ async function runCode(wf, nodeName, { runs = {}, input = [], runIndex = 0 } = {
       assert.equal(res.status, 200, JSON.stringify(res.body)); assert.equal(res.body.status, 'simulated');
       const after = (await api('GET', '/proposals/' + p.id)).body.proposal;
       assert.equal(after.status, 'simulated'); assert.equal(after.result.simulated, true);
+    });
+    await step('W4 Google: อ่านไม่ได้ = ไม่ยิงและรายงาน · ยิงแล้วเชื่อค่าที่อ่านกลับ · อ่านกลับไม่ได้ = บอกว่าไม่รู้ผล', async () => {
+      const cfg = Object.fromEntries(w4.nodes.find(n => n.name === 'Workflow Config').parameters.assignments.assignments.map(a => [a.name, a.value]));
+      const err = { error: { message: 'The service is currently unavailable' } };
+      const base = { proposal_id: 'p1', customer_id: CID, campaign_id: '101', ad_group_id: '501', before_amount: 1000, new_amount: 1100, before_value: '฿1,000' };
+      const check = (rq, input) => runCode(w4, 'Check Current Value', { runs: { 'Workflow Config': [[{ ...cfg, execute_mode: 'live', allowed_customer_ids: CID }]], 'Build Read Request': [[rq]] }, input: [input] }).then(r => r[0]);
+      // เพิ่มคำ: อ่านไม่ได้แล้วแถวว่าง เคยถูกมองว่า "ยังไม่มีคำนี้" แล้วยิงได้
+      for (const rq of [{ ...base, change_type: 'set_campaign_budget' }, { ...base, change_type: 'add_keywords', negatives: [{ text: 'คำใหม่' }] }, { ...base, change_type: 'add_negative_keywords', negatives: [{ text: 'ฟรี' }] }, { ...base, change_type: 'pause_ad_group' }]) {
+        const r = await check(rq, err);
+        assert.deepEqual([r.matches, r.mutate, r.read_failed], [false, null, true], rq.change_type); assert.match(r.stale_error, /อ่านค่าจาก Google ไม่ได้.*unavailable/);
+      }
+      const cur = { ...base, change_type: 'set_campaign_budget', dry_run: false };
+      const done = async (sent, back, c = cur) => (await runCode(w4, 'Result: Applied', { runs: { 'Check Current Value': [[c]], 'Mutate Google Ads': [[sent]] }, input: [back] }))[0];
+      const sentOk = { results: [{ resourceName: 'customers/1/campaignBudgets/9' }] }, at = n => ({ results: [{ campaignBudget: { amountMicros: String(n * 1e6) } }] });
+      assert.equal((await done(sentOk, at(1100))).status, 'applied');
+      const blind = await done(sentOk, err); assert.equal(blind.status, 'failed'); assert.match(blind.error, /Google รับคำสั่งแล้ว แต่อ่านค่ากลับไม่ได้.*เช็กใน Google Ads/); assert.equal(blind.after_value || blind.after_amount, null);
+      assert.equal((await done(err, at(1100))).status, 'applied', 'คำตอบหายแต่ค่าเปลี่ยนแล้ว');
+      const no = await done(err, at(1000)); assert.equal(no.status, 'failed'); assert.match(no.error, /Google ไม่รับคำสั่ง.*unavailable/);
+      const both = await done(err, err); assert.equal(both.status, 'failed'); assert.match(both.error, /ไม่รู้ว่าแก้ไปแล้วหรือยัง/);
+      assert.match((await done(err, at(1000), { ...cur, dry_run: true })).error, /Google ตรวจคำสั่งแล้วไม่ผ่าน.*unavailable/);
+      for (const wf of [w4, all]) {
+        for (const n of ['Read Current Value', 'Mutate Google Ads', 'Read Back Value']) assert.equal(wf.nodes.find(x => x.name === n).onError, 'continueRegularOutput', n);
+        assert.ok(!wf.nodes.find(x => x.name === 'Mutate Google Ads').retryOnFail, 'ห้ามยิงซ้ำเอง');
+        const next = n => wf.connections[n].main.flat().map(x => x.node);
+        assert.deepEqual([next('Mutate Google Ads'), next('Read Back Value'), next('Result: Applied')], [['Read Back Value'], ['Result: Applied'], ['Report Result']]);
+        assert.match(wf.nodes.find(x => x.name === 'Result: Stale').parameters.assignments.assignments.find(a => a.name === 'status').value, /read_failed \? 'failed' : 'stale'/);
+      }
     });
     await step('ไฟล์หลัก: ครบทุกงาน · ตั้งค่าจุดเดียว · แต่ละ trigger ไปถูกแถว · $("…") ชี้ node ที่มีจริง · AI ไปไม่ถึง Mutate', async () => {
       const real = wf => wf.nodes.filter(n => !n.type.includes('stickyNote'));
