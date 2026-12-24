@@ -29,17 +29,17 @@ function parse(text, today, addDays) {
   return { period: found[0], platforms };
 }
 
-// span = { first: วันแรกที่มีข้อมูล, synced: ดึงสำเร็จถึงวันไหน, lastSpend } · วันที่ดึงแล้วแต่ไม่มีแถว = ไม่ได้ใช้เงิน (Google / Meta ไม่ส่งแถวของวันที่ไม่มีโฆษณา)
+// span = { first: วันแรกที่มีข้อมูล, synced: ดึงสำเร็จถึงวันไหน, lastSpend } · วันที่ดึงแล้วแต่ไม่มีแถว = ไม่ได้ใช้เงิน (Google ไม่ส่งแถวของวันนั้น · Meta อาจส่งแถวยอด 0)
 function platformLine(name, report, p, span, unit) {
-  const have = report.daily.length, t = report.totals, first = span.first;
+  const have = report.daily.filter(d => d.cost > 0).length, t = report.totals, first = span.first;
   const upTo = [span.synced, report.daily.at(-1)?.date].filter(Boolean).sort().at(-1) || null;
-  if (!have) {
+  if (!have && !t.conversions) {
     if (!upTo || !first || upTo < p.from || first > p.to) return `${name}: ยังไม่มีข้อมูลช่วงนี้${upTo ? ` (ดึงถึง ${thDate(upTo)})` : ''}`;
     return `${name}: ฿0 ไม่มีการใช้เงิน${span.lastSpend ? ` · ใช้เงินล่าสุด ${thDate(span.lastSpend)}` : ''}${upTo < p.to ? ` (ข้อมูลถึง ${thDate(upTo)})` : ''}`;
   }
   const notes = [have < p.days ? `ใช้เงิน ${have} จาก ${p.days} วัน` : null, first && first > p.from ? `ข้อมูลเริ่ม ${thDate(first)}` : null, upTo < p.to ? `ข้อมูลถึง ${thDate(upTo)}` : null].filter(Boolean);
   const cpa = t.conversions ? ` · เฉลี่ย ฿${fmt(t.cpa)}/${unit}` : '';
-  return `${name}: ใช้ไป ฿${fmt(t.cost)} · ${fmt(t.clicks)} คลิก · ${fmt(t.conversions)} ${unit}${cpa}${notes.length ? ` (${notes.join(' · ')})` : ''}`;
+  return `${name}: ใช้ไป ฿${fmt(t.cost)} · ${t.link_clicks === undefined || t.link_clicks === null ? `${fmt(t.clicks)} คลิก` : `${fmt(t.link_clicks)} คลิกลิงก์`} · ${fmt(t.conversions)} ${unit}${cpa}${notes.length ? ` (${notes.join(' · ')})` : ''}`;
 }
 
 // คืน { summary, text } · summary = false คือไม่เข้าใจหรือทำไม่ได้

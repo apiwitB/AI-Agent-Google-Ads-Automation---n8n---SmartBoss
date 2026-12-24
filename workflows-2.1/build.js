@@ -132,7 +132,7 @@ const built = {};
     ['history_days', 180, 'number'],
     ['enable_sync', true, 'boolean']
   ]));
-  W.node('Run Context', 'n8n-nodes-base.code', 2, [440, 300], { jsCode: `// ช่วงวันที่ (เวลาไทย นับถึงเมื่อวาน) · หน้าเปรียบเทียบต้องมีข้อมูลย้อนหลังอย่างน้อย 31 วัน
+  W.node('Run Context', 'n8n-nodes-base.code', 2, [440, 300], { jsCode: `// ช่วงวันที่ (เวลาไทย นับถึงเมื่อวาน) · การเทียบ 30 วันต้องมีข้อมูลย้อนหลังอย่างน้อย 31 วัน
 const cfg = ${CFG};
 const customer_id = String(cfg.customer_id || '').replace(/-/g, '');
 if (!/^\\d{10}$/.test(customer_id)) throw new Error('ใส่ customer_id 10 หลักใน Workflow Config ก่อน');
@@ -273,7 +273,7 @@ return [{ json: { customer_id: cid, rows } }];` });
   W.sticky('Note Config', [-40, -120], 680, 260, 4, `## ⚙️ ตั้งค่า W1 Sync
 - **customer_id** เลขบัญชี 10 หลัก (ห้ามว่าง) · **login_customer_id** ใส่เมื่อเข้าผ่าน MCC
 - **smartboss_base_url** = \`${BASE_URL}\` (เว็บ workflows 2.1 · n8n ที่ออกเน็ตต้องเป็น URL จริง เช่น Render)
-- **sync_days** ย้อนหลังที่ดึง (ขั้นต่ำ 31 เพราะหน้าเปรียบเทียบใช้ 30 วัน + วันล่าสุด) · ดึงซ้ำได้ (upsert)
+- **sync_days** ย้อนหลังที่ดึง (ขั้นต่ำ 31 เพราะการเทียบใช้ 30 วัน + วันล่าสุด) · ดึงซ้ำได้ (upsert)
 - **enable_sync** = false เพื่อหยุดงานนี้ (อย่าใช้ปิด node แทน)`);
   W.sticky('Note Sync Row', [860, -120], 5080, 220, 5, `## 🟦 W1 Sync: อ่าน Google Ads อย่างเดียว → เว็บ workflows 2.1 (Postgres) · ไม่มี AI · ไม่มี mutate
 accounts → campaigns → ad-groups → keywords → search-terms → ads (โฆษณา) → **/ingest/complete** · พอเรียก complete เว็บจะเทียบวันล่าสุดกับค่าเฉลี่ย 7/14/30 วัน แล้วโพสต์แจ้งเตือนเข้าแชทเอง (ไม่ต้องมี workflow เปรียบเทียบแยก)
@@ -505,6 +505,7 @@ return [{ json: { platform: 'google', customer_id: cid, period_from: p.from, per
   // 2.1: เพิ่มระดับกลุ่มโฆษณา / โฆษณา และให้หยุดแคมเปญได้เมื่อคนกดอนุมัติ (v7 ให้เฉพาะ Budget Guard)
   const patchCode = (params, pairs) => { for (const [a, b] of pairs) { if (params.jsCode.split(a).length !== 2) throw new Error('W4 patch: ' + a.slice(0, 60)); params.jsCode = params.jsCode.replace(a, () => b); } return params; };
   W.node('Build Read Request', 'n8n-nodes-base.code', 2, [1540, Y], patchCode(fromV7('Build Read Request'), [
+    ["'SELECT campaign.id, campaign.campaign_budget,", "'SELECT campaign.id, campaign.status, campaign.campaign_budget,"],
     ["  if (j.source !== 'auto' || j.decided_by !== 'Budget Guard') throw new Error('pause_campaign ใช้ได้เฉพาะ Budget Guard');",
      "  if (j.source === 'auto' && j.decided_by !== 'Budget Guard') throw new Error('pause_campaign อัตโนมัติใช้ได้เฉพาะ Budget Guard');"],
     ["} else if (type === 'add_negative_keywords') {", `} else if (type === 'pause_ad_group') {
@@ -521,6 +522,8 @@ return [{ json: { platform: 'google', customer_id: cid, period_from: p.from, per
   const read = fromV7('Read Current Value'); read.jsonHeaders = ADS_HEADERS;
   W.node('Read Current Value', 'n8n-nodes-base.httpRequest', 4.4, [1760, Y], read, { onError: 'continueRegularOutput', retryOnFail: true, maxTries: 3, waitBetweenTries: 2000 });
   W.node('Check Current Value', 'n8n-nodes-base.code', 2, [1980, Y], patchCode(fromV7('Check Current Value'), [
+    // แคมเปญอาจถูกหยุดหลังเสนอ: ปรับงบไปก็ไม่มีผล และจะกลับมาใช้งบใหม่ตอนเปิดโดยไม่มีใครรู้
+    ["  resource_name = rows[0]?.campaign?.campaignBudget ?? '';", "  if (rows.length && rows[0].campaign?.status !== 'ENABLED') { matches = false; stale_error = 'แคมเปญนี้ไม่ได้เปิดอยู่แล้ว (สถานะ ' + (rows[0].campaign?.status || 'ไม่ทราบ') + ') จึงไม่ปรับงบ'; }\n  resource_name = rows[0]?.campaign?.campaignBudget ?? '';"],
     ["  else if (cfg.guard_auto_apply !== true) stale_error = 'guard_auto_apply ปิดอยู่';", "  else if (req.source === 'auto' && cfg.guard_auto_apply !== true) stale_error = 'guard_auto_apply ปิดอยู่';"],
     ["} else if (type === 'add_negative_keywords') {", `} else if (type === 'pause_ad_group') {
   // ต้องเหลือกลุ่มอื่นที่เปิดอยู่ในแคมเปญ
