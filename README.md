@@ -25,7 +25,8 @@ flowchart LR
 
 - ชุด **workflows 2.1** เป็นชุดเว็บ/API และ workflow หลักที่อธิบายการใช้งานปัจจุบันใน [workflows-2.1/README.md](workflows-2.1/README.md) มีเว็บและ PostgreSQL; workflow รวมอยู่ที่ `workflows-2.1/workflows/w-all-in-one.json` และ workflow แจ้ง error คือ `w5-error.json`.
 - เอกสารสถานะและการตัดสินใจที่ขยายภาพรวมไว้ใน [CLAUDE.md](CLAUDE.md); เอกสารการวางระบบแบบอื่น เช่น v7/v8 ใช้เป็นข้อมูลประกอบ ไม่ใช่สิ่งยืนยันว่า deploy หรือเปิดใช้งานแล้ว
-- วันที่ 2026-12-24 เอกสารระบุว่าเว็บ 2.1 และ workflow ถูก deploy/import แล้ว แต่ยังมีจุดที่ต้องตรวจใน n8n จริง ดูรายละเอียดและข้อจำกัดใน README ของ 2.1
+- สถานะตามเอกสารที่ตรวจเมื่อ 2026-12-24: เว็บ 2.1 และ workflow ระบุว่าถูก deploy/import แล้ว แต่ credential, timezone, publish state และสิทธิ์ API ต้องตรวจใน n8n ปัจจุบันก่อนถือว่า end-to-end ใช้งานได้
+- W4 รับ webhook พร้อม HMAC; ใช้ node `Compute Signature` กับ n8n Crypto credential `Smartboss Webhook Secret` และปฏิเสธลายเซ็นที่เกิน 5 นาที ส่วน `Wake Web` ช่วยปลุกเว็บ Render ก่อน route งานเมื่อ service หลับ ดูรายละเอียดใน README ของ 2.1
 - `workflows/` ที่ root มี workflow รุ่นก่อนและงานทดลอง ส่วน `backups/` เป็นไฟล์เก็บย้อนหลัง ห้ามนำไปเปิดพร้อม workflow หลักโดยไม่ตรวจ trigger, webhook และสถานะใน n8n ก่อน
 
 ## โครงสร้างโฟลเดอร์
@@ -77,7 +78,7 @@ node test-workflows.js
 
 - **W1 Sync** อ่าน metrics จาก Google Ads แล้วส่งข้อมูลเข้าเว็บ/API Smartboss; มี workflow แยกสำหรับ Meta/GA4 ตามชุดหลัก
 - **W3 Weekly AI** อ่านรายงานและข้อมูลเปรียบเทียบ ให้ Analyst, Optimizer และ Reviewer สร้าง/ตรวจข้อเสนอ ก่อนสร้างการ์ด
-- **W4 Execute** รับ callback จากการ์ด ตรวจ HMAC และ kill switch, claim ข้อเสนอ, อ่านค่า Ads ปัจจุบัน, เทียบค่าก่อนแก้ แล้วจึงทำตามโหมดที่ตั้งไว้
+- **W4 Execute** รับ callback จากการ์ด, คำนวณ/ตรวจ HMAC ผ่าน n8n Crypto credential, ตรวจอายุลายเซ็น 5 นาทีและ kill switch, claim ข้อเสนอ, อ่านค่า Ads ปัจจุบัน, เทียบค่าก่อนแก้ แล้วจึงทำตามโหมดที่ตั้งไว้
 - **W5 Error** แจ้งเหตุเมื่อ workflow ล้ม
 - **W9 Advisor** สรุปคำแนะนำจากผลของ AI เป็นข้อความ ไม่สร้างการ์ดและไม่เขียน Ads
 
